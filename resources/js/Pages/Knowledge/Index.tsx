@@ -95,6 +95,7 @@ type PageProps = {
     query?: string;
     results?: SearchResult[];
     searchUnavailable?: boolean;
+    searchMode?: 'semantic' | 'lexical';
 };
 
 const NO_PROJECT = '__none__';
@@ -404,7 +405,7 @@ function ChildPages({ children: childPages }: { children: PageRef[] }) {
 }
 
 export default function KnowledgeIndex() {
-    const { pages, projects, selected, projectFilter, query, results, searchUnavailable } = usePage<PageProps>().props;
+    const { pages, projects, selected, projectFilter, query, results, searchUnavailable, searchMode } = usePage<PageProps>().props;
     const { workspace } = usePage<PageSharedProps>().props;
     const { t } = useTranslation();
 
@@ -487,7 +488,7 @@ export default function KnowledgeIndex() {
                     {
                         preserveState: true,
                         preserveScroll: true,
-                        only: ['query', 'results', 'searchUnavailable'],
+                        only: ['query', 'results', 'searchUnavailable', 'searchMode'],
                     },
                 );
                 return;
@@ -498,7 +499,7 @@ export default function KnowledgeIndex() {
                 {
                     preserveState: true,
                     preserveScroll: true,
-                    only: ['query', 'results', 'searchUnavailable'],
+                    only: ['query', 'results', 'searchUnavailable', 'searchMode'],
                 },
             );
         }, 400);
@@ -742,6 +743,15 @@ export default function KnowledgeIndex() {
                                 <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
                                     {results.length}
                                 </span>
+                                {searchMode === 'lexical' ? (
+                                    <Badge
+                                        variant="outline"
+                                        className="gap-1 font-normal text-muted-foreground"
+                                    >
+                                        <Search className="size-3" aria-hidden />
+                                        {t('knowledge.lexicalBadge')}
+                                    </Badge>
+                                ) : null}
                             </div>
                             {results.length === 0 ? (
                                 <div className="rounded-xl border border-dashed px-4 py-12 text-center">
@@ -796,13 +806,15 @@ export default function KnowledgeIndex() {
                                                             {projectName(result.projectId)}
                                                         </Badge>
                                                     ) : null}
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="ml-auto font-mono text-[11px] tabular-nums"
-                                                        title={result.score.toFixed(3)}
-                                                    >
-                                                        {Math.round(result.score * 100)}%
-                                                    </Badge>
+                                                    {searchMode !== 'lexical' ? (
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="ml-auto font-mono text-[11px] tabular-nums"
+                                                            title={result.score.toFixed(3)}
+                                                        >
+                                                            {Math.round(result.score * 100)}%
+                                                        </Badge>
+                                                    ) : null}
                                                 </div>
                                                 <ResultPath result={result} />
                                                 <p className="mt-1.5 text-sm text-muted-foreground">

@@ -23,17 +23,30 @@ export type ChatSubscription = { close: () => void };
 /** The broadcaster's topic namespace: prefix + `channel/` + channel name. */
 export const CHAT_TOPIC_PREFIX = 'https://laravel.alt/echo/channel/';
 
+/**
+ * The thread's private channel, exactly as the server names it
+ * (`Broadcast::channel('chat-threads.{thread}')` resolved through a
+ * PrivateChannel): the "private-" prefix is part of the name. An
+ * unprefixed name reads as a public channel — granted nothing, and
+ * published on another topic than the one subscribed.
+ */
 export function chatThreadChannelName(threadId: string): string {
-    return `chat-threads.${threadId}`;
+    return `private-chat-threads.${threadId}`;
 }
 
-/** The exact Mercure topic the hub publishes book fragments on. */
+/** The exact Mercure topic the hub publishes the thread's events on. */
 export function chatThreadTopic(threadId: string): string {
     return CHAT_TOPIC_PREFIX + encodeURIComponent(chatThreadChannelName(threadId));
 }
 
 /** The hub URL path on the same origin — no environment variable needed. */
 export const CHAT_HUB_PATH = '/.well-known/mercure';
+
+/**
+ * The subscription's topic query parameter: the Mercure 1.0 protocol
+ * reads "match" — the hub answers the older "topic" with a 400.
+ */
+export const CHAT_TOPIC_PARAM = 'match';
 
 /**
  * The broadcasting auth request: `channel_names` (the framework's own
@@ -91,7 +104,9 @@ export async function subscribeToChatThread(
         return { close: () => {} };
     }
 
-    const source = new EventSource(`${CHAT_HUB_PATH}?topic=${encodeURIComponent(chatThreadTopic(threadId))}`);
+    const source = new EventSource(
+        `${CHAT_HUB_PATH}?${CHAT_TOPIC_PARAM}=${encodeURIComponent(chatThreadTopic(threadId))}`,
+    );
 
     source.onopen = () => handlers.onConnected?.(true);
     source.onerror = () => handlers.onConnected?.(false);

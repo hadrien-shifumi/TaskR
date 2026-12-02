@@ -131,6 +131,31 @@ class ChatbotPagesTest extends TestCase
                 ->where('chatEnabled', false));
     }
 
+    public function test_the_conversation_page_carries_a_pending_reply_with_an_empty_body(): void
+    {
+        [$owner, $workspace] = $this->actingMember();
+        $thread = ChatThread::factory()->for($workspace)->for($owner, 'user')->create();
+
+        // The turn's first write (StartChatTurn): the reply is pending and
+        // its body is still null in the database.
+        $thread->messages()->createMany([
+            ['role' => 'user', 'body' => 'Question'],
+            ['role' => 'assistant', 'status' => 'pending'],
+        ]);
+
+        // The reader renders a message body as Markdown: null is no text
+        // to split — the wire shape carries the empty string instead.
+        $this->actingAs($owner)
+            ->get(route('chatbot.show', $thread))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Chatbot/Show')
+                ->where('messages.0.role', 'user')
+                ->where('messages.1.role', 'assistant')
+                ->where('messages.1.status', 'pending')
+                ->where('messages.1.body', ''));
+    }
+
     public function test_a_member_s_page_of_another_conversation_fails_like_a_missing_one(): void
     {
         [$owner, $workspace] = $this->actingMember();

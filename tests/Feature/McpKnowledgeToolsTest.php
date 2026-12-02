@@ -16,6 +16,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Mcp\Server\Testing\TestResponse;
@@ -40,7 +41,7 @@ class McpKnowledgeToolsTest extends TestCase
         });
     }
 
-    private function configureEmbeddings(): void
+    private function enableEmbeddings(): void
     {
         config()->set('knowledge.embeddings', [
             'base_url' => 'https://embeddings.test/v1',
@@ -48,6 +49,11 @@ class McpKnowledgeToolsTest extends TestCase
             'model' => 'text-embedding-3-small',
             'dimensions' => 2,
         ]);
+    }
+
+    private function configureEmbeddings(): void
+    {
+        $this->enableEmbeddings();
 
         Http::fake([
             'embeddings.test/v1/embeddings' => Http::response(['data' => [['embedding' => [1.0, 0.0]]]]),
@@ -178,12 +184,59 @@ class McpKnowledgeToolsTest extends TestCase
             ])
             ->assertOk()->payload();
 
+        $this->assertSame('semantic', $result['mode']);
+        $this->assertNull($result['reason']);
         $this->assertSame('Processus de règlement et invoices', $result['results'][0]['title']);
         $this->assertGreaterThan(0.9, $result['results'][0]['score']);
         $this->assertArrayHasKey('excerpt', $result['results'][0]);
     }
 
-    public function test_search_knowledge_without_config_returns_distinct_error(): void
+    public function test_search_knowledge_mcp_returns_lexical_results_when_provider_is_unreachable(): void
+    {
+        $this->enableEmbeddings();
+        [$owner, $workspace] = $this->setupWorkspace();
+        app(WorkspaceContext::class)->set($workspace);
+
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Processus de règlement et invoices',
+            'body' => 'Le cycle de règlement des factures clients.',
+        ]);
+
+        // A plain provider refusal (HTTP 500)...
+        Http::fake([
+            'embeddings.test/v1/embeddings' => Http::response(['error' => ['message' => 'provider exploded']], 500),
+        ]);
+
+        $result = TaskrServer::actingAs($owner)
+            ->tool(SearchKnowledge::class, [
+                'workspace_id' => $workspace->id,
+                'query' => 'factures clients',
+            ])
+            ->assertOk()->payload();
+
+        $this->assertSame('lexical', $result['mode']);
+        $this->assertSame('embeddings_unreachable', $result['reason']);
+        $this->assertSame('Processus de règlement et invoices', $result['results'][0]['title']);
+
+        // ...and a dead endpoint that never answers (timeout).
+        Http::fake([
+            'embeddings.test/v1/embeddings' => fn (): never => throw new ConnectionException('cURL error 28: Operation timed out'),
+        ]);
+
+        $result = TaskrServer::actingAs($owner)
+            ->tool(SearchKnowledge::class, [
+                'workspace_id' => $workspace->id,
+                'query' => 'factures clients',
+            ])
+            ->assertOk()->payload();
+
+        $this->assertSame('lexical', $result['mode']);
+        $this->assertSame('embeddings_unreachable', $result['reason']);
+        $this->assertNotEmpty($result['results']);
+    }
+
+    public function test_search_knowledge_mcp_returns_lexical_results_when_not_configured(): void
     {
         config()->set('knowledge.embeddings', [
             'base_url' => null,
@@ -195,16 +248,109 @@ class McpKnowledgeToolsTest extends TestCase
         [$owner, $workspace] = $this->setupWorkspace();
         app(WorkspaceContext::class)->set($workspace);
 
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Runbooks de déploiement',
+            'body' => 'Procédures de mise en production.',
+        ]);
+
         $result = TaskrServer::actingAs($owner)
             ->tool(SearchKnowledge::class, [
                 'workspace_id' => $workspace->id,
-                'query' => 'anything',
+                'query' => 'déploiement',
             ])
-            ->assertHasErrors(['Semantic search is not configured'])
-            ->payload();
+            ->assertOk()->payload();
 
-        $this->assertSame('embeddings_not_configured', $result['error']);
-        $this->assertArrayNotHasKey('fields', $result);
+        $this->assertSame('lexical', $result['mode']);
+        $this->assertSame('embeddings_not_configured', $result['reason']);
+        $this->assertSame('Runbooks de déploiement', $result['results'][0]['title']);
+        $this->assertArrayNotHasKey('error', $result);
+    }
+
+    public function test_search_knowledge_mcp_returns_lexical_results_on_dimension_mismatch(): void
+    {
+        $this->enableEmbeddings();
+
+        Http::fake([
+            'embeddings.test/v1/embeddings' => Http::response(['data' => [['embedding' => [1.0, 0.0, 0.0]]]]),
+        ]);
+
+        [$owner, $workspace] = $this->setupWorkspace();
+        app(WorkspaceContext::class)->set($workspace);
+
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Règlement des clients',
+            'body' => 'Le cycle de facturation.',
+        ]);
+
+        // The configured dimension is 2, the provider returned a 3-dim vector.
+        $result = TaskrServer::actingAs($owner)
+            ->tool(SearchKnowledge::class, [
+                'workspace_id' => $workspace->id,
+                'query' => 'règlement',
+            ])
+            ->assertOk()->payload();
+
+        $this->assertSame('lexical', $result['mode']);
+        $this->assertSame('embedding_dimension_mismatch', $result['reason']);
+        $this->assertSame('Règlement des clients', $result['results'][0]['title']);
+    }
+
+    public function test_search_knowledge_mcp_never_returns_500(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+        app(WorkspaceContext::class)->set($workspace);
+
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Facturation des clients',
+            'body' => 'Le règlement des factures.',
+        ]);
+
+        $failures = [
+            'provider_500' => Http::response(['error' => ['message' => 'down']], 500),
+            'provider_timeout' => fn (): never => throw new ConnectionException('cURL error 28: Operation timed out'),
+            'payload_without_data' => Http::response(['foo' => 'bar']),
+            'dimension_mismatch' => Http::response(['data' => [['embedding' => [1.0, 0.0, 0.0]]]]),
+        ];
+
+        foreach ($failures as $name => $fake) {
+            $this->enableEmbeddings();
+
+            Http::fake(['embeddings.test/v1/embeddings' => $fake]);
+
+            $result = TaskrServer::actingAs($owner)
+                ->tool(SearchKnowledge::class, [
+                    'workspace_id' => $workspace->id,
+                    'query' => 'facturation',
+                ])
+                ->assertOk()->payload();
+
+            $this->assertSame('lexical', $result['mode'], "mode for failure {$name}");
+            $this->assertNotEmpty($result['reason'], "reason for failure {$name}");
+            $this->assertNotEmpty($result['results'], "results for failure {$name}");
+            $this->assertArrayNotHasKey('error', $result, "no error key for failure {$name}");
+        }
+
+        // The fifth failure mode: nothing configured at all.
+        config()->set('knowledge.embeddings', [
+            'base_url' => null,
+            'api_key' => null,
+            'model' => null,
+            'dimensions' => 1024,
+        ]);
+
+        $result = TaskrServer::actingAs($owner)
+            ->tool(SearchKnowledge::class, [
+                'workspace_id' => $workspace->id,
+                'query' => 'facturation',
+            ])
+            ->assertOk()->payload();
+
+        $this->assertSame('lexical', $result['mode']);
+        $this->assertSame('embeddings_not_configured', $result['reason']);
+        $this->assertArrayNotHasKey('error', $result);
     }
 
     public function test_create_knowledge_delegates_to_action(): void

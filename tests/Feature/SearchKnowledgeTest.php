@@ -7,12 +7,15 @@ use App\Actions\Knowledge\UpdateKnowledgePage;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\KnowledgePage;
+use App\Models\Membership;
+use App\Models\ProjectMember;
 use App\Models\User;
 use App\Support\EmbeddingsNotConfigured;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class SearchKnowledgeTest extends TestCase
@@ -295,5 +298,225 @@ class SearchKnowledgeTest extends TestCase
                 ->component('Knowledge/Index')
                 ->where('searchUnavailable', true)
                 ->where('query', 'facturation'));
+    }
+
+    public function test_search_mode_is_semantic_when_embeddings_work(): void
+    {
+        $this->configureEmbeddings();
+        [$owner, $workspace] = $this->setupWorkspace();
+
+        KnowledgePage::factory()->vectorized(self::BILLING_VECTOR)->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Processus de règlement et invoices',
+            'body' => 'Le cycle de règlement des factures clients.',
+        ]);
+
+        $search = (new SearchKnowledge)->search($workspace, 'facturation', null, 10, $owner);
+
+        $this->assertSame('semantic', $search['mode']);
+        $this->assertNull($search['reason']);
+        $this->assertSame('Processus de règlement et invoices', $search['results'][0]['title']);
+    }
+
+    public function test_search_knowledge_returns_lexical_results_when_no_page_is_vectorized(): void
+    {
+        $this->configureEmbeddings();
+        [$owner, $workspace] = $this->setupWorkspace();
+
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Guide de règlement des factures',
+            'body' => 'Le cycle de règlement des clients.',
+        ]);
+
+        // The provider works, but no page carries an embedding yet: the
+        // semantic pipeline has nothing to rank, the keyword fallback takes
+        // over with an explicit cause.
+        $search = (new SearchKnowledge)->search($workspace, 'factures', null, 10, $owner);
+
+        $this->assertSame('lexical', $search['mode']);
+        $this->assertSame('no_vectorized_pages', $search['reason']);
+        $this->assertSame('Guide de règlement des factures', $search['results'][0]['title']);
+        $this->assertIsFloat($search['results'][0]['score']);
+    }
+
+    public function test_lexical_fallback_respects_scope_and_project_filter(): void
+    {
+        // A dead provider forces the lexical mode for the whole test.
+        config()->set('knowledge.embeddings', [
+            'base_url' => 'https://embeddings.test/v1',
+            'api_key' => 'test-key',
+            'model' => 'text-embedding-3-small',
+            'dimensions' => 2,
+        ]);
+        Http::fake(function (Request $request) {
+            return Http::response(['error' => ['message' => 'down']], 500);
+        });
+
+        [$owner, $workspace] = $this->setupWorkspace();
+
+        $inScope = CreateProject::run($workspace, $owner, ['name' => 'Alpha']);
+        $outOfScope = CreateProject::run($workspace, $owner, ['name' => 'Beta']);
+
+        $guest = User::factory()->create();
+        Membership::create([
+            'user_id' => $guest->id,
+            'workspace_id' => $workspace->id,
+            'role' => 'guest',
+        ]);
+        ProjectMember::create([
+            'project_id' => $inScope->id,
+            'user_id' => $guest->id,
+            'role' => 'member',
+        ]);
+
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => $inScope->id,
+            'title' => 'Page client',
+            'body' => 'Contenu du perimetre.',
+        ]);
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => $outOfScope->id,
+            'title' => 'Page interne',
+            'body' => 'Contenu interne.',
+        ]);
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => null,
+            'title' => 'Page transverse',
+            'body' => 'Contenu transverse.',
+        ]);
+
+        // A guest sees only their perimeter's project pages: no transverse
+        // page, no other project's page — the fallback never widens access.
+        $search = (new SearchKnowledge)->search($workspace, 'contenu', null, 10, $guest);
+
+        $this->assertSame('lexical', $search['mode']);
+        $this->assertSame(['Page client'], array_column($search['results'], 'title'));
+
+        // An explicit project_id outside the perimeter is a validation
+        // refusal, never silently answered by the fallback.
+        try {
+            (new SearchKnowledge)->search($workspace, 'contenu', $outOfScope->id, 10, $guest);
+            $this->fail('An out-of-perimeter project_id must be refused, even in lexical mode.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('project_id', $exception->errors());
+        }
+    }
+
+    public function test_knowledge_ui_search_shows_lexical_results_when_semantic_is_unreachable(): void
+    {
+        // A dead provider: the web search degrades to keywords instead of
+        // an empty "unavailable" state.
+        config()->set('knowledge.embeddings', [
+            'base_url' => 'https://embeddings.test/v1',
+            'api_key' => 'test-key',
+            'model' => 'text-embedding-3-small',
+            'dimensions' => 2,
+        ]);
+        Http::fake(function (Request $request) {
+            return Http::response(['error' => ['message' => 'down']], 500);
+        });
+
+        [$owner, $workspace] = $this->setupWorkspace();
+
+        KnowledgePage::factory()->vectorized(self::BILLING_VECTOR)->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Processus de règlement',
+            'body' => 'Le règlement des factures clients.',
+        ]);
+
+        $this->actingAs($owner)
+            ->get('/knowledge/search?q=factures')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Knowledge/Index')
+                ->where('query', 'factures')
+                ->where('searchMode', 'lexical')
+                ->where('searchUnavailable', true)
+                ->where('results.0.title', 'Processus de règlement'));
+    }
+
+    public function test_lexical_terms_skip_stop_words_and_keep_informative_compounds(): void
+    {
+        // A dead provider forces the lexical mode for the whole test.
+        config()->set('knowledge.embeddings', [
+            'base_url' => 'https://embeddings.test/v1',
+            'api_key' => 'test-key',
+            'model' => 'text-embedding-3-small',
+            'dimensions' => 2,
+        ]);
+        Http::fake(function (Request $request) {
+            return Http::response(['error' => ['message' => 'down']], 500);
+        });
+
+        [$owner, $workspace] = $this->setupWorkspace();
+
+        // The informative words of the agent's question live on page A.
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Envoi des e-mails',
+            'body' => 'Transport smtp, MailHog en staging.',
+        ]);
+        // Page B only carries stop words around the shared verb: the old
+        // term selection (first five raw tokens) ranked it first.
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Comment les commentaires sont-ils envoyés',
+            'body' => 'Les mentions sont envoyés par notification.',
+        ]);
+
+        $search = (new SearchKnowledge)->search(
+            $workspace,
+            'comment les e-mails sont-ils envoyés, quel transport de mail, MailHog en staging',
+            null,
+            10,
+            $owner,
+        );
+
+        $this->assertSame('lexical', $search['mode']);
+        $this->assertSame(
+            ['Envoi des e-mails', 'Comment les commentaires sont-ils envoyés'],
+            array_column($search['results'], 'title'),
+        );
+    }
+
+    public function test_lexical_terms_still_escape_like_wildcards_after_punctuation_trim(): void
+    {
+        // Regression guard for the term-selection rework: the LIKE
+        // wildcards of a user query stay escaped after trimming.
+        config()->set('knowledge.embeddings', [
+            'base_url' => 'https://embeddings.test/v1',
+            'api_key' => 'test-key',
+            'model' => 'text-embedding-3-small',
+            'dimensions' => 2,
+        ]);
+        Http::fake(function (Request $request) {
+            return Http::response(['error' => ['message' => 'down']], 500);
+        });
+
+        [$owner, $workspace] = $this->setupWorkspace();
+
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Taux à 50%_tva appliqué',
+            'body' => 'Le taux réduit.',
+        ]);
+        // A near-miss the unescaped wildcards would match too: `%` matches
+        // any run and `_` exactly one character.
+        KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Taux à 50x_tva appliqué',
+            'body' => 'Le taux normal.',
+        ]);
+
+        $search = (new SearchKnowledge)->search($workspace, '50%_tva', null, 10, $owner);
+
+        $this->assertSame(
+            ['Taux à 50%_tva appliqué'],
+            array_column($search['results'], 'title'),
+        );
     }
 }

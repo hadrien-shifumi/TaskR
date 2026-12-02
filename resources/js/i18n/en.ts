@@ -1097,7 +1097,8 @@ const en = {
         searchAria: "Semantic search",
         searchButton: "Search",
         searchUnavailable:
-            "Semantic search is not configured for this workspace. Pages stay readable — ask an admin to set KNOWLEDGE_EMBEDDINGS_BASE_URL and KNOWLEDGE_EMBEDDINGS_API_KEY.",
+            "Semantic search is unavailable for this workspace: the results below come from a keyword search. Ask an admin to check the indexing service configuration (KNOWLEDGE_EMBEDDINGS_BASE_URL and KNOWLEDGE_EMBEDDINGS_API_KEY).",
+        lexicalBadge: "Keyword search",
         pages: "Pages",
         crossWorkspace: "Cross-workspace",
         treeAria: "Knowledge tree",

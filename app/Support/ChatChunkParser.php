@@ -116,7 +116,7 @@ final class ChatChunkParser
         $choice = $chunk['choices'][0] ?? null;
         $choice = is_array($choice) ? $choice : [];
 
-        $text = strval($choice['delta']['content'] ?? '');
+        $text = $this->contentText($choice['delta']['content'] ?? null);
 
         if ($text !== '') {
             $events[] = ['type' => 'content', 'text' => $text];
@@ -145,6 +145,34 @@ final class ChatChunkParser
         }
 
         return $events;
+    }
+
+    /**
+     * The readable text of one content delta: a plain string (the classic
+     * OpenAI shape) or the `text` blocks of a structured one. Some models
+     * (mistral-large-latest) stream their content as typed blocks and
+     * interleave `thinking` ones — the model's reasoning, which never
+     * reaches the reader.
+     */
+    private function contentText(mixed $content): string
+    {
+        if (is_string($content)) {
+            return $content;
+        }
+
+        if (! is_array($content)) {
+            return '';
+        }
+
+        $text = '';
+
+        foreach ($content as $block) {
+            if (is_array($block) && ($block['type'] ?? null) === 'text' && is_string($block['text'] ?? null)) {
+                $text .= $block['text'];
+            }
+        }
+
+        return $text;
     }
 
     /**

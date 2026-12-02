@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Queue;
 function installChatEventSourceFake($page): void
 {
     $page->script(<<<'JS'
-        window.__chatFake = { sources: [], authPosts: 0, turnResponses: [], installed: true };
+        window.__chatFake = { sources: [], authPosts: 0, authBodies: [], turnResponses: [], installed: true };
 
         class FakeEventSource {
             constructor(url) {
@@ -78,6 +78,7 @@ function installChatEventSourceFake($page): void
 
             if (method === 'POST' && url.includes('/broadcasting/auth')) {
                 window.__chatFake.authPosts += 1;
+                window.__chatFake.authBodies.push(init && init.body ? String(init.body) : null);
             }
 
             if (method === 'POST' && url.includes('/chat/threads')) {
@@ -171,6 +172,13 @@ function configureMercureBroadcasting(): void
             'subscribe_expiration' => 5,
         ],
     ]);
+
+    // The manager keeps one channel registry per connection: the kernel
+    // registered routes/channels.php on the null connection, so the
+    // broadcaster serving the auth request carries none of the closures
+    // yet — every guarded channel would be denied, the author's
+    // included. Re-run the registrations on the pinned connection.
+    require base_path('routes/channels.php');
 }
 
 /**
@@ -280,11 +288,22 @@ it('streams the assistant answer in place without any page reload', function () 
     expect($subscribed)->toBe(true);
 
     // The subscription targets the thread's private Mercure topic on the
-    // same-origin hub, behind one broadcasting auth request.
+    // same-origin hub, behind one broadcasting auth request. The channel
+    // name carries its "private-" prefix — the server grants subscribe on
+    // the guarded name alone (an unprefixed name reads as a public
+    // channel: no grant, nothing delivered) — and the subscription uses
+    // the Mercure 1.0 "match" parameter: the hub rejects the older
+    // "topic" with a 400.
     $url = $page->script('window.__chatFake.sources[0].url');
-    expect($url)->toContain('/.well-known/mercure')
-        ->and(urldecode(parse_url($url, PHP_URL_QUERY)))
-        ->toContain('https://laravel.alt/echo/channel/chat-threads.'.$thread->id);
+    expect($url)->toContain(
+        '/.well-known/mercure?match=https%3A%2F%2Flaravel.alt%2Fecho%2Fchannel%2Fprivate-chat-threads.'.$thread->id,
+    );
+
+    $authBodies = $page->script('window.__chatFake.authBodies');
+    expect($authBodies)->not->toBe([]);
+
+    $authChannel = json_decode(strval($authBodies[0]), true)['channel_names'] ?? null;
+    expect($authChannel)->toBe(['private-chat-threads.'.$thread->id]);
     expect($page->script('window.__chatFake.authPosts'))->toBeGreaterThanOrEqual(1);
 
     // A reload probe — a full page navigation would lose it.
@@ -372,4 +391,34 @@ it('surfaces a failed turn as an explicit banner without dead-ending the compose
     expect($page->script('window.__chatFake.turnResponses[1].status'))->toBe('pending');
 
     $page->assertNoSmoke();
+});
+
+it('opens a new conversation from the landing page with its pending reply rendered', function () {
+    configureMercureBroadcasting();
+    Queue::fake();
+
+    [$owner, $workspace] = buildWorkspace();
+    configureChatProvider($workspace);
+    $this->actingAs($owner);
+
+    $page = visit('/chatbot');
+    installChatEventSourceFake($page);
+
+    // The landing page's composer: a JSON post, then the visit to the new
+    // conversation — whose pending reply comes from the server this time
+    // (body still empty until the turn streams), not from an optimistic
+    // insert.
+    $page->fill('[data-test="chatbot-composer"]', 'Bonjour');
+    $page->click('[data-test="chatbot-compose-start"]');
+
+    waitForChatPredicate($page, 'window.__chatFake.turnResponses.length > 0', 'the 202 response was recorded');
+    $threadId = $page->script('window.__chatFake.turnResponses[0].threadId');
+    expect($threadId)->not->toBe('')
+        ->and($page->script('location.pathname'))->toBe('/chatbot/'.$threadId);
+
+    waitForChatPredicate($page, "document.querySelectorAll('[data-test=\"chatbot-message\"]').length === 2", 'both messages rendered');
+
+    $page->assertSee('Bonjour')
+        ->assertSee('The assistant is thinking…')
+        ->assertNoSmoke();
 });

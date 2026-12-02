@@ -66,7 +66,9 @@ class ChatCompletion implements ShouldQueue
     /**
      * The displayable failure is part of the conversation: the assistant
      * message settles failed with the same line the client reads on the
-     * thread's channel. The technical detail keeps to the logs.
+     * thread's channel. The technical detail keeps to the logs — written
+     * before the publication, so a hub that cannot take the error is
+     * never the reason the real cause stays invisible.
      */
     private function failTurn(ChatThread $thread, string $assistantMessageId, string $messageKey, ?string $detail): void
     {
@@ -79,14 +81,14 @@ class ChatCompletion implements ShouldQueue
             'error' => $error,
         ])->save();
 
+        if ($detail !== null && $detail !== '') {
+            Log::warning('Chat completion failed.', ['message_id' => $assistantMessage->id, 'detail' => $detail]);
+        }
+
         app(ChatPublisher::class)->error(
             $thread->id,
             $assistantMessage->id,
             $error,
         );
-
-        if ($detail !== null && $detail !== '') {
-            Log::warning('Chat completion failed.', ['message_id' => $assistantMessage->id, 'detail' => $detail]);
-        }
     }
 }

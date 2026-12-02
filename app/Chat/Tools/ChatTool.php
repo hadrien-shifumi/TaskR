@@ -10,6 +10,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use stdClass;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
@@ -139,7 +140,12 @@ abstract class ChatTool
      * name + description + parameters, the required flags lifted out of
      * the schema into the `required` list.
      *
-     * @return array<string, mixed>
+     * The property set always serializes as a JSON object — `{}` for a
+     * tool without parameters: PHP encodes an empty array as `[]`, which
+     * strict providers reject (Mistral: "Invalid tool schema: [] is not
+     * of type 'object'", HTTP 400).
+     *
+     * @return array{type: string, function: array{name: string, description: string, parameters: array{type: string, properties: array<string, array<string, mixed>>|stdClass, required: list<string>}}}
      */
     public function definition(): array
     {
@@ -161,7 +167,7 @@ abstract class ChatTool
                 'description' => $this->description(),
                 'parameters' => [
                     'type' => 'object',
-                    'properties' => $properties,
+                    'properties' => $properties === [] ? new stdClass : $properties,
                     'required' => $required,
                 ],
             ],

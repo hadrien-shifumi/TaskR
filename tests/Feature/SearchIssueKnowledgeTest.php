@@ -196,7 +196,16 @@ class SearchIssueKnowledgeTest extends TestCase
     public function test_q_max_500_et_limit_1_50(): void
     {
         $this->configureEmbeddings();
-        [$owner, , , $issue] = $this->setupWorkspace();
+        [$owner, $workspace, , $issue] = $this->setupWorkspace();
+
+        // The limit boundary is exercised on the semantic path: the
+        // workspace carries a vectorized page, so the search stays
+        // semantic and never flags an unavailable search.
+        KnowledgePage::factory()->vectorized([1.0, 0.0])->create([
+            'workspace_id' => $workspace->id,
+            'title' => 'Processus de règlement',
+            'body' => 'Le règlement des factures clients.',
+        ]);
 
         $this->actingAs($owner)
             ->getJson(route('issues.knowledge-search', $issue))
@@ -222,6 +231,7 @@ class SearchIssueKnowledgeTest extends TestCase
             ->getJson(route('issues.knowledge-search', $issue).'?q=facturation&limit=50')
             ->assertOk()
             ->assertJsonStructure(['results'])
+            ->assertJsonPath('mode', 'semantic')
             ->assertJsonMissing(['searchUnavailable' => true]);
     }
 
@@ -255,17 +265,21 @@ class SearchIssueKnowledgeTest extends TestCase
     {
         [$owner, $workspace, , $issue] = $this->setupWorkspace();
 
-        // A vectorized page exists: the empty result set comes from the
-        // degraded search, not from an empty knowledge base.
+        // A vectorized page exists: the answer comes from the degraded
+        // search, not from an empty knowledge base.
         KnowledgePage::factory()->vectorized(self::PAGE_VECTOR)->create([
             'workspace_id' => $workspace->id,
+            'title' => 'Processus de règlement',
+            'body' => 'Le règlement des factures clients.',
         ]);
 
         $this->actingAs($owner)
-            ->getJson(route('issues.knowledge-search', $issue).'?q=facturation')
+            ->getJson(route('issues.knowledge-search', $issue).'?q=factures')
             ->assertOk()
             ->assertJsonPath('searchUnavailable', true)
-            ->assertJsonCount(0, 'results');
+            ->assertJsonPath('mode', 'lexical')
+            ->assertJsonPath('reason', 'embeddings_not_configured')
+            ->assertJsonPath('results.0.title', 'Processus de règlement');
     }
 
     public function test_corbeille_exclue_des_resultats(): void

@@ -8,12 +8,12 @@ use App\Models\Workspace;
 use Illuminate\Validation\Rule;
 
 /**
- * Semantic search over the knowledge pages of the workspace the turn
- * runs in. The scope follows the requesting user exactly as the screens
- * show it: a guest's roster, a member's perimeter, transverse pages for
- * full members only. Without a configured embeddings endpoint the tool
- * answers as a structured result the model reacts to — the turn never
- * breaks.
+ * Search over the knowledge pages of the workspace the turn runs in. The
+ * scope follows the requesting user exactly as the screens show it: a
+ * guest's roster, a member's perimeter, transverse pages for full members
+ * only. The action never fails: when the embeddings provider cannot serve
+ * the semantic ranking, the tool answers the keyword fallback instead,
+ * labelled with the search mode and the cause — the turn never breaks.
  */
 class SearchKnowledge extends ChatTool
 {
@@ -24,7 +24,7 @@ class SearchKnowledge extends ChatTool
 
     public function description(): string
     {
-        return 'Semantic search over the knowledge pages of a workspace. Ask a natural-language question; results come ranked by similarity with title, excerpt and score. Use it to locate relevant pages before get_knowledge.';
+        return 'Search over the knowledge pages of a workspace. A natural-language question is answered by semantic similarity ranking (mode "semantic"). When the embeddings provider is unavailable or misconfigured, the same query is answered by a keyword fallback over title and body (mode "lexical") with a reason naming the cause: embeddings_not_configured, embeddings_unreachable, embedding_dimension_mismatch or no_vectorized_pages. Use it to locate relevant pages before get_knowledge.';
     }
 
     public function schema(): array
@@ -60,14 +60,18 @@ class SearchKnowledge extends ChatTool
 
     protected function execute(array $validated, Workspace $workspace, User $user): array
     {
+        $search = (new SearchKnowledgeAction)->search(
+            $workspace,
+            $validated['query'],
+            $validated['project_id'] ?? null,
+            $validated['limit'] ?? 10,
+            $user,
+        );
+
         return [
-            'results' => SearchKnowledgeAction::run(
-                $workspace,
-                $validated['query'],
-                $validated['project_id'] ?? null,
-                $validated['limit'] ?? 10,
-                $user,
-            ),
+            'mode' => $search['mode'],
+            'reason' => $search['reason'],
+            'results' => $search['results'],
         ];
     }
 }

@@ -3,6 +3,7 @@
 namespace Tests\Unit\Chat;
 
 use App\Chat\Exceptions\ProviderFailure;
+use App\Chat\Tools\ChatToolRegistry;
 use App\Support\Chat;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -121,6 +122,32 @@ class ChatStreamingTest extends TestCase
 
             return ! array_key_exists('tools', $body)
                 && ! array_key_exists('tool_choice', $body);
+        });
+    }
+
+    public function test_the_wire_request_never_carries_an_empty_properties_array(): void
+    {
+        Http::fake([
+            self::ENDPOINT => Http::response(
+                "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+                200,
+            ),
+        ]);
+
+        $this->client()->completeStream(
+            [['role' => 'user', 'content' => 'TaskR']],
+            (new ChatToolRegistry)->definitions(),
+        )->events();
+
+        Http::assertSent(function (Request $request): bool {
+            // The raw JSON the provider receives — decoded, an empty object
+            // and an empty array would read the same, hiding the defect.
+            $wire = $request->body();
+
+            return is_string($wire)
+                && str_contains($wire, '"tools":[')
+                && str_contains($wire, '"properties":{}')
+                && ! str_contains($wire, '"properties":[]');
         });
     }
 

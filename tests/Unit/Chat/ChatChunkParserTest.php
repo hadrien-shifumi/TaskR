@@ -164,4 +164,43 @@ class ChatChunkParserTest extends BaseTestCase
 
         $this->assertSame([], $parser->feed("data: [DONE]\n\n"));
     }
+
+    public function test_thinking_blocks_never_render_as_content(): void
+    {
+        $parser = new ChatChunkParser;
+
+        $events = $parser->feed(
+            "data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"thinking\",\"thinking\":[{\"type\":\"text\",\"text\":\"L'utilisateur\"}],\"closed\":true}]}}]}\n\n".
+            "data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"thinking\",\"thinking\":[{\"type\":\"text\",\"text\":\" teste.\"}],\"closed\":true}]}}]}\n\n".
+            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
+        );
+
+        $this->assertSame([['type' => 'done', 'finishReason' => 'stop', 'usage' => null]], $events);
+    }
+
+    public function test_text_blocks_join_the_content_stream(): void
+    {
+        $parser = new ChatChunkParser;
+
+        $events = $parser->feed(
+            "data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"text\",\"text\":\"Bon\"}]}}]}\n\n".
+            "data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"text\",\"text\":\"jour\"}]}}]}\n\n"
+        );
+
+        $this->assertSame([
+            ['type' => 'content', 'text' => 'Bon'],
+            ['type' => 'content', 'text' => 'jour'],
+        ], $events);
+    }
+
+    public function test_a_delta_mixing_thinking_and_text_keeps_only_the_text(): void
+    {
+        $parser = new ChatChunkParser;
+
+        $events = $parser->feed(
+            "data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"thinking\",\"thinking\":[{\"type\":\"text\",\"text\":\"Je réponds.\"}],\"closed\":true},{\"type\":\"text\",\"text\":\"Bonjour\"}]}}]}\n\n"
+        );
+
+        $this->assertSame([['type' => 'content', 'text' => 'Bonjour']], $events);
+    }
 }

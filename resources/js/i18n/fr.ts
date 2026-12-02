@@ -1112,7 +1112,8 @@ const fr: typeof en = {
         searchAria: "Recherche sémantique",
         searchButton: "Rechercher",
         searchUnavailable:
-            "La recherche sémantique n'est pas configurée pour cet espace de travail. Les pages restent lisibles — demandez à un admin de définir KNOWLEDGE_EMBEDDINGS_BASE_URL et KNOWLEDGE_EMBEDDINGS_API_KEY.",
+            "La recherche sémantique est indisponible pour cet espace de travail : les résultats ci-dessous viennent d'une recherche par mots-clés. Demandez à un admin de vérifier la configuration du service d'indexation (KNOWLEDGE_EMBEDDINGS_BASE_URL et KNOWLEDGE_EMBEDDINGS_API_KEY).",
+        lexicalBadge: "Recherche par mots-clés",
         pages: "Pages",
         crossWorkspace: "Transverse",
         treeAria: "Arborescence des connaissances",

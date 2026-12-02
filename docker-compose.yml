@@ -50,6 +50,18 @@ services:
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       APP_URL: ${APP_URL:-http://localhost:8080}
+      # Queue workers are not web requests: they publish to the hub over
+      # HTTP, which needs its address — without it a worker can push
+      # nothing (every turn stays "thinking", the job retries). The
+      # defaults target the hub embedded in the app service; .env wins
+      # (an external hub, another port…). MERCURE_PUBLIC_URL follows
+      # APP_URL: the hub only accepts publish tokens whose audience is
+      # the web container's own. The cookie name drops the "__Secure-"
+      # prefix because the broadcaster refuses it on a plain-HTTP public
+      # URL (the worker sets no cookie: the app's own name rules).
+      MERCURE_URL: ${MERCURE_URL:-http://app:8080/.well-known/mercure}
+      MERCURE_PUBLIC_URL: ${MERCURE_PUBLIC_URL:-${APP_URL:-http://localhost:8080}/.well-known/mercure}
+      MERCURE_COOKIE_NAME: ${MERCURE_COOKIE_NAME:-mercure_access_token}
     volumes:
       - ./storage:/app/storage
     depends_on:
@@ -76,8 +88,12 @@ services:
     container_name: taskr-postgres
     ports:
       # 5433 on the host, loopback only so the database is never exposed
-      # publicly, matching DB_PORT in .env, so host-run artisan commands
-      # (php artisan test, migrate, tinker) hit the same database.
+      # publicly. For host-run artisan commands against this database, pass
+      # the loopback coordinates inline (DB_HOST=127.0.0.1 DB_PORT=5433 php
+      # artisan tinker) rather than uncommenting DB_HOST/DB_PORT in .env:
+      # compose interpolates those keys into the app and worker containers,
+      # which would then target their own loopback and never reach the
+      # database. Tests are unaffected either way (phpunit.xml runs SQLite).
       - "127.0.0.1:5433:5432"
     environment:
       # Interpolated from .env so the app and the database always agree. Only

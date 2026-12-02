@@ -64,21 +64,28 @@ class SearchIssueKnowledge
     public function asController(ActionRequest $request, Issue $issue): JsonResponse
     {
         $data = $request->validated();
+        $user = $request->user();
 
-        try {
-            $results = $this->handle(
-                $issue,
-                $data['q'],
-                $data['project_id'] ?? null,
-                (int) ($data['limit'] ?? 10),
-                $request->user(),
-            );
+        // Out-of-scope issues fail exactly like non-existent ones — the
+        // same guard handle() applies.
+        app(WorkspaceContext::class)->abortUnlessIssueAccessible($user, $issue);
 
-            return response()->json(['results' => $results]);
-        } catch (EmbeddingsNotConfigured) {
-            // Degraded mode mirrors the web search: 200 with an explicit
-            // flag instead of a 422, so the link dialog keeps working.
-            return response()->json(['results' => [], 'searchUnavailable' => true]);
-        }
+        // Degraded mode mirrors the web search: 200 with the labelled
+        // lexical fallback (mode + reason) instead of an error, so the
+        // link dialog keeps working through provider outages.
+        $search = $this->search->search(
+            app(WorkspaceContext::class)->getOrFail(),
+            $data['q'],
+            $data['project_id'] ?? null,
+            (int) ($data['limit'] ?? 10),
+            $user,
+        );
+
+        return response()->json([
+            'results' => $search['results'],
+            'mode' => $search['mode'],
+            'reason' => $search['reason'],
+            'searchUnavailable' => $search['mode'] === SearchKnowledge::MODE_LEXICAL,
+        ]);
     }
 }
