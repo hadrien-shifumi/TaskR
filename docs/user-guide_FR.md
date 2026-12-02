@@ -25,9 +25,10 @@ technique n'est nécessaire.
 14. [Journal d'activité](#journal-dactivité)
 15. [Exports et sauvegarde](#exports-et-sauvegarde)
 16. [Sécurité du compte](#sécurité-du-compte)
-17. [Agents IA](#agents-ia)
-18. [Application installable (mobile et bureau)](#application-installable-mobile-et-bureau)
-19. [Glossaire](#glossaire)
+17. [Assistant IA (Chatbot)](#assistant-ia-chatbot)
+18. [Agents IA](#agents-ia)
+19. [Application installable (mobile et bureau)](#application-installable-mobile-et-bureau)
+20. [Glossaire](#glossaire)
 
 ## TaskR en une page
 
@@ -36,7 +37,8 @@ activité en **projets**, suit ses tâches sur un **tableau kanban**, enregistre
 le **temps passé**, suit l'**avancement** de chaque projet, et conserve sa
 **documentation interne** dans une base cherchable en langage naturel. Le
 tout peut aussi être piloté par des **agents IA**, avec exactement les mêmes
-règles que pour un humain.
+règles que pour un humain — et un **assistant** intégré répond aux questions
+sur l'espace de travail, avec vos propres yeux.
 
 Quatre idées guident le produit :
 
@@ -385,6 +387,81 @@ n'y est jamais modifiable ni supprimable.
   avec l'adresse e-mail exacte visée par l'invitation — un message explicite
   s'affiche sinon, sans jamais créer d'accès non désiré.
 
+## Assistant IA (Chatbot)
+
+La section **Chatbot** de la navigation héberge l'assistant intégré de
+TaskR : vous posez une question en langage naturel, il répond sur votre
+espace de travail, et la réponse arrive en direct. Les conversations
+n'appartiennent qu'à vous — personne d'autre dans l'espace ne les lit.
+
+### Avant le premier message
+
+L'assistant a besoin d'un **fournisseur de chat** : le propriétaire de
+l'espace de travail le configure une fois dans *Réglages → IA*, bloc
+*Assistant IA* (préréglages pour Mistral, OpenAI, Ollama ou tout endpoint
+compatible OpenAI, avec un test de connexion et la liste des modèles du
+fournisseur). Laissé vide, le chat réutilise l'endpoint et la clé du
+fournisseur de recherche sémantique. Tant qu'aucun fournisseur n'est posé,
+la section le dit clairement et le composeur reste désactivé.
+
+Le direct exige aussi le hub temps réel de l'instance — voir le
+[guide d'auto-hébergement](self-hosting_FR.md#hub-mercure-temps-réel).
+
+### Ce qu'il sait faire
+
+L'assistant répond **avec vos propres yeux** : il lit l'espace de travail
+à travers un petit jeu d'outils en lecture seule, sous votre identité et
+votre périmètre d'accès — un invité ou un membre à périmètre restreint
+obtient exactement ce qu'il voit sur ses propres écrans, jamais plus. Il
+peut :
+
+- lister les projets et les tickets (par statut, priorité, en retard,
+  bloqués), lire un ticket et ses commentaires ;
+- parcourir, lire et chercher la base de connaissances — recherche
+  sémantique quand le fournisseur d'embeddings de l'espace répond, recherche
+  par mots-clés sinon.
+
+Il n'écrit jamais : rien de ce qu'il fait ne crée, ne modifie ni ne supprime
+quoi que ce soit, dans une conversation ou ailleurs.
+
+### L'utiliser
+
+- La page d'accueil de la section liste vos conversations, les plus
+  récemment actives en premier ; le composeur en ouvre une nouvelle, titrée
+  d'après son premier message.
+- Dans une conversation, écrivez puis envoyez : votre message apparaît
+  aussitôt et la réponse se construit dessous. Pendant que l'assistant
+  cherche une information, une pastille nomme la recherche (*Lecture d'un
+  ticket*, *Recherche dans la base de connaissances*…).
+- Le composeur est désactivé tant qu'une réponse est en attente ; il se
+  rouvre dès que le tour se termine.
+- Une question sur l'espace de travail déclenche des recherches ; un
+  salut ou une question générale reçoit une réponse directe. L'assistant
+  nomme les tickets, projets ou pages sur lesquels il s'appuie, répond dans
+  la langue où vous écrivez, et le dit quand la donnée n'existe pas.
+
+### Limites et échecs
+
+- Un message contient au plus 4 000 caractères ; l'assistant garde en
+  mémoire les 20 derniers messages de la conversation.
+- Ses recherches sont limitées : quand il ne trouve pas son chemin (une
+  question vague sur une donnée qui n'existe pas), il s'arrête avec un
+  message explicite *exploration interrompue* plutôt que de chercher sans
+  fin — reformulez plus directement.
+- Une panne du fournisseur termine le tour par un bandeau d'erreur
+  explicite ; la conversation reste utilisable, réenvoyez simplement.
+- Ce que vous écrivez et ce que les outils renvoient partent chez le
+  fournisseur configuré. Pour tout garder sur votre propre infrastructure,
+  faites pointer le fournisseur de chat vers un modèle local (Ollama, vLLM,
+  LM Studio…).
+
+### Le désactiver
+
+La section appartient à l'instance, pas à un espace de travail : un
+administrateur la masque avec `TASKR_FEATURE_CHAT=false` dans le `.env`
+(voir le [guide d'auto-hébergement](self-hosting_FR.md)). Les conversations
+restent en base et reviennent avec la section.
+
 ## Agents IA
 
 TaskR est conçu pour être piloté par des agents IA au même titre qu'un
@@ -422,4 +499,5 @@ navigateur autour.
 | **Time entry (saisie de temps)** | Une déclaration d'heures travaillées sur un ticket. |
 | **Guest (invité)** | Un accès externe limité aux projets de son équipe. |
 | **Membre à périmètre restreint** | Un membre interne dont la liste de projets visibles est limitée, mais qui garde toutes les fonctions d'un membre complet. |
+| **Assistant** | L'aide IA intégrée de la section Chatbot : en lecture seule, elle répond sur l'espace de travail avec les yeux de son utilisateur. |
 

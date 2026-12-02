@@ -75,10 +75,14 @@ docker compose up -d   # migrations run at the web role's startup
 > `APP_URL`, a dedicated `DB_PASSWORD` before the first boot, and a reverse
 > proxy doing TLS termination in front of port 8080 (the image serves HTTP).
 
-> The **Chatbot section (in-app AI assistant) is hidden by default** —
-> `TASKR_FEATURE_CHAT=false`: no navigation entry, the `/chatbot` pages
-> answer 404. Set `TASKR_FEATURE_CHAT=true` in the `.env` to expose it; the
-> AI settings screen stays usable in both cases.
+> The **Chatbot section (in-app AI assistant) is served by default**. An
+> installation whose `.env` still says `TASKR_FEATURE_CHAT=false` (the
+> default until 0.4.2) keeps it hidden: no navigation entry, the `/chatbot`
+> pages answer 404. Remove the line or set `TASKR_FEATURE_CHAT=true` to
+> expose it; the AI settings screen stays usable in both cases. The
+> assistant itself needs a chat provider, which each workspace owner
+> configures in *Settings → AI* (see the
+> [user guide](user-guide_EN.md#ai-assistant-chatbot)).
 
 ### Mercure hub (real-time)
 
@@ -93,13 +97,16 @@ everything stays inside the web container).
   `openssl rand -hex 32` — bare hex, 64 characters, set in the `.env`
   before the first boot; the container refuses to start while it is empty or
   malformed). The `worker` container is not a web request: to publish to the
-  hub it needs its address — `MERCURE_URL=http://app:8080/.well-known/mercure`
-  together with `MERCURE_PUBLIC_URL=${APP_URL}/.well-known/mercure` (which
-  keeps the hub embedded in the web container). On a plain-HTTP deployment,
-  add `MERCURE_COOKIE_NAME=mercure_access_token`: the default authorization
-  cookie is `__Secure-`. A hub living on another domain gets both URL
-  variables pointing at it instead. Optional otherwise: `MERCURE_ASYNC`
-  (async publishing, default: synchronous).
+  hub it needs its address. Docker Compose hands the worker the three
+  defaults that target the embedded hub (`docker-compose.yml`, since
+  `0.4.2`): `MERCURE_URL=http://app:8080/.well-known/mercure`,
+  `MERCURE_PUBLIC_URL=${APP_URL}/.well-known/mercure` and
+  `MERCURE_COOKIE_NAME=mercure_access_token` — nothing to add to the `.env`,
+  and a value set there wins. Outside Compose, set them yourself: a
+  plain-HTTP deployment needs the cookie name without the `__Secure-`
+  prefix, a hub living on another domain gets both URL variables pointing
+  at it instead. Optional otherwise: `MERCURE_ASYNC` (async publishing,
+  default: synchronous).
 - **Persistence**: the hub's subscriptions database is a BoltDB file —
   it lives in Caddy's data directory, which the image pins to the
   already-mounted storage volume (`Dockerfile`, `XDG_DATA_HOME` →

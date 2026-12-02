@@ -24,9 +24,10 @@ written for anyone using the application — no technical knowledge required.
 14. [Activity log](#activity-log)
 15. [Exports and backup](#exports-and-backup)
 16. [Account security](#account-security)
-17. [AI agents](#ai-agents)
-18. [Installable app (mobile and desktop)](#installable-app-mobile-and-desktop)
-19. [Glossary](#glossary)
+17. [AI assistant (Chatbot)](#ai-assistant-chatbot)
+18. [AI agents](#ai-agents)
+19. [Installable app (mobile and desktop)](#installable-app-mobile-and-desktop)
+20. [Glossary](#glossary)
 
 ## TaskR in one page
 
@@ -34,7 +35,8 @@ TaskR is a collaborative work manager: a team organizes its activity into
 **projects**, tracks tasks on a **kanban board**, logs **time spent**, tracks
 each project's **progress**, and keeps its internal **documentation** in a
 base you can search in plain language. Everything can also be driven by
-**AI agents**, following exactly the same rules as a human.
+**AI agents**, following exactly the same rules as a human — and an in-app
+**assistant** answers questions about the workspace, with your own eyes.
 
 Four ideas guide the product:
 
@@ -359,6 +361,75 @@ Nothing in it is ever editable or deletable.
   with the exact e-mail address targeted by the invitation — an explicit
   message shows otherwise, without ever creating unwanted access.
 
+## AI assistant (Chatbot)
+
+The **Chatbot** section of the navigation hosts TaskR's in-app assistant:
+you ask a question in plain language, it answers about your workspace, and
+the reply streams in live. Conversations are yours alone — nobody else in
+the workspace reads them.
+
+### Before the first message
+
+The assistant needs a **chat provider**: the workspace owner configures it
+once in *Settings → AI*, in the *AI assistant* block (presets for Mistral,
+OpenAI, Ollama or any OpenAI-compatible endpoint, with a connection test and
+the provider's model list). Left empty, the chat reuses the semantic search
+provider's endpoint and key. Until a provider is set, the section says so
+plainly and the composer stays disabled.
+
+Live streaming also needs the instance's real-time hub — see the
+[self-hosting guide](self-hosting_EN.md#mercure-hub-real-time).
+
+### What it can do
+
+The assistant answers **with your own eyes**: it reads the workspace
+through a small set of read-only tools, under your identity and your access
+perimeter — a guest or a scoped member gets exactly what they see on their
+own screens, never more. It can:
+
+- list the projects and the issues (by status, priority, overdue, blocked),
+  read an issue and its comments;
+- browse, read and search the knowledge base — semantic search when the
+  workspace's embeddings provider answers, keyword search otherwise.
+
+It never writes: nothing it does creates, changes or deletes anything, in a
+conversation or anywhere else.
+
+### Using it
+
+- The landing page lists your conversations, the most recently active
+  first; the composer opens a new one, titled after its first message.
+- In a conversation, write and send: your message appears at once and the
+  reply streams under it. While the assistant looks something up, a pill
+  names the lookup (*Reading an issue*, *Searching the knowledge base*…).
+- The composer is disabled while a reply is pending; it reopens as soon as
+  the turn settles.
+- A question about the workspace triggers lookups; a greeting or a general
+  question gets a direct answer. The assistant names the issues, projects or
+  pages it relied on, answers in the language you write in, and says so
+  when the data is not there.
+
+### Limits and failures
+
+- A message holds at most 4 000 characters; the assistant remembers the
+  last 20 messages of the conversation.
+- Its lookups are limited: when it cannot find its way (a vague question
+  about data that does not exist), it stops with an explicit *stopped
+  exploring* message rather than searching forever — rephrase more
+  directly.
+- A provider outage ends the turn with an explicit error banner; the
+  conversation stays usable, just send again.
+- What you write and what the tools return go to the configured provider.
+  To keep everything on your own infrastructure, point the chat provider
+  at a local model (Ollama, vLLM, LM Studio…).
+
+### Turning it off
+
+The section belongs to the instance, not to a workspace: an administrator
+hides it with `TASKR_FEATURE_CHAT=false` in the `.env` (see the
+[self-hosting guide](self-hosting_EN.md)). The conversations stay in the
+database and come back with the section.
+
 ## AI agents
 
 TaskR is designed to be driven by AI agents just like a human: a connected
@@ -395,3 +466,4 @@ in its own window, without any browser tab around it.
 | **Time entry** | A declaration of hours worked on an issue. |
 | **Guest** | External access limited to its team's projects. |
 | **Scoped member** | An internal member whose list of visible projects is limited, while keeping every function of a full member. |
+| **Assistant** | The in-app AI helper of the Chatbot section: read-only, answering about the workspace with its user's own eyes. |

@@ -79,10 +79,15 @@ docker compose up -d   # les migrations tournent au démarrage du rôle web
 > reverse proxy faisant la terminaison TLS devant le port 8080 (l'image sert
 > du HTTP).
 
-> La **section Chatbot (assistant IA in-app) est masquée par défaut** —
-> `TASKR_FEATURE_CHAT=false` : pas d'entrée de navigation, les pages
-> `/chatbot` répondent 404. Posez `TASKR_FEATURE_CHAT=true` dans le `.env`
-> pour l'exposer ; l'écran Réglages IA reste utilisable dans tous les cas.
+> La **section Chatbot (assistant IA in-app) est servie par défaut**. Une
+> installation dont le `.env` dit encore `TASKR_FEATURE_CHAT=false` (le
+> défaut jusqu'en 0.4.2) la garde masquée : pas d'entrée de navigation, les
+> pages `/chatbot` répondent 404. Retirez la ligne ou posez
+> `TASKR_FEATURE_CHAT=true` pour l'exposer ; l'écran Réglages IA reste
+> utilisable dans tous les cas. L'assistant lui-même a besoin d'un
+> fournisseur de chat, que le propriétaire de chaque espace de travail
+> configure dans *Réglages → IA* (voir le
+> [guide utilisateur](user-guide_FR.md#assistant-ia-chatbot)).
 
 ### Hub Mercure (temps réel)
 
@@ -97,14 +102,17 @@ supplémentaire n'est ouvert, tout reste dans le conteneur web).
   `openssl rand -hex 32` — hexadécimal nu, 64 caractères, placée dans le
   `.env` avant le premier démarrage ; le conteneur refuse de démarrer tant
   qu'elle est vide ou mal formée). Le conteneur `worker` n'est pas une
-  requête web : pour publier vers le hub, il a besoin de son adresse —
-  `MERCURE_URL=http://app:8080/.well-known/mercure` avec
-  `MERCURE_PUBLIC_URL=${APP_URL}/.well-known/mercure` (qui garde le hub
-  embarqué dans le conteneur web). Sur un déploiement en HTTP simple,
-  ajoutez `MERCURE_COOKIE_NAME=mercure_access_token` : le cookie
-  d'autorisation par défaut est `__Secure-`. Un hub vivant sur un autre
-  domaine reçoit les deux URL le désignant à la place. Sinon, optionnelles :
-  `MERCURE_ASYNC` (publication asynchrone, défaut : synchronisée).
+  requête web : pour publier vers le hub, il a besoin de son adresse.
+  Docker Compose donne au worker les trois valeurs par défaut qui visent le
+  hub embarqué (`docker-compose.yml`, depuis `0.4.2`) :
+  `MERCURE_URL=http://app:8080/.well-known/mercure`,
+  `MERCURE_PUBLIC_URL=${APP_URL}/.well-known/mercure` et
+  `MERCURE_COOKIE_NAME=mercure_access_token` — rien à ajouter au `.env`, et
+  une valeur posée là prime. Hors Compose, posez-les vous-même : un
+  déploiement en HTTP simple veut le nom de cookie sans le préfixe
+  `__Secure-`, un hub vivant sur un autre domaine reçoit les deux URL le
+  désignant à la place. Sinon, optionnelles : `MERCURE_ASYNC` (publication
+  asynchrone, défaut : synchronisée).
 - **Persistance** : la base d'abonnements du hub est un fichier BoltDB —
   elle vit dans le répertoire de données de Caddy, que l'image ancre sur le
   volume déjà monté du serveur (`Dockerfile`, `XDG_DATA_HOME` →

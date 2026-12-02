@@ -13,6 +13,7 @@ It's built to be driven **by humans through the web UI and by AI agents through 
 - **Comments & notifications** — @mentions, a mentions inbox, and an optional email digest.
 - **Time tracking** — estimates and time entries, right on the issue.
 - **Knowledge base** — Markdown pages with history, version comparison and restore, plus semantic search powered by any OpenAI-compatible embeddings endpoint (instance-wide default, overridable per workspace from its settings).
+- **In-app AI assistant** — a Chatbot section that answers questions about the workspace with your own eyes (read-only tools, scoped to your access), streamed live, on any OpenAI-compatible chat endpoint configured per workspace. On by default; hide it with `TASKR_FEATURE_CHAT=false`.
 - **API & MCP** — personal access tokens and a stateless MCP server (~50 tools) so an AI agent can manage your workspace just like a human would.
 - **French & English**, switchable per user.
 

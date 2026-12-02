@@ -196,10 +196,9 @@ function buildWorkspace(): array
 }
 
 /**
- * The section sleeps behind the instance flag by default (the owner's
- * decision of 2026-11-21): these tests exercise the pages themselves,
- * so they run with the flag on — the hidden-by-default behavior has its
- * own feature suite.
+ * The section is served by default (phpunit.xml pins the flag on for the
+ * suite); these tests exercise the pages themselves, so they state the
+ * flag on explicitly — the hidden state has its own feature suite.
  */
 beforeEach(function (): void {
     config()->set('taskr.features.chat', true);

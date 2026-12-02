@@ -13,10 +13,11 @@ return [
     'features' => [
 
         // Exposes the Chatbot section: the navigation item and the two
-        // /chatbot pages. Off by default — the owner's decision of
-        // 2026-11-21 to keep the section asleep until it is re-opened;
-        // the JSON chat endpoints and the AI settings screen stay live.
-        'chat' => (bool) env('TASKR_FEATURE_CHAT', false),
+        // /chatbot pages. On by default since 2026-12-02 (hidden until
+        // then, by the owner's decision of 2026-11-21): a deployment
+        // turns it off with TASKR_FEATURE_CHAT=false, and the JSON chat
+        // endpoints and the AI settings screen stay live either way.
+        'chat' => (bool) env('TASKR_FEATURE_CHAT', true),
 
     ],
 

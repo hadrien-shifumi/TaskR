@@ -8,15 +8,17 @@ use App\Models\User;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 /**
- * The instance-wide feature flag of the Chatbot section (the owner's
- * decision of 2026-11-21 to keep the section out of sight until it is
- * explicitly re-opened). Hidden is a visibility matter, never a security
- * one: the section pages answer 404 — nothing hints they exist — while
- * the JSON chat endpoints stay untouched (the threads remain the user's
- * data), and the flag travels to the front so the nav items drops.
+ * The instance-wide feature flag of the Chatbot section. Served by default
+ * since 2026-12-02 (hidden until then, by the owner's decision of
+ * 2026-11-21): the deployment turns it off with TASKR_FEATURE_CHAT=false.
+ * Hidden is a visibility matter, never a security one: the section pages
+ * answer 404 — nothing hints they exist — while the JSON chat endpoints
+ * stay untouched (the threads remain the user's data), and the flag
+ * travels to the front so the nav item drops.
  */
 class ChatbotFeatureFlagTest extends TestCase
 {
@@ -31,8 +33,50 @@ class ChatbotFeatureFlagTest extends TestCase
         return [$owner, $workspace];
     }
 
-    public function test_the_chatbot_section_is_404_by_default(): void
+    public function test_the_section_is_on_unless_the_deployment_says_otherwise(): void
     {
+        // The switch's own fallback, as a deployment that never set the
+        // variable reads it: the config file executed in a fresh PHP
+        // process, where env() has nothing to answer but its default. The
+        // test process keeps the value phpunit.xml pins for the suite.
+        $process = new Process([
+            PHP_BINARY,
+            '-r',
+            implode(' ', [
+                'function env($key, $default = null) { return $default; }',
+                'echo (require $argv[1])["features"]["chat"] ? "on" : "off";',
+            ]),
+            config_path('taskr.php'),
+        ], base_path());
+
+        $process->run();
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertSame('on', $process->getOutput());
+    }
+
+    public function test_the_chatbot_section_serves_its_pages_by_default(): void
+    {
+        [$owner, $workspace] = $this->actingMember();
+        $thread = ChatThread::factory()->for($workspace)->for($owner, 'user')->create();
+
+        $this->actingAs($owner)
+            ->get(route('chatbot.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Chatbot/Index'));
+
+        $this->actingAs($owner)
+            ->get(route('chatbot.show', $thread))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Chatbot/Show'));
+    }
+
+    public function test_the_chatbot_section_is_404_when_the_flag_is_off(): void
+    {
+        config()->set('taskr.features.chat', false);
+
         [$owner, $workspace] = $this->actingMember();
         $thread = ChatThread::factory()->for($workspace)->for($owner, 'user')->create();
 
@@ -70,8 +114,10 @@ class ChatbotFeatureFlagTest extends TestCase
     {
         [$owner] = $this->actingMember();
 
-        // Off (the default): any ordinary page shares the falsy flag —
-        // the nav needs no extra request to know the item must not render.
+        // Off: any ordinary page shares the falsy flag — the nav needs no
+        // extra request to know the item must not render.
+        config()->set('taskr.features.chat', false);
+
         $this->actingAs($owner)
             ->get(route('home'))
             ->assertOk()
@@ -90,6 +136,8 @@ class ChatbotFeatureFlagTest extends TestCase
 
     public function test_the_json_chat_endpoints_stay_open_while_the_section_is_hidden(): void
     {
+        config()->set('taskr.features.chat', false);
+
         [$owner] = $this->actingMember();
 
         // The flag hides the section, it is not a security gate: the
