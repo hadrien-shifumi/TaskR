@@ -122,6 +122,8 @@ class PresentersTest extends TestCase
 
     public function test_issue_board_card_uses_date_string_due_date(): void
     {
+        // The overdue flag reads the clock: pin it before the due date.
+        $this->travelTo('2026-11-27 12:00:00');
         $this->setupWorkspace();
         $issue = CreateIssue::run($this->workspace, [
             'project_id' => $this->project->id,

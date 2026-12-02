@@ -39,5 +39,8 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- The chatbot section sleeps behind its flag: "hidden by default" must
+             not depend on a developer's .env that turned it on. -->
+        <env name="TASKR_FEATURE_CHAT" value="false"/>
     </php>
 </phpunit>
