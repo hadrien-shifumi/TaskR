@@ -3,7 +3,11 @@
 # ---------------------------------------------------------------------------
 # Stage 1: PHP dependencies (composer, no dev)
 # ---------------------------------------------------------------------------
-FROM composer:2 AS vendor
+# Built on the builder's own platform, not the target's: the vendor tree is
+# pure PHP whatever the architecture, and the release builds arm64 under
+# QEMU — emulating a whole `composer install` buys nothing. Only the runtime
+# stage below carries architecture-specific binaries (install-php-extensions).
+FROM --platform=$BUILDPLATFORM composer:2 AS vendor
 
 WORKDIR /app
 
@@ -19,7 +23,11 @@ RUN composer install \
 # ---------------------------------------------------------------------------
 # Stage 2: Frontend assets (Vite build)
 # ---------------------------------------------------------------------------
-FROM node:22-alpine AS assets
+# Same reason as the vendor stage: the build output is static files with no
+# architecture. Building it on the target platform put `npm ci` under QEMU
+# for arm64 — where it hung twice in a row (v0.5.0's release runs) until the
+# job hit GitHub Actions' six-hour limit.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS assets
 
 WORKDIR /app
 

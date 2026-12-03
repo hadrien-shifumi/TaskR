@@ -40,6 +40,10 @@ permissions:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    # A hung step must fail long before GitHub's six-hour job limit: nothing
+    # is published either way, and the next attempt should not wait for it.
+    # A healthy run takes about half an hour (the arm64 build runs under QEMU).
+    timeout-minutes: 90
     steps:
       - name: Check out the repo
         uses: actions/checkout@v5
