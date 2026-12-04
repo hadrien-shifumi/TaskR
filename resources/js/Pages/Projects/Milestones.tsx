@@ -2,10 +2,10 @@ import { MilestoneFormDialog } from '@/components/milestone-form-dialog';
 import { MilestoneDeleteDialog } from '@/components/milestone-delete-dialog';
 import { MilestoneSetParentDialog } from '@/components/milestone-set-parent-dialog';
 import { MilestoneStateBadge, MilestoneWindow, milestoneState, milestoneTree } from '@/components/milestone-badges';
+import { MilestoneProgress } from '@/components/milestone-progress';
 import { ProjectMenu } from '@/components/project-menu';
 import { ProjectViewSwitcher } from '@/components/project-view-switcher';
 import { FlashBanner } from '@/components/flash-banner';
-import { Progress } from '@/components/progress';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -110,24 +110,12 @@ export default function Milestones() {
                                 </Link>
                                 <MilestoneStateBadge state={milestoneState(milestone)} />
                                 <MilestoneWindow milestone={milestone} />
-                                <span
-                                    data-test="milestone-progress"
-                                    className="flex items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums"
-                                >
-                                    <Progress
-                                        value={
-                                            milestone.totalIssues > 0
-                                                ? Math.round((milestone.doneIssues / milestone.totalIssues) * 100)
-                                                : 0
-                                        }
-                                        color={milestoneState(milestone) === 'overdue' ? 'destructive' : 'success'}
-                                        className="w-16"
-                                    />
-                                    {t('milestones.progress', {
-                                        done: milestone.doneIssues,
-                                        total: milestone.totalIssues,
-                                    })}
-                                </span>
+                                <MilestoneProgress
+                                    milestone={milestone}
+                                    overdue={milestoneState(milestone) === 'overdue'}
+                                    className="gap-2"
+                                    gaugeClassName="w-16"
+                                />
                                 {milestone.creatorName ? (
                                     <span className="hidden text-xs text-muted-foreground sm:inline">
                                         {t('milestones.createdBy', { name: milestone.creatorName })}

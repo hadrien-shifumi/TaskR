@@ -12,7 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * @property-read int|null  $done_issues_count  Aliased count loaded by scopeWithIssueCounts()
+ * @property-read int|null  $done_issues_count      Aliased count loaded by scopeWithIssueCounts()
+ * @property-read int|null  $cancelled_issues_count Aliased count loaded by scopeWithIssueCounts()
  */
 class Milestone extends BaseModel
 {
@@ -109,9 +110,10 @@ class Milestone extends BaseModel
 
     /**
      * Eager issue counts for the list surfaces: the total of unarchived
-     * issues and the done ones (status category), each as one SQL
-     * subquery — never a per-row query. The presenter reads the
-     * issues_count / done_issues_count columns.
+     * issues, the done ones and the cancelled ones (status category),
+     * each as one SQL subquery — never a per-row query. The presenter
+     * reads the issues_count / done_issues_count /
+     * cancelled_issues_count columns.
      *
      * @return array<string, callable(Builder<Issue>): Builder<Issue>>
      */
@@ -122,6 +124,10 @@ class Milestone extends BaseModel
             'issues as done_issues_count' => fn (Builder $inner) => $inner
                 ->join('statuses', 'statuses.id', '=', 'issues.status_id')
                 ->where('statuses.category', StatusCategory::Done->value)
+                ->whereNull('issues.archived_at'),
+            'issues as cancelled_issues_count' => fn (Builder $inner) => $inner
+                ->join('statuses', 'statuses.id', '=', 'issues.status_id')
+                ->where('statuses.category', StatusCategory::Cancelled->value)
                 ->whereNull('issues.archived_at'),
         ];
     }

@@ -12,8 +12,11 @@ use Lorisleiva\Actions\Concerns\AsObject;
 /**
  * Per-milestone projection of a project's Health page: the expected
  * pace (linear from the start date to the target date, clamped) and
- * the real pace (done issues over unarchived attached issues) for
- * each milestone, plus a status badge and the late-panel flag.
+ * the real pace (done issues over unarchived attached issues,
+ * cancelled ones in the denominator only) for each milestone, plus a
+ * status badge and the late-panel flag. Achievement reads the whole
+ * scope: every non-cancelled issue done — a cancelled issue is a
+ * deliberate exit from the scope, never a block nor a rescue.
  *
  * The "today" is injectable so tests can freeze the calendar; the
  * production caller never passes it (now() is used).
@@ -50,6 +53,7 @@ class GetMilestoneHealth
     {
         $totalIssues = (int) $milestone->issues_count;
         $doneIssues = (int) $milestone->done_issues_count;
+        $cancelledIssues = (int) $milestone->cancelled_issues_count;
 
         $realPercentage = $totalIssues > 0
             ? round($doneIssues / $totalIssues * 100, 1)
@@ -82,7 +86,10 @@ class GetMilestoneHealth
                 } else {
                     $status = 'missed';
                 }
-            } elseif ($doneIssues === $totalIssues) {
+            } elseif ($doneIssues + $cancelledIssues === $totalIssues) {
+                // Every non-cancelled issue is done: a cancelled issue is
+                // a deliberate exit from the scope, never a block to the
+                // achievement — an all-cancelled milestone included.
                 $status = 'achieved';
             } elseif ($targetDate->lt($today->startOfDay())) {
                 // The target day itself is still on time: only a target
@@ -102,6 +109,7 @@ class GetMilestoneHealth
             'completedAt' => $milestone->completed_at?->toISOString(),
             'totalIssues' => $totalIssues,
             'doneIssues' => $doneIssues,
+            'cancelledIssues' => $cancelledIssues,
             'realPercentage' => $realPercentage,
             'expectedPercentage' => $expectedPercentage,
             'status' => $status,

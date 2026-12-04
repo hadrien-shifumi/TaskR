@@ -131,6 +131,7 @@ export interface MilestoneCard extends MilestoneSummary {
     creatorName: string | null;
     totalIssues: number;
     doneIssues: number;
+    cancelledIssues: number;
 }
 
 /**
@@ -148,7 +149,8 @@ export interface DescendantsSummary {
 /**
  * Per-milestone projection of a project (always calculated, never
  * stored): the expected pace (linear start → target, clamped) and
- * the real pace (done issues over unarchived attached issues), plus
+ * the real pace (done issues over unarchived attached issues,
+ * cancelled ones in the denominator only), plus the cancelled count,
  * a status badge and the late-panel flag.
  */
 export interface MilestoneHealthRow {
@@ -159,6 +161,7 @@ export interface MilestoneHealthRow {
     completedAt: string | null;
     totalIssues: number;
     doneIssues: number;
+    cancelledIssues: number;
     realPercentage: number | null;
     expectedPercentage: number | null;
     status: 'upcoming' | 'achieved' | 'missed' | null;

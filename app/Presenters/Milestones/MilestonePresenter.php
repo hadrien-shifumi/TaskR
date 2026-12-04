@@ -17,10 +17,11 @@ class MilestonePresenter
      * Full card of a project's milestone feed (JSON list, the project's
      * Échéances tab, MCP layer). The issue counts ride the withCount
      * columns loaded by the querying action (issues_count,
-     * done_issues_count) — unarchived issues only, and "done" follows
-     * the status category, like the project health aggregates.
+     * done_issues_count, cancelled_issues_count) — unarchived issues
+     * only, and "done" / "cancelled" follow the status category, like
+     * the project health aggregates.
      *
-     * @return array{id: string, title: string, description: string|null, projectId: string, parentId: string|null, startDate: string|null, targetDate: string|null, completedAt: string|null, overdue: bool, creatorName: string|null, totalIssues: int, doneIssues: int}
+     * @return array{id: string, title: string, description: string|null, projectId: string, parentId: string|null, startDate: string|null, targetDate: string|null, completedAt: string|null, overdue: bool, creatorName: string|null, totalIssues: int, doneIssues: int, cancelledIssues: int}
      */
     public static function card(Milestone $milestone): array
     {
@@ -37,6 +38,7 @@ class MilestonePresenter
             'creatorName' => $milestone->creator?->name,
             'totalIssues' => (int) $milestone->issues_count,
             'doneIssues' => (int) $milestone->done_issues_count,
+            'cancelledIssues' => (int) $milestone->cancelled_issues_count,
         ];
     }
 

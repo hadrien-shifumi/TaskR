@@ -739,6 +739,8 @@ const fr: typeof en = {
         createdBy: "par {{name}}",
         noDates: "Aucune date",
         progress: "{{done}} / {{total}} tickets terminés",
+        progressCancelled: "{{count}} annulé",
+        progressCancelledPlural: "{{count}} annulés",
         window: "{{start}} → {{end}}",
         state: {
             upcoming: "À venir",

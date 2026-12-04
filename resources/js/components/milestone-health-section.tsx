@@ -9,8 +9,9 @@ import type { MilestoneHealthData } from '@/types';
 
 /**
  * Per-milestone trajectory of a project (manager view): expected pace
- * vs real pace, with a status badge. Empty state when the project has
- * no milestone at all.
+ * vs real pace, with a status badge — the real cell carries the
+ * cancelled tally next to the percentage when the milestone has any.
+ * Empty state when the project has no milestone at all.
  */
 export function MilestoneHealthSection({ data }: { data: MilestoneHealthData | null }) {
     const { t } = useTranslation();
@@ -69,7 +70,16 @@ export function MilestoneHealthSection({ data }: { data: MilestoneHealthData | n
                                                 title={t('projectHealth.milestones.realHint')}
                                             >
                                                 <Progress value={row.realPercentage} color="success" className="w-16" />
-                                                <span className="font-mono text-xs tabular-nums">{row.realPercentage}%</span>
+                                                <span className="font-mono text-xs tabular-nums">
+                                                    {row.realPercentage}%
+                                                    {row.cancelledIssues > 0
+                                                        ? ` · ${
+                                                              row.cancelledIssues === 1
+                                                                  ? t('milestones.progressCancelled', { count: row.cancelledIssues })
+                                                                  : t('milestones.progressCancelledPlural', { count: row.cancelledIssues })
+                                                          }`
+                                                        : null}
+                                                </span>
                                             </span>
                                         ) : (
                                             <span className="text-muted-foreground">—</span>

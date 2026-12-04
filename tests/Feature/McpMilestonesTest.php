@@ -93,6 +93,7 @@ class McpMilestonesTest extends TestCase
         $this->assertSame([
             'id', 'title', 'description', 'projectId', 'parentId', 'startDate',
             'targetDate', 'completedAt', 'overdue', 'creatorName', 'totalIssues', 'doneIssues',
+            'cancelledIssues',
         ], array_keys($payload['milestones'][0]));
     }
 

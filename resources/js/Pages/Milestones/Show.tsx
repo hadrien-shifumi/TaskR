@@ -2,9 +2,9 @@ import { MilestoneFormDialog } from '@/components/milestone-form-dialog';
 import { MilestoneDeleteDialog } from '@/components/milestone-delete-dialog';
 import { MilestoneSetParentDialog } from '@/components/milestone-set-parent-dialog';
 import { MilestoneStateBadge, MilestoneWindow, milestoneState } from '@/components/milestone-badges';
+import { MilestoneProgress } from '@/components/milestone-progress';
 import { FlashBanner } from '@/components/flash-banner';
 import { PriorityBadge, StatusBadge } from '@/components/issue-badges';
-import { Progress } from '@/components/progress';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -56,8 +56,6 @@ export default function Show() {
     const [settingParent, setSettingParent] = useState(false);
 
     const state = milestoneState(milestone);
-    const completion =
-        milestone.totalIssues > 0 ? Math.round((milestone.doneIssues / milestone.totalIssues) * 100) : 0;
 
     return (
         <AppLayout
@@ -164,12 +162,7 @@ export default function Show() {
                         </Link>
                     </p>
                 ) : null}
-                <div data-test="milestone-progress" className="flex items-center gap-3">
-                    <Progress value={completion} color={state === 'overdue' ? 'destructive' : 'success'} className="w-40" />
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                        {t('milestones.progress', { done: milestone.doneIssues, total: milestone.totalIssues })}
-                    </span>
-                </div>
+                <MilestoneProgress milestone={milestone} overdue={state === 'overdue'} gaugeClassName="w-40" />
             </div>
 
             <div className="grid items-start gap-7 lg:grid-cols-[1fr_320px]">

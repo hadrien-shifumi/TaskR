@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Issues\ArchiveIssue;
 use App\Actions\Issues\CreateIssue;
 use App\Actions\Milestones\CreateMilestone;
 use App\Actions\Milestones\SetIssueMilestone;
@@ -9,6 +10,7 @@ use App\Actions\Milestones\SetMilestoneParent;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Enums\StatusCategory;
+use App\Models\Issue;
 use App\Models\Membership;
 use App\Models\Milestone;
 use App\Models\Project;
@@ -69,6 +71,23 @@ class MilestonePageTest extends TestCase
         return [$owner, $workspace, $project, $milestone, $child];
     }
 
+    /**
+     * Attaches a cancelled issue to the milestone — the cancelled
+     * tally fixture of the progression.
+     */
+    private function attachCancelledIssue(Workspace $workspace, Project $project, Milestone $milestone, User $owner): Issue
+    {
+        $cancelledStatus = $workspace->statuses()->where('category', StatusCategory::Cancelled)->firstOrFail();
+        $issue = CreateIssue::run($workspace, [
+            'project_id' => $project->id,
+            'title' => 'Annulé',
+            'status_id' => $cancelledStatus->id,
+        ]);
+        SetIssueMilestone::run($issue, $milestone->id, $owner);
+
+        return $issue;
+    }
+
     // ── Onglet Échéances ────────────────────────────────────────────
 
     public function test_projects_milestones_tab_renders_cards_with_parent_and_progress(): void
@@ -92,6 +111,20 @@ class MilestonePageTest extends TestCase
                 ->where('milestones.1.doneIssues', 1)
                 ->where('canContribute', true)
                 ->where('canManage', true));
+    }
+
+    public function test_projects_milestones_tab_counts_cancelled_issues(): void
+    {
+        [$owner, $workspace, $project, $milestone] = $this->setupTree();
+        $this->attachCancelledIssue($workspace, $project, $milestone, $owner);
+
+        $this->actingAs($owner)
+            ->get(route('projects.milestones', $project))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('milestones.1.totalIssues', 3)
+                ->where('milestones.1.doneIssues', 1)
+                ->where('milestones.1.cancelledIssues', 1));
     }
 
     public function test_projects_milestones_tab_flags_permissions_for_a_guest(): void
@@ -185,6 +218,35 @@ class MilestonePageTest extends TestCase
                 ->where('canManage', true));
     }
 
+    public function test_milestones_show_page_counts_cancelled_issues(): void
+    {
+        [$owner, $workspace, $project, $milestone] = $this->setupTree();
+        $this->attachCancelledIssue($workspace, $project, $milestone, $owner);
+
+        $this->actingAs($owner)
+            ->get(route('milestones.show', $milestone))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('milestone.totalIssues', 3)
+                ->where('milestone.doneIssues', 1)
+                ->where('milestone.cancelledIssues', 1));
+    }
+
+    public function test_milestone_counts_ignore_archived_cancelled_issues(): void
+    {
+        [$owner, $workspace, $project, $milestone] = $this->setupTree();
+        $cancelled = $this->attachCancelledIssue($workspace, $project, $milestone, $owner);
+        ArchiveIssue::run($cancelled, $owner);
+
+        $this->actingAs($owner)
+            ->get(route('milestones.show', $milestone))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('milestone.totalIssues', 2)
+                ->where('milestone.doneIssues', 1)
+                ->where('milestone.cancelledIssues', 0));
+    }
+
     public function test_milestones_show_page_is_404_out_of_perimeter(): void
     {
         [$owner, $workspace, $project] = $this->setupWorkspace();
@@ -221,5 +283,18 @@ class MilestonePageTest extends TestCase
             ->assertJsonPath('milestones.1.parentId', null)
             ->assertJsonPath('milestones.1.totalIssues', 2)
             ->assertJsonPath('milestones.1.doneIssues', 1);
+    }
+
+    public function test_milestones_json_feed_carries_cancelled_count(): void
+    {
+        [$owner, $workspace, $project, $milestone] = $this->setupTree();
+        $this->attachCancelledIssue($workspace, $project, $milestone, $owner);
+
+        $this->actingAs($owner)
+            ->get(route('milestones.index', $project))
+            ->assertOk()
+            ->assertJsonPath('milestones.1.totalIssues', 3)
+            ->assertJsonPath('milestones.1.doneIssues', 1)
+            ->assertJsonPath('milestones.1.cancelledIssues', 1);
     }
 }

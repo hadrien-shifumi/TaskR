@@ -70,6 +70,19 @@ const MILESTONE_INDENT_PROBE = <<<'JS'
     })()
     JS;
 
+/** Reads the progression gauge: the track paint and each fill's width and paint. */
+const MILESTONE_GAUGE_PROBE = <<<'JS'
+    (() => {
+        const unit = document.querySelector('[data-test="milestone-progress"]');
+        const track = unit.firstElementChild;
+        const fills = [...track.children].map((el) => ({
+            width: el.style.width,
+            paint: getComputedStyle(el).backgroundColor,
+        }));
+        return { track: getComputedStyle(track).backgroundColor, fills };
+    })()
+    JS;
+
 it('renders the milestones tab as an indented tree with state and progression', function () {
     ['owner' => $owner, 'project' => $project] = seedMilestoneScenario();
     $this->actingAs($owner);
@@ -240,6 +253,41 @@ it('shows the milestone detail page with its issues, its children and its stats'
     $page->assertPresent('@issue-sidebar');
 
     $page->assertNoSmoke();
+});
+
+it('counts cancelled issues in the milestone progress with a yellow gauge segment', function () {
+    ['owner' => $owner, 'workspace' => $workspace, 'project' => $project, 'statuses' => $statuses] = seedMilestoneScenario();
+    $this->actingAs($owner);
+
+    app(WorkspaceContext::class)->set($workspace);
+    $version = $project->milestones()->where('title', 'Version 1')->firstOrFail();
+
+    $cancelled = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => 'Ticket annulé',
+        'status_id' => $statuses['cancelled']->id,
+    ]);
+    SetIssueMilestone::run($cancelled, $version->id, $owner);
+
+    // The fiche counter carries the cancelled tally next to done/total.
+    $page = visit('/milestones/'.$version->id);
+    $page->assertSeeIn('@milestone-progress', '1 / 3 issues done · 1 cancelled');
+
+    // The gauge splits into a done and a cancelled fill over the gray
+    // track: two fills at a third each, three distinct paints.
+    $gauge = $page->script(MILESTONE_GAUGE_PROBE);
+    expect($gauge['fills'])->toHaveCount(2);
+    expect((float) $gauge['fills'][0]['width'])->toBeGreaterThan(33);
+    expect((float) $gauge['fills'][1]['width'])->toBeGreaterThan(33);
+    expect($gauge['track'])->not->toBe($gauge['fills'][0]['paint']);
+    expect($gauge['fills'][0]['paint'])->not->toBe($gauge['fills'][1]['paint']);
+
+    // The Échéances tab row carries the same tally.
+    $tab = visit('/projects/'.$project->id.'/milestones');
+    $tab->assertSeeIn('[data-test="milestone-row"]:has-text("Version 1") [data-test="milestone-progress"]', '1 / 3 issues done · 1 cancelled');
+
+    $page->assertNoSmoke();
+    $tab->assertNoSmoke();
 });
 
 it('sets, changes and detaches the milestone of an issue from the sidebar', function () {

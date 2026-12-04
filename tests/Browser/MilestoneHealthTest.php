@@ -130,6 +130,41 @@ it('renders the per-milestone trajectory with badges, real percentages and the l
     $page->assertNoSmoke();
 });
 
+it('shows the cancelled tally in the real pace and flips the badge when the scope is delivered', function () {
+    ['owner' => $owner, 'workspace' => $workspace, 'project' => $project, 'statuses' => $statuses] = seedMilestoneHealthScenario();
+
+    // Delivered scope: target yesterday, not closed, one done + one
+    // cancelled → achieved, the real cell carries the tally.
+    $delivered = CreateMilestone::run($project, [
+        'title' => 'Scope delivered',
+        'target_date' => now()->subDay()->toDateString(),
+    ], $owner);
+    attachIssueToHealthMilestone($workspace, $project, $delivered, $statuses, 'done', 'Done issue', $owner);
+    attachIssueToHealthMilestone($workspace, $project, $delivered, $statuses, 'cancelled', 'Cancelled issue', $owner);
+
+    // Control: one done + one open, target a month ahead → no tally.
+    $open = CreateMilestone::run($project, [
+        'title' => 'Still open',
+        'target_date' => now()->addMonth()->toDateString(),
+    ], $owner);
+    attachIssueToHealthMilestone($workspace, $project, $open, $statuses, 'done', 'Done 2', $owner);
+    attachIssueToHealthMilestone($workspace, $project, $open, $statuses, 'backlog', 'Open issue', $owner);
+
+    $this->actingAs($owner);
+
+    $page = visit('/projects/'.$project->id.'/health');
+
+    $deliveredRow = "[data-test='milestone-health-row'][data-milestone-id='{$delivered->id}']";
+    $page->assertSeeIn($deliveredRow.' [data-test="milestone-health-badge"]', 'Achieved');
+    $page->assertSeeIn($deliveredRow, '50% · 1 cancelled');
+
+    $openRow = "[data-test='milestone-health-row'][data-milestone-id='{$open->id}']";
+    $page->assertSeeIn($openRow, '50%');
+    $page->assertDontSeeIn($openRow, '· 1 cancelled');
+
+    $page->assertNoSmoke();
+});
+
 it('creates a milestone from the tab, attaches an issue, shows it in the late panel and links to its fiche', function () {
     ['owner' => $owner, 'workspace' => $workspace, 'project' => $project] = seedMilestoneHealthScenario();
     $this->actingAs($owner);

@@ -734,6 +734,8 @@ const en = {
         createdBy: "by {{name}}",
         noDates: "No dates set",
         progress: "{{done}} / {{total}} issues done",
+        progressCancelled: "{{count}} cancelled",
+        progressCancelledPlural: "{{count}} cancelled",
         window: "{{start}} → {{end}}",
         state: {
             upcoming: "Upcoming",

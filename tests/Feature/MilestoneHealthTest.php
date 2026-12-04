@@ -245,6 +245,25 @@ class MilestoneHealthTest extends TestCase
         $this->assertNull($row['realPercentage']);
     }
 
+    public function test_milestone_health_row_carries_the_cancelled_count(): void
+    {
+        $this->travelTo('2026-11-27 12:00:00');
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+
+        $milestone = $this->createMilestone($project, ['target_date' => '2026-12-27']);
+
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'done', 'Done 1');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'backlog', 'Open 1');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'cancelled', 'Cancelled 1');
+
+        $row = $this->firstRow($project);
+
+        $this->assertSame(3, $row['totalIssues']);
+        $this->assertSame(1, $row['doneIssues']);
+        $this->assertSame(1, $row['cancelledIssues']);
+        $this->assertSame(33.3, $row['realPercentage']);
+    }
+
     // ── Badge rules ──────────────────────────────────────────────────
 
     public function test_badge_is_null_and_not_in_late_panel_when_milestone_has_no_tickets(): void
@@ -314,6 +333,66 @@ class MilestoneHealthTest extends TestCase
         // All tickets done → achieved, even though the target date is past.
         $this->assertSame('achieved', $row['status']);
         $this->assertFalse($row['inLatePanel']);
+    }
+
+    public function test_badge_achieved_when_every_non_cancelled_issue_is_done(): void
+    {
+        $this->travelTo('2026-11-27 12:00:00');
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+
+        $milestone = $this->createMilestone($project, [
+            'target_date' => '2026-11-20',
+        ]);
+
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'done', 'Done 1');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'cancelled', 'Cancelled 1');
+
+        $row = $this->firstRow($project);
+
+        // A cancelled issue is a deliberate exit from the scope: every
+        // non-cancelled issue is done → achieved, out of the late panel.
+        $this->assertSame('achieved', $row['status']);
+        $this->assertFalse($row['inLatePanel']);
+    }
+
+    public function test_badge_achieved_when_every_issue_is_cancelled(): void
+    {
+        $this->travelTo('2026-11-27 12:00:00');
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+
+        $milestone = $this->createMilestone($project, [
+            'target_date' => '2026-11-20',
+        ]);
+
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'cancelled', 'Cancelled 1');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'cancelled', 'Cancelled 2');
+
+        $row = $this->firstRow($project);
+
+        // Nothing left outstanding — the whole scope was cancelled.
+        $this->assertSame('achieved', $row['status']);
+        $this->assertFalse($row['inLatePanel']);
+    }
+
+    public function test_badge_missed_stands_when_active_issues_remain_open(): void
+    {
+        $this->travelTo('2026-11-27 12:00:00');
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+
+        $milestone = $this->createMilestone($project, [
+            'target_date' => '2026-11-26',
+        ]);
+
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'done', 'Done 1');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'cancelled', 'Cancelled 1');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'backlog', 'Open 1');
+
+        $row = $this->firstRow($project);
+
+        // Cancelled issues never rescue a missed milestone: open work
+        // remains past the target date.
+        $this->assertSame('missed', $row['status']);
+        $this->assertTrue($row['inLatePanel']);
     }
 
     public function test_badge_missed_and_in_late_panel_when_target_passed_and_not_complete(): void
