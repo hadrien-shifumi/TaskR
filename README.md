@@ -78,7 +78,7 @@ This project follows a mandatory TDD workflow — see [`AGENTS.md`](AGENTS.md) a
 - Functional user guide, written for non-technical users: [English](docs/user-guide_EN.md) · [Français](docs/user-guide_FR.md).
 - Installation (local development): [English](docs/installation_EN.md) · [Français](docs/installation_FR.md).
 - Self-hosting (production deployment): [English](docs/self-hosting_EN.md) · [Français](docs/self-hosting_FR.md).
-- [`AGENTS.md`](AGENTS.md) — project conventions (mandatory TDD, `issue-dev` workflow for every issue).
+- [`AGENTS.md`](AGENTS.md) — project conventions (mandatory TDD; `issue-dev` workflow driven by the `orchestrator` agent only).
 
 ## Repository
 
