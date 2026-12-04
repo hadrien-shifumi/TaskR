@@ -84,7 +84,7 @@ MD;
             ->assertOk()
             ->payload()['templates'];
 
-        $entry = collect($listed)->firstWhere('name', 'Agent');
+        $entry = collect(asArray($listed))->firstWhere('name', 'Agent');
         $this->assertNotNull($entry, 'the official template is listed for the creation dialogs');
         $this->assertStringContainsString('## Critères d\'acceptation', $entry['description']);
     }

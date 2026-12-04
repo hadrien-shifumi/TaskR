@@ -5,6 +5,7 @@ namespace App\Actions\TimeTracking\Concerns;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 trait InteractsWithTimesheetWeek
 {
@@ -27,7 +28,7 @@ trait InteractsWithTimesheetWeek
         }
 
         // Rejects overflowing dates such as 2026-13-45, which Carbon rolls over.
-        if ($date === false || $date->format('Y-m-d') !== $week) {
+        if ($date === null || $date->format('Y-m-d') !== $week) {
             return null;
         }
 
@@ -52,7 +53,7 @@ trait InteractsWithTimesheetWeek
         }
 
         // Rejects overflowing dates such as 2026-13-45, which Carbon rolls over.
-        if ($date === false || $date->format('Y-m-d') !== $day) {
+        if ($date === null || $date->format('Y-m-d') !== $day) {
             return null;
         }
 

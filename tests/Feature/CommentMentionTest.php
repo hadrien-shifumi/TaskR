@@ -288,7 +288,7 @@ class CommentMentionTest extends TestCase
                 ->where('mentions.1.commentId', $middle->id)
                 ->where('mentions.1.readAt', null)
                 ->where('mentions.2.commentId', $older->id)
-                ->where('mentions.2.readAt', fn (string $readAt) => $readAt !== null));
+                ->where('mentions.2.readAt', fn (?string $readAt) => $readAt !== null));
     }
 
     public function test_the_mentions_page_hides_another_account_mentions(): void

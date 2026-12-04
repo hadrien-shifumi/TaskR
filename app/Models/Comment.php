@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use Database\Factories\CommentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Comment extends BaseModel
 {
+    /** @use HasFactory<CommentFactory> */
     use HasFactory;
 
     protected $fillable = ['issue_id', 'author_id', 'body'];

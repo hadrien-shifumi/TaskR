@@ -7,6 +7,7 @@ use App\Actions\Knowledge\CreateKnowledgePage;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\Membership;
+use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;

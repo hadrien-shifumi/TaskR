@@ -10,6 +10,7 @@ use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsController;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -161,7 +162,7 @@ class ExportIssues
         }
 
         // Rejects overflowing dates such as 2026-13-45, which Carbon rolls over.
-        if ($date === false || $date->format('Y-m-d') !== $value) {
+        if ($date === null || $date->format('Y-m-d') !== $value) {
             return null;
         }
 

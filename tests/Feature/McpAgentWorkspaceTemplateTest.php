@@ -47,7 +47,7 @@ class McpAgentWorkspaceTemplateTest extends TestCase
             ->assertOk()
             ->payload()['labels'];
 
-        $byName = collect($labels)->keyBy('name');
+        $byName = collect(asArray($labels))->keyBy('name');
 
         $this->assertSame('green', $byName['agent-ready']['color']);
         $this->assertSame('red', $byName['agent-failed']['color']);

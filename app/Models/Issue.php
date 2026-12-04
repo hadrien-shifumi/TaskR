@@ -6,14 +6,22 @@ use App\Enums\Priority;
 use App\Enums\StatusCategory;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasAncestorChain;
+use Database\Factories\IssueFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property-read string|null  $statusName  "statuses.name as statusName" select alias (GetProjectHealth)
+ * @property-read string|null  $statusCategory  "statuses.category as statusCategory" select alias (GetProjectHealth)
+ * @property-read float|int|string|null  $logged_hours_sum  Aggregate loaded by withSum('timeEntries as logged_hours_sum', 'hours')
+ * @property-read string|null  $pivot_assigned_at  "issue_assignees.assigned_at as pivot_assigned_at" select alias (BuildDigest)
+ */
 class Issue extends BaseModel
 {
+    /** @use HasFactory<IssueFactory> */
     use BelongsToWorkspace, HasAncestorChain, HasFactory;
 
     protected $fillable = [
@@ -185,6 +193,10 @@ class Issue extends BaseModel
             && $this->status?->category !== StatusCategory::Cancelled;
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeOverdue(Builder $query): Builder
     {
         return $query
@@ -192,11 +204,19 @@ class Issue extends BaseModel
             ->whereDate('due_date', '<', now());
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeUnarchived(Builder $query): Builder
     {
         return $query->whereNull('archived_at');
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeArchived(Builder $query): Builder
     {
         return $query->whereNotNull('archived_at');

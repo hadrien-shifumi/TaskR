@@ -77,7 +77,7 @@ class KnowledgePresenter
             'id' => $version->id,
             'title' => $version->title,
             'editor' => $version->editor?->name,
-            'createdAt' => $version->created_at?->toISOString(),
+            'createdAt' => $version->created_at->toISOString(),
         ];
     }
 
@@ -93,7 +93,7 @@ class KnowledgePresenter
             'title' => $version->title,
             'body' => $version->body,
             'editor' => $version->editor?->name,
-            'createdAt' => $version->created_at?->toISOString(),
+            'createdAt' => $version->created_at->toISOString(),
         ];
     }
 }

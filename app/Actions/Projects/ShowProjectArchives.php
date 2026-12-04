@@ -101,6 +101,7 @@ class ShowProjectArchives
     }
 
     /**
+     * @param  Builder<Issue>|HasMany<Issue, Project>  $query
      * @param  array<string, string>  $filters
      */
     private function applyFilters(Builder|HasMany $query, array $filters): void

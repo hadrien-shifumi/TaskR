@@ -40,6 +40,9 @@ class UpdateProject
         return $this;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         $project = $this->projectForRules ?? request()->route('project');

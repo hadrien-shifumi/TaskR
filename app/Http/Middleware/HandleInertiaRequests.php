@@ -27,6 +27,9 @@ class HandleInertiaRequests
         return $next($request);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function share(Request $request): array
     {
         /** @var User|null $user */

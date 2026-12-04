@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Actions\Knowledge\CreateKnowledgePage;
 use App\Mcp\Support\AgentTool;
+use App\Models\KnowledgePage;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -46,7 +47,7 @@ class CreateKnowledge extends AgentTool
     /**
      * @return array<string, mixed>
      */
-    private function presentPage($page): array
+    private function presentPage(KnowledgePage $page): array
     {
         return [
             'id' => $page->id,

@@ -6,6 +6,7 @@ use App\Actions\Concerns\AuthorizesWorkspaceAccess;
 use App\Models\ActiveTimer;
 use App\Models\User;
 use App\Support\WorkspaceContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\ActionRequest;
 use Lorisleiva\Actions\Concerns\AsController;
@@ -72,12 +73,18 @@ class StopTimer
         return [$proposal];
     }
 
-    public function asController(ActionRequest $request)
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
     {
-        $request->validate([
+        return [
             'timer_id' => ['nullable', 'ulid'],
-        ]);
+        ];
+    }
 
+    public function asController(ActionRequest $request): JsonResponse
+    {
         $stopped = $this->handle($request->user(), $request->input('timer_id'));
 
         return response()->json(['stopped' => $stopped]);

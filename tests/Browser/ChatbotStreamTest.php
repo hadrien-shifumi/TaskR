@@ -7,6 +7,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceEmbeddingSetting;
 use App\Support\WorkspaceContext;
 use Illuminate\Support\Facades\Queue;
+use Pest\Browser\Api\PendingAwaitablePage;
 
 /**
  * The Chatbot section's browser behaviour: the streaming runs on a
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Queue;
  * broadcast envelope. Ends with a definite non-function statement: the
  * evaluator would otherwise invoke the value of the last expression.
  */
-function installChatEventSourceFake($page): void
+function installChatEventSourceFake(PendingAwaitablePage $page): void
 {
     $page->script(<<<'JS'
         window.__chatFake = { sources: [], authPosts: 0, authBodies: [], turnResponses: [], installed: true };
@@ -102,7 +103,7 @@ function installChatEventSourceFake($page): void
  * Waits (bounded) for a client-side JS predicate — used after each
  * dispatched event so React's render lands before the assertion.
  */
-function waitForChatPredicate($page, string $expectation, string $subject): void
+function waitForChatPredicate(PendingAwaitablePage $page, string $expectation, string $subject): void
 {
     $deadline = 5000;
 
@@ -184,6 +185,8 @@ function configureMercureBroadcasting(): void
 /**
  * An acting owner with a workspace: the fixtures the Chatbot surfaces
  * need. Returns [user, workspace].
+ *
+ * @return array{0: User, 1: Workspace}
  */
 function buildWorkspace(): array
 {

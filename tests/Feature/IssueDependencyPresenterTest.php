@@ -58,7 +58,7 @@ class IssueDependencyPresenterTest extends TestCase
         $a->load(['blockedBy.status', 'blocks.status']);
         $detail = IssuePresenter::detail($a);
 
-        $blockedBy = collect($detail['blockedBy'])->sortBy('title')->values()->all();
+        $blockedBy = collect(asArray($detail['blockedBy']))->sortBy('title')->values()->all();
         $this->assertSame([
             ['id' => $b->id, 'title' => 'B', 'statusName' => 'In Progress', 'statusCategory' => 'in_progress'],
             ['id' => $c->id, 'title' => 'C', 'statusName' => 'Done', 'statusCategory' => 'done'],

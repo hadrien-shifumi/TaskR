@@ -65,6 +65,9 @@ class ProjectMemberActivityTest extends TestCase
         ]);
     }
 
+    /**
+     * @param  array<string, Status>  $statuses
+     */
     private function createIssue(Workspace $workspace, Project $project, array $statuses, string $category, string $title, ?string $priority = null, ?User $assignee = null): Issue
     {
         $issue = CreateIssue::run($workspace, [

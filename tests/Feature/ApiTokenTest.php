@@ -56,11 +56,11 @@ class ApiTokenTest extends TestCase
         $user = User::factory()->create();
         CreateWorkspace::run($user, ['name' => 'WS']);
 
-        $response = $this->actingAs($user)
+        $this->actingAs($user)
             ->post(route('tokens.store'), ['name' => 'Agent Cursor'])
             ->assertRedirect(route('settings.tokens'));
 
-        $newToken = $response->getSession()->get('newToken');
+        $newToken = session('newToken');
         $this->assertIsString($newToken);
         $this->assertNotSame('Agent Cursor', $newToken);
 

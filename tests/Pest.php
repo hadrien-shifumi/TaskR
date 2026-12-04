@@ -51,6 +51,19 @@ uses()->in('Browser')->beforeEach(function (): void {
 });
 
 /**
+ * A loosely typed payload — page props, JSON answers — narrowed to the
+ * array the caller knows it holds, checked at runtime.
+ *
+ * @return array<array-key, mixed>
+ */
+function asArray(mixed $value): array
+{
+    Assert::assertTrue(is_array($value), 'Expected an array, got '.get_debug_type($value));
+
+    return $value;
+}
+
+/**
  * Shared Browser selector: any row of the issues list (list, table and
  * saved-view renders alike). Declared once here — two test files used to
  * declare it locally, and the duplicate global constant aborted parallel
@@ -65,8 +78,9 @@ const ISSUE_ROWS = '[data-test^="issue-row-"]';
  * context in the test process so domain actions run as objects and relation
  * queries resolve, re-binding it is the caller's job after `visit()` calls.
  *
- * @param  array{0: User, 1: Workspace}  ... without project
- * @param  array{0: User, 1: Workspace, 2: Project}  ... with project
+ * Returns [user, workspace] without a project, [user, workspace, project]
+ * with one.
+ *
  * @return array{0: User, 1: Workspace, 2?: Project}
  */
 function setupBrowserWorkspace(bool $withProject = false): array

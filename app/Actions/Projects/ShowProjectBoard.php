@@ -58,7 +58,7 @@ class ShowProjectBoard
         $workspace = app(WorkspaceContext::class)->getOrFail();
 
         $assigneeId = ! empty($filters['assignee']) ? (int) $filters['assignee'] : null;
-        $search = isset($filters['q']) && is_string($filters['q']) && $filters['q'] !== '' ? $filters['q'] : null;
+        $search = isset($filters['q']) && $filters['q'] !== '' ? $filters['q'] : null;
 
         $baseQuery = $project->issues()
             ->unarchived()

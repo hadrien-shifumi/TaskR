@@ -43,32 +43,34 @@ class DogfoodTest extends TestCase
         $taskrProject = $workspace->projects()->where('name', 'Taskr')->firstOrFail();
 
         // Epic > Story > Task hierarchy on Taskr.
-        $epicId = $this->actingAs($owner)
+        $this->actingAs($owner)
             ->post('/issues', ['project_id' => $taskrProject->id, 'title' => 'Epic: MVP Taskr'])
-            ->assertRedirect()
-            ->getSession()->get('status');
+            ->assertRedirect();
+        $epicId = session('status');
         $this->assertStringContainsString('created', $epicId);
 
         $epic = $workspace->issues()->where('title', 'Epic: MVP Taskr')->first();
 
-        $storyId = $this->actingAs($owner)
+        $this->actingAs($owner)
             ->post('/issues', [
                 'project_id' => $taskrProject->id,
                 'title' => 'Story: gestion des issues',
                 'status_id' => $inProgress->id,
                 'priority' => 'high',
                 'due_date' => now()->addWeek()->toDateString(),
-            ])->assertRedirect()->getSession()->get('status');
+            ])->assertRedirect();
+        $storyId = session('status');
         $this->assertStringContainsString('created', $storyId);
 
         $story = $workspace->issues()->where('title', 'Story: gestion des issues')->first();
         $this->actingAs($owner)->post("/issues/{$story->id}/parent", ['parent_id' => $epic->id])->assertRedirect();
 
-        $taskId = $this->actingAs($owner)
+        $this->actingAs($owner)
             ->post('/issues', [
                 'project_id' => $taskrProject->id,
                 'title' => 'Task: formulaire de creation',
-            ])->assertRedirect()->getSession()->get('status');
+            ])->assertRedirect();
+        $taskId = session('status');
         $this->assertStringContainsString('created', $taskId);
 
         $task = $workspace->issues()->where('title', 'Task: formulaire de creation')->first();

@@ -26,8 +26,6 @@ class ResolveCurrentWorkspace
             return $next($request);
         }
 
-        assert($user instanceof User);
-
         $workspace = $this->resolveWorkspace($request, $user->getKey());
 
         $this->context->set($workspace);

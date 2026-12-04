@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Inertia\Testing\AssertableInertia;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Tests\TestCase;
@@ -180,11 +181,11 @@ class IssueMilestoneFilterTest extends TestCase
                 ->has('projectBoards.0', fn (AssertableInertia $board) => $board
                     ->where('project.name', 'Alpha')
                     ->etc()
-                    ->where('columns', fn ($columns) => collect($columns)->sum('issuesCount') === 1))
+                    ->where('columns', fn (Collection $columns) => $columns->sum('issuesCount') === 1))
                 ->has('projectBoards.1', fn (AssertableInertia $board) => $board
                     ->where('project.name', 'Beta')
                     ->etc()
-                    ->where('columns', fn ($columns) => collect($columns)->sum('issuesCount') === 0)));
+                    ->where('columns', fn (Collection $columns) => $columns->sum('issuesCount') === 0)));
     }
 
     /**

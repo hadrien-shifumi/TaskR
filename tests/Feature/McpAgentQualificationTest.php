@@ -68,7 +68,7 @@ class McpAgentQualificationTest extends TestCase
      *
      * @return array{0: string, 1: string} Label ULIDs [ready, failed]
      */
-    private function createQualificationLabels(User $agent, $workspace): array
+    private function createQualificationLabels(User $agent, Workspace $workspace): array
     {
         $ready = TaskrServer::actingAs($agent)->tool(CreateLabel::class, [
             'workspace_id' => $workspace->id,
@@ -96,7 +96,7 @@ class McpAgentQualificationTest extends TestCase
             ->assertOk()
             ->payload()['labels'];
 
-        $byName = collect($labels)->keyBy('name');
+        $byName = collect(asArray($labels))->keyBy('name');
 
         $this->assertSame('green', $byName['agent-ready']['color']);
         $this->assertSame('red', $byName['agent-failed']['color']);
@@ -124,7 +124,7 @@ class McpAgentQualificationTest extends TestCase
             ->assertOk()
             ->payload()['issues'];
 
-        $entry = collect($listed)->firstWhere('id', $issue->id);
+        $entry = collect(asArray($listed))->firstWhere('id', $issue->id);
         $this->assertNotNull($entry, 'the qualified issue stays visible in the plain listing');
         $this->assertSame('agent-ready', $entry['labels'][0]['name']);
 
@@ -134,7 +134,7 @@ class McpAgentQualificationTest extends TestCase
             ->assertOk()
             ->payload();
 
-        $this->assertSame([$issue->id], collect($gated['issues'])->pluck('id')->all());
+        $this->assertSame([$issue->id], collect(asArray($gated['issues']))->pluck('id')->all());
         $this->assertSame(1, $gated['total']);
     }
 
@@ -173,7 +173,7 @@ class McpAgentQualificationTest extends TestCase
             ->assertOk()
             ->payload();
 
-        $this->assertSame([$issue->id], collect($failures['issues'])->pluck('id')->all());
+        $this->assertSame([$issue->id], collect(asArray($failures['issues']))->pluck('id')->all());
     }
 
     public function test_guest_cannot_create_qualification_labels(): void

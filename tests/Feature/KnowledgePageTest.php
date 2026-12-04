@@ -8,7 +8,9 @@ use App\Actions\Projects\CreateProject;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\KnowledgePage;
 use App\Models\Membership;
+use App\Models\Project;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -18,6 +20,9 @@ class KnowledgePageTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @return array{0: User, 1: Workspace, 2: Project, 3: User}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();

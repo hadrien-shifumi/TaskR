@@ -33,6 +33,8 @@ class SetAssignees
      * assignable means a team line. The issue can be injected by
      * object callers (MCP tools) — the HTTP fallback reads the route
      * binding.
+     *
+     * @return array<string, mixed>
      */
     public function rules(?Issue $issue = null): array
     {
@@ -50,7 +52,10 @@ class SetAssignees
     /**
      * Replace the full assignee set; members only, any count.
      *
-     * @param  array<int, string>  $userIds
+     * User ids reach the action as ints from object callers, and as the
+     * strings the form submits over HTTP.
+     *
+     * @param  array<int, int|string>  $userIds
      */
     public function handle(Issue $issue, array $userIds, ?User $user = null): Issue
     {
@@ -84,7 +89,7 @@ class SetAssignees
      * one for the removed ones. A sync that changes nothing journals
      * nothing.
      *
-     * @param  list<string>  $before
+     * @param  list<int|string>  $before
      */
     private function recordAssignmentDiff(Issue $issue, array $before, ?User $user): void
     {

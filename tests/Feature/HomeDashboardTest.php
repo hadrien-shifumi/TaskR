@@ -50,6 +50,9 @@ class HomeDashboardTest extends TestCase
         return [$owner, $workspace, $project, $statuses];
     }
 
+    /**
+     * @param  array<string, mixed>  $extra
+     */
     private function createIssue(Project $project, Status $status, string $title, array $extra = []): void
     {
         CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [

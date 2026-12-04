@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Actions\Knowledge\SearchKnowledge;
+use App\Models\KnowledgePage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Grammars\PostgresGrammar;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,7 @@ class KnowledgeSearchGrammarTest extends TestCase
         {
             /**
              * @param  array<int, float>  $vector
+             * @return Builder<KnowledgePage>
              */
             public function exposePgsqlRankedQuery(array $vector): Builder
             {

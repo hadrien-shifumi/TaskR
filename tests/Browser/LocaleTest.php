@@ -3,6 +3,7 @@
 use App\Models\User;
 use Illuminate\Support\Str;
 use Pest\Browser\Api\AwaitableWebpage;
+use PHPUnit\Framework\Assert;
 
 /**
  * Logs a user in through the real form (session cookie), so the HTTP stack —
@@ -14,6 +15,9 @@ function loginThroughForm(User $owner): AwaitableWebpage
         ->fill('email', $owner->email)
         ->fill('password', 'password')
         ->click('button[type="submit"]');
+
+    // The plugin types the chain as a plain Webpage; what runs is awaitable.
+    Assert::assertInstanceOf(AwaitableWebpage::class, $page);
 
     $page->assertPathIs('/')
         ->assertSee('Projects');

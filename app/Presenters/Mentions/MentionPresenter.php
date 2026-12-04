@@ -27,7 +27,7 @@ class MentionPresenter
             'id' => $mention->id,
             'type' => $mention->type->value,
             'commentId' => $comment->id,
-            'authorName' => $comment->author?->name ?? 'Unknown',
+            'authorName' => $comment->author->name ?? 'Unknown',
             'issueId' => $issue->id,
             'issueTitle' => $issue->title,
             'excerpt' => self::excerpt($comment->body),

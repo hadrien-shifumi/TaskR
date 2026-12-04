@@ -227,7 +227,7 @@ class ProjectBoardTest extends TestCase
             ->assertOk();
 
         $page = $board->inertiaPage();
-        $columns = collect($page['props']['columns']);
+        $columns = collect(asArray(asArray($page['props'])['columns']));
 
         $this->assertSame(
             $health->issuesByCategory['backlog'],

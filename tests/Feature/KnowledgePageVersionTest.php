@@ -13,6 +13,7 @@ use App\Models\KnowledgePage;
 use App\Models\KnowledgePageVersion;
 use App\Models\Membership;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -24,6 +25,9 @@ class KnowledgePageVersionTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @return array{0: User, 1: Workspace}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();
@@ -204,10 +208,6 @@ class KnowledgePageVersionTest extends TestCase
             'editor_id' => $owner->id,
         ]);
 
-        $this->assertNotNull($version->id);
-        $this->assertNotNull($version->title);
-        $this->assertNotNull($version->body);
-        $this->assertNotNull($version->created_at);
         $this->assertDatabaseHas('knowledge_page_versions', ['id' => $version->id]);
     }
 

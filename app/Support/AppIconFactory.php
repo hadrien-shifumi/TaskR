@@ -113,8 +113,6 @@ class AppIconFactory
     /**
      * The two chevrons of the brand mark, round-capped (a filled circle at
      * each endpoint and at the elbow mimics the SVG round caps/joins).
-     *
-     * @param  array{int, int, int}  $color
      */
     private function paintChevrons(GdImage $canvas, int $size): void
     {

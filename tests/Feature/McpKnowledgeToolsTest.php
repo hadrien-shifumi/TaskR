@@ -14,6 +14,7 @@ use App\Mcp\Tools\UpdateKnowledge;
 use App\Models\KnowledgePage;
 use App\Models\Project;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -60,6 +61,9 @@ class McpKnowledgeToolsTest extends TestCase
         ]);
     }
 
+    /**
+     * @return array{0: User, 1: Workspace}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();

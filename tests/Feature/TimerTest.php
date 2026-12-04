@@ -16,12 +16,16 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class TimerTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @return array{0: User, 1: Workspace, 2: Issue}
+     */
     private function setupIssue(): array
     {
         $owner = User::factory()->create();
@@ -33,7 +37,7 @@ class TimerTest extends TestCase
         return [$owner, $workspace, $issue];
     }
 
-    private function statusOf($workspace, StatusCategory $category): Status
+    private function statusOf(Workspace $workspace, StatusCategory $category): Status
     {
         return Status::withoutWorkspaceScope()
             ->where('workspace_id', $workspace->id)
@@ -151,6 +155,31 @@ class TimerTest extends TestCase
 
         $this->assertDatabaseMissing('active_timers', ['id' => $first->id]);
         $this->assertDatabaseHas('active_timers', ['user_id' => $owner->id, 'issue_id' => $otherIssue->id]);
+    }
+
+    public function test_stop_rejects_a_malformed_timer_id(): void
+    {
+        [$owner, $workspace, $issue] = $this->setupIssue();
+
+        $timer = StartTimer::run($issue, $owner)['timer'];
+
+        $this->actingAs($owner)
+            ->postJson(route('timer.stop'), ['timer_id' => 'not-a-ulid'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('timer_id');
+
+        $this->assertDatabaseHas('active_timers', ['id' => $timer->id]);
+    }
+
+    public function test_stop_answers_404_for_a_well_formed_unknown_timer_id(): void
+    {
+        [$owner, $workspace, $issue] = $this->setupIssue();
+
+        StartTimer::run($issue, $owner);
+
+        $this->actingAs($owner)
+            ->postJson(route('timer.stop'), ['timer_id' => (string) Str::ulid()])
+            ->assertNotFound();
     }
 
     public function test_stop_without_target_is_refused_when_several_timers_run(): void
@@ -418,7 +447,7 @@ class TimerTest extends TestCase
      * Owner + workspace + project + issue, plus a guest scoped to the
      * in-scope project only.
      *
-     * @return array{0: User, 1: Workspace, 2: Issue, 3: User, 4: Issue, 5: Issue}
+     * @return array{0: User, 1: Workspace, 2: Issue, 3: Issue, 4: User}
      */
     private function setupScopedGuest(): array
     {

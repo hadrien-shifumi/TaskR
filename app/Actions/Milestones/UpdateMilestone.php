@@ -28,6 +28,9 @@ class UpdateMilestone
         return $this->currentUserCanUseWorkspace();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [

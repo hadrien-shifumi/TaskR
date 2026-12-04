@@ -10,6 +10,7 @@ use App\Mcp\Tools\CompareKnowledgeVersions;
 use App\Mcp\Tools\ListKnowledgeVersions;
 use App\Mcp\Tools\RestoreKnowledgeVersion;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -31,6 +32,9 @@ class McpKnowledgeVersionsTest extends TestCase
         });
     }
 
+    /**
+     * @return array{0: User, 1: Workspace}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();

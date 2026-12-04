@@ -7,6 +7,7 @@ use App\Enums\AuditEventType;
 use App\Models\AuditEvent;
 use App\Models\Membership;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Models\WorkspaceEmbeddingSetting;
 use App\Support\Chat;
 use App\Support\WorkspaceContext;
@@ -30,8 +31,6 @@ class WorkspaceChatSettingsTest extends TestCase
     private const CHAT_HOST = 'https://chat-provider.test/v1';
 
     private const EMBED_HOST = 'https://workspace-provider.test/v1';
-
-    private const EMBED_PROBE_HOST = 'https://probe-target.test/v1';
 
     protected function tearDown(): void
     {
@@ -69,6 +68,10 @@ class WorkspaceChatSettingsTest extends TestCase
         ]);
     }
 
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
     private function chatSettings(array $overrides = []): array
     {
         return array_merge([
@@ -78,6 +81,10 @@ class WorkspaceChatSettingsTest extends TestCase
         ], $overrides);
     }
 
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
     private function embeddingsSettings(array $overrides = []): array
     {
         return array_merge([
@@ -87,6 +94,9 @@ class WorkspaceChatSettingsTest extends TestCase
         ], $overrides);
     }
 
+    /**
+     * @return array{0: User, 1: Workspace}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();

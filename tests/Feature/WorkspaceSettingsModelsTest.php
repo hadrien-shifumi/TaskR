@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\Membership;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -67,6 +68,10 @@ class WorkspaceSettingsModelsTest extends TestCase
         ]);
     }
 
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
     private function embeddingsSettings(array $overrides = []): array
     {
         return array_merge([
@@ -76,6 +81,10 @@ class WorkspaceSettingsModelsTest extends TestCase
         ], $overrides);
     }
 
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
     private function chatSettings(array $overrides = []): array
     {
         return array_merge([
@@ -85,6 +94,9 @@ class WorkspaceSettingsModelsTest extends TestCase
         ], $overrides);
     }
 
+    /**
+     * @return array{0: User, 1: Workspace}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();

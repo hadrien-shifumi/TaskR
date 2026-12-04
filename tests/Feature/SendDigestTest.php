@@ -88,6 +88,9 @@ class SendDigestTest extends TestCase
         return $user;
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
     private function preference(User $user, array $attributes = []): NotificationPreference
     {
         return NotificationPreference::factory()->for($user)->enabled()->create(array_merge([

@@ -38,6 +38,9 @@ class AddProjectMember
         return $project->canPilotRole($user, $role);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         $workspace = app(WorkspaceContext::class)->get();

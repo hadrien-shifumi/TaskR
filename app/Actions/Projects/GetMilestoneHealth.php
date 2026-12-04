@@ -131,6 +131,9 @@ class GetMilestoneHealth
 
     /**
      * Target date ascending (undated last), then title ascending.
+     *
+     * @param  array{targetDate: ?string, title: string}  $a
+     * @param  array{targetDate: ?string, title: string}  $b
      */
     private function compareRows(array $a, array $b): int
     {

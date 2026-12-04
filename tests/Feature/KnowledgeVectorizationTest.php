@@ -8,6 +8,7 @@ use App\Actions\Workspaces\CreateWorkspace;
 use App\Jobs\VectorizeKnowledgePage;
 use App\Models\KnowledgePage;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\EmbeddingDimensionMismatch;
 use App\Support\Embeddings;
 use App\Support\WorkspaceContext;
@@ -32,6 +33,9 @@ class KnowledgeVectorizationTest extends TestCase
         ]);
     }
 
+    /**
+     * @param  array<int, float>  $vector
+     */
     private function fakeEmbeddingResponse(array $vector): void
     {
         Http::fake([
@@ -39,6 +43,9 @@ class KnowledgeVectorizationTest extends TestCase
         ]);
     }
 
+    /**
+     * @return array{0: User, 1: Workspace}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();

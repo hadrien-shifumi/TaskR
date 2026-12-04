@@ -274,12 +274,12 @@ class DownloadWorkspaceBackup
     {
         $parent = $page->parent_id === null
             ? '—'
-            : ($page->parent?->title ?? 'page supprimée');
+            : ($page->parent->title ?? 'page supprimée');
 
         $header = sprintf(
             "<!--\nPage : %s\nProjet : %s\nParent : %s\nDernière modification : %s\n-->",
             $page->title,
-            $page->project?->name ?? 'Transverse',
+            $page->project->name ?? 'Transverse',
             $parent,
             $page->updated_at?->format('Y-m-d H:i:s') ?? '',
         );

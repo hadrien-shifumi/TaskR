@@ -32,6 +32,9 @@ class TestChatSettings
             && $workspace->hasOwner($user);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
@@ -42,12 +45,11 @@ class TestChatSettings
     }
 
     /**
-     * @param  array{chat_base_url: string, chat_api_key: ?string, chat_model: string}  $data
-     *
      * @throws ValidationException
      */
     public function asController(ActionRequest $request): JsonResponse
     {
+        /** @var array{chat_base_url: string, chat_model: string, chat_api_key?: ?string} $data */
         $data = $request->validated();
         $data['chat_api_key'] = $data['chat_api_key'] ?? null;
 

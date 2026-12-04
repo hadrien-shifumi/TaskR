@@ -54,8 +54,8 @@ class InvitationMailer
                 ->send(new InvitationMail(
                     email: $invitation->email,
                     role: $invitation->role->value,
-                    workspaceName: $workspace?->name ?? '',
-                    inviterName: $inviter?->name ?? $workspace?->name ?? '',
+                    workspaceName: $workspace->name ?? '',
+                    inviterName: $inviter->name ?? $workspace->name ?? '',
                     projectNames: $projectNames,
                     acceptUrl: route('invitations.accept', ['invitation' => $invitation->token]),
                     expiresAt: $invitation->expires_at,

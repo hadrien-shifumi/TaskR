@@ -7,9 +7,11 @@ use App\Actions\Knowledge\UpdateKnowledgePage;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\Membership;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -18,6 +20,9 @@ class KnowledgeConflictTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @return array{0: User, 1: Workspace, 2: User}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();
@@ -86,6 +91,7 @@ class KnowledgeConflictTest extends TestCase
         } catch (HttpResponseException $e) {
             $response = $e->getResponse();
             $this->assertSame(409, $response->getStatusCode());
+            $this->assertInstanceOf(JsonResponse::class, $response);
             $data = $response->getData(true);
             $this->assertArrayHasKey('conflict', $data);
             $this->assertSame($member->name, $data['conflict']['lastEditor']);
@@ -179,6 +185,7 @@ class KnowledgeConflictTest extends TestCase
         } catch (HttpResponseException $e) {
             $response = $e->getResponse();
             $this->assertSame(409, $response->getStatusCode());
+            $this->assertInstanceOf(JsonResponse::class, $response);
             $data = $response->getData(true);
             $this->assertNotEmpty($data['message']);
             $this->assertStringContainsString($member->name, $data['message']);

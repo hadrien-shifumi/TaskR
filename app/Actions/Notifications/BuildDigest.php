@@ -264,6 +264,7 @@ class BuildDigest
      * reachable as `pivot_assigned_at`.
      *
      * @param  list<string>|null  $projectIds
+     * @return Builder<Issue>
      */
     private function openIssuesAssignedTo(DigestContext $context, ?array $projectIds): Builder
     {
@@ -297,7 +298,9 @@ class BuildDigest
     /**
      * Restrict a query to the accessible projects; null leaves it open.
      *
+     * @param  Builder<Issue>  $query
      * @param  list<string>|null  $projectIds
+     * @return Builder<Issue>
      */
     private function scopeToProjects(Builder $query, ?array $projectIds): Builder
     {

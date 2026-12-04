@@ -34,6 +34,9 @@ class UpdateKnowledgePage
         return $this->currentUserCanUseWorkspace();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
@@ -81,7 +84,7 @@ class UpdateKnowledgePage
                 throw new HttpResponseException(
                     response()->json([
                         'message' => __('validation.knowledge.conflict_detected', [
-                            'editor' => $lastEditor?->name ?? 'unknown',
+                            'editor' => $lastEditor->name ?? 'unknown',
                         ]),
                         'conflict' => [
                             'lastEditor' => $lastEditor?->name,

@@ -29,7 +29,7 @@ class ShowIssuePage
     use AsObject;
 
     /**
-     * @param  array<string, mixed>
+     * @return array<string, mixed>
      */
     public function handle(Workspace $workspace, Issue $issue, ?User $user = null): array
     {

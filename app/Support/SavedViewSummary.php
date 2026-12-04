@@ -140,8 +140,7 @@ class SavedViewSummary
     {
         $query = $workspace->projects()
             ->join('milestones', 'milestones.project_id', '=', 'projects.id')
-            ->where('milestones.id', $milestoneId)
-            ->select('projects.id as project_id', 'milestones.title as milestone_title');
+            ->where('milestones.id', $milestoneId);
 
         if ($viewer !== null) {
             $scope = app(WorkspaceContext::class)->accessibleProjectIds($viewer);
@@ -151,9 +150,7 @@ class SavedViewSummary
             }
         }
 
-        $row = $query->first();
-
-        return $row?->milestone_title;
+        return $query->value('milestones.title');
     }
 
     /**

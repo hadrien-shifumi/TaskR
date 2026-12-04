@@ -2,6 +2,7 @@
 
 use App\Models\Membership;
 use App\Models\User;
+use Pest\Browser\Api\PendingAwaitablePage;
 use PHPUnit\Framework\Assert;
 
 const EXPORT_ISSUE_ROWS = '[data-test^="issue-row-"]';
@@ -15,7 +16,7 @@ const EXPORT_ISSUE_ROWS = '[data-test^="issue-row-"]';
  * (the anchor click never leaves the page), everything before it — the
  * request, the response, the name, the content — stays observable.
  */
-function captureBrowserDownload($page): void
+function captureBrowserDownload(PendingAwaitablePage $page): void
 {
     $page->script(<<<'JS'
         window.__exportBlob = null;
@@ -49,7 +50,7 @@ function captureBrowserDownload($page): void
 }
 
 /** Forget the previous capture so the next export is proven on its own. */
-function resetCapturedDownload($page): void
+function resetCapturedDownload(PendingAwaitablePage $page): void
 {
     $page->script('window.__exportBlob = null; window.__exportDownload = null');
 }
@@ -61,7 +62,7 @@ function resetCapturedDownload($page): void
  *
  * @return array{magic: string, text: string}
  */
-function capturedDownload($page): array
+function capturedDownload(PendingAwaitablePage $page): array
 {
     $capture = $page->script(<<<'JS'
         async () => {
@@ -96,15 +97,19 @@ function capturedDownload($page): array
 }
 
 /** The file name the export flow gave to the download, if any. */
-function capturedDownloadName($page): ?string
+function capturedDownloadName(PendingAwaitablePage $page): ?string
 {
     $name = $page->script('window.__exportDownload');
 
     return is_string($name) ? $name : null;
 }
 
-/** The titles of the issue rows currently on screen, in display order. */
-function visibleIssueTitles($page): array
+/**
+ * The titles of the issue rows currently on screen, in display order.
+ *
+ * @return list<string>
+ */
+function visibleIssueTitles(PendingAwaitablePage $page): array
 {
     return $page->script(<<<'JS'
         () => Array.from(document.querySelectorAll('[data-test^="issue-row-"]'))

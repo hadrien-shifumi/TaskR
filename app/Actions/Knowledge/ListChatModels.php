@@ -30,6 +30,9 @@ class ListChatModels
             && $workspace->hasOwner($user);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         // Both fields stay nullable: the pair fallback (both left empty)
@@ -41,11 +44,9 @@ class ListChatModels
         ];
     }
 
-    /**
-     * @param  array{chat_base_url: ?string, chat_api_key: ?string}  $data
-     */
     public function asController(ActionRequest $request): JsonResponse
     {
+        /** @var array{chat_base_url?: ?string, chat_api_key?: ?string} $data */
         $data = $request->validated();
 
         // Delegate to the exact save-time pair resolution, minus the

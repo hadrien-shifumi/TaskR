@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\Invitation;
+use App\Models\Project;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,7 +29,7 @@ class InvitationProjectRoleMigrationTest extends TestCase
     private const MIGRATION_FILE = '2026_11_15_131000_add_role_to_invitation_project_table.php';
 
     /**
-     * @return array{0: User, 1: object, 2: Invitation}
+     * @return array{0: Workspace, 1: Project, 2: Invitation}
      */
     private function pendingInvitationWithLegacyRow(): array
     {

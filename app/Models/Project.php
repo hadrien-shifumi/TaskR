@@ -6,6 +6,7 @@ use App\Enums\ProjectRole;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Scopes\WorkspaceScope;
 use App\Support\HandleGenerator;
+use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Project extends BaseModel
 {
+    /** @use HasFactory<ProjectFactory> */
     use BelongsToWorkspace, HasFactory;
 
     protected $fillable = ['workspace_id', 'name', 'handle', 'description', 'target_date', 'archived_at'];
@@ -59,7 +61,7 @@ class Project extends BaseModel
     /**
      * Project roster: users with a role on this project.
      *
-     * @return BelongsToMany<User, $this>
+     * @return BelongsToMany<User, $this, ProjectMember>
      */
     public function members(): BelongsToMany
     {
@@ -154,11 +156,19 @@ class Project extends BaseModel
         return $role !== null && $role !== ProjectRole::Guest;
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereNull('archived_at');
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeArchived(Builder $query): Builder
     {
         return $query->whereNotNull('archived_at');

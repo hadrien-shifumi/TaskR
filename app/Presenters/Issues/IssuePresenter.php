@@ -5,7 +5,6 @@ namespace App\Presenters\Issues;
 use App\Enums\StatusCategory;
 use App\Models\Issue;
 use App\Presenters\Milestones\MilestonePresenter;
-use BackedEnum;
 use Illuminate\Support\Collection;
 
 /**
@@ -20,6 +19,7 @@ class IssuePresenter
      * knowledge badge rides the loaded knowledgePages relation: the count
      * and the tooltip titles, sorted by title.
      *
+     * @param  Collection<int, Issue>|null  $activeDescendants
      * @return array{id: string, title: string, project: array{id: string, name: string}, status: array{id: string, name: string, category: string}, priority: string, dueDate: string|null, overdue: bool, blocked: bool, unblockable: bool, assignees: array<int, array{id: int, name: string}>, labels: array<int, array{id: string, name: string, color: string}>, knowledgePagesCount: int, knowledgePageTitles: array<int, string>}
      */
     public static function card(Issue $issue, ?Collection $activeDescendants = null): array
@@ -73,6 +73,7 @@ class IssuePresenter
      * Card of a project board column. The knowledge badge rides the loaded
      * knowledgePages relation, like card().
      *
+     * @param  Collection<int, Issue>|null  $activeDescendants
      * @return array{id: string, title: string, priority: string, dueDate: string|null, overdue: bool, blocked: bool, unblockable: bool, assignees: array<int, array{id: int, name: string}>, knowledgePagesCount: int, knowledgePageTitles: array<int, string>}
      */
     public static function boardCard(Issue $issue, ?Collection $activeDescendants = null): array
@@ -115,7 +116,8 @@ class IssuePresenter
     /**
      * Full fiche payload of an issue, parent and children included.
      *
-     * @param  Collection<int, Issue>|iterable  $children
+     * @param  iterable<Issue>  $children
+     * @param  Collection<int, Issue>|null  $activeDescendants
      * @return array<string, mixed>
      */
     public static function detail(Issue $issue, ?Issue $parent = null, iterable $children = [], ?Collection $activeDescendants = null): array
@@ -259,17 +261,17 @@ class IssuePresenter
      * join, so priority and statusCategory arrive as enums or raw
      * strings depending on hydration.
      *
-     * @return array{id: string, title: string, priority: string, dueDate: string|null, statusName: string, statusCategory: string}
+     * @return array{id: string, title: string, priority: string, dueDate: string|null, statusName: string|null, statusCategory: string}
      */
     public static function lateIssue(Issue $issue): array
     {
         return [
             'id' => $issue->id,
             'title' => $issue->title,
-            'priority' => $issue->priority instanceof BackedEnum ? $issue->priority->value : (string) $issue->priority,
+            'priority' => $issue->priority->value,
             'dueDate' => $issue->due_date?->toDateString(),
             'statusName' => $issue->statusName,
-            'statusCategory' => $issue->statusCategory instanceof BackedEnum ? $issue->statusCategory->value : (string) $issue->statusCategory,
+            'statusCategory' => (string) $issue->statusCategory,
         ];
     }
 

@@ -57,6 +57,10 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
         ]);
     }
 
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
     private function settings(array $overrides = []): array
     {
         return array_merge([
@@ -66,6 +70,10 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
         ], $overrides);
     }
 
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
     private function chatSettings(array $overrides = []): array
     {
         return array_merge([

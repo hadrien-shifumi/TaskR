@@ -63,6 +63,9 @@ class IssueArchiveTest extends TestCase
             ->firstOrFail();
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
     private function createIssue(Workspace $workspace, Project $project, StatusCategory $category, array $attributes = []): Issue
     {
         return Issue::create(array_merge([
@@ -428,7 +431,7 @@ class IssueArchiveTest extends TestCase
         $this->assertSame(2, $included['totalUnfiltered']);
 
         $only = ListIssues::run($workspace, ['archived' => 'only']);
-        $this->assertSame([$archived->title], collect($only['issues'])->pluck('title')->all());
+        $this->assertSame([$archived->title], collect(asArray($only['issues']))->pluck('title')->all());
         $this->assertSame(1, $only['total']);
     }
 
@@ -576,7 +579,7 @@ class IssueArchiveTest extends TestCase
             ->assertOk()
             ->payload();
 
-        $titles = collect($result['issues'])->pluck('title');
+        $titles = collect(asArray($result['issues']))->pluck('title');
 
         $this->assertTrue($titles->contains($active->title));
         $this->assertFalse($titles->contains($archived->title));
@@ -601,7 +604,7 @@ class IssueArchiveTest extends TestCase
             ->tool(ListIssuesTool::class, ['workspace_id' => $workspace->id, 'archived' => 'only'])
             ->assertOk()
             ->payload();
-        $this->assertSame([$archived->title], collect($only['issues'])->pluck('title')->all());
+        $this->assertSame([$archived->title], collect(asArray($only['issues']))->pluck('title')->all());
         $this->assertSame(1, $only['total']);
     }
 

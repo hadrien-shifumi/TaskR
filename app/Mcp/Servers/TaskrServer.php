@@ -66,6 +66,7 @@ use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
+use Laravel\Mcp\Server\Tool;
 
 #[Name('Taskr')]
 #[Version('1.0.0')]
@@ -91,7 +92,7 @@ class TaskrServer extends Server
     public int $maxPaginationLength = 100;
 
     /**
-     * @var array<int, class-string>
+     * @var array<int, class-string<Tool>>
      */
     protected array $tools = [
         // Workspaces & members
@@ -166,7 +167,7 @@ class TaskrServer extends Server
     ];
 
     /**
-     * @var array<int, class-string>
+     * @var array<int, class-string<Server\Resource>>
      */
     protected array $resources = [
         ProjectIssues::class,

@@ -63,6 +63,9 @@ class ProjectBoardFilterTest extends TestCase
         ]);
     }
 
+    /**
+     * @param  array<string, Status>  $statuses
+     */
     private function createIssue(Project $project, array $statuses, string $category, string $title, ?User $assignee = null): void
     {
         $issue = CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [
@@ -209,8 +212,8 @@ class ProjectBoardFilterTest extends TestCase
                 // Issues created in the same millisecond share the
                 // timestamp head of their ULID: the contract is that
                 // every match starts with the prefix, target included.
-                $ids = collect($page->toArray()['props']['columns'])
-                    ->flatMap(fn ($column) => $column['issues'])
+                $ids = collect(asArray(asArray($page->toArray()['props'])['columns']))
+                    ->flatMap(fn (array $column): array => asArray($column['issues']))
                     ->pluck('id');
 
                 expect($ids)->toContain($target->id);
@@ -301,7 +304,7 @@ class ProjectBoardFilterTest extends TestCase
             ->assertOk()
             ->assertInertia(function (AssertableInertia $page) use ($owner, $alice, $bob) {
                 $page->has('projectPeople', 3); // owner (auto-onboarded) + alice (roster) + bob (assignee)
-                $people = collect($page->toArray()['props']['projectPeople']);
+                $people = collect(asArray(asArray($page->toArray()['props'])['projectPeople']));
                 $ids = $people->pluck('id')->all();
                 expect($ids)->toContain($owner->id, $alice->id, $bob->id);
             });
@@ -321,7 +324,7 @@ class ProjectBoardFilterTest extends TestCase
             ->assertOk()
             ->assertInertia(function (AssertableInertia $page) use ($owner, $alice) {
                 $page->has('projectPeople', 2); // owner + alice only
-                $people = collect($page->toArray()['props']['projectPeople']);
+                $people = collect(asArray(asArray($page->toArray()['props'])['projectPeople']));
                 $ids = $people->pluck('id')->all();
                 expect($ids)->toContain($owner->id, $alice->id);
             });

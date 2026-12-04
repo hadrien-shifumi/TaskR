@@ -63,7 +63,7 @@ class Chat
     /**
      * @param  array{base_url: ?string, api_key: ?string, model: ?string}|null  $config
      */
-    public function __construct(?array $config = null, string $source = self::SOURCE_NONE)
+    final public function __construct(?array $config = null, string $source = self::SOURCE_NONE)
     {
         $this->config = $config;
         $this->source = $source;

@@ -28,6 +28,9 @@ class UpdateComment
         return $comment !== null && request()->user()?->id === $comment->author_id;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [

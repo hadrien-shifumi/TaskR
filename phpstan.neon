@@ -1,0 +1,40 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/pestphp/pest/extension.neon
+    - vendor/pestphp/pest/phpstan-pest-extension.neon
+    - vendor/lorisleiva/laravel-actions/extension.neon
+
+parameters:
+    level: 6
+    paths:
+        - app
+        - bootstrap
+        - config
+        - database
+        - routes
+        - tests
+    # The project runs on Octane: services must not capture the request.
+    checkOctaneCompatibility: true
+    # Database reads follow the data: a second fresh(), count() or find()
+    # must not be assumed to answer what the first one did.
+    rememberPossiblyImpureFunctionValues: false
+    stubFiles:
+        - phpstan-stubs.stub
+    ignoreErrors:
+        # The provider's HTTP answer is decoded at runtime: a malformed body
+        # surfaces as an ErrorException raised by Laravel's error handler,
+        # which static analysis cannot see behind Http::post().
+        - message: '#^Dead catch - ErrorException#'
+          path: app/Actions/Knowledge/SearchKnowledge.php
+        # The env() guard protects runtime code from a cached config; the
+        # test process boots without one, and pinning an env default is the
+        # point of the config suites.
+        - message: '#^Called .env. outside of the config directory#'
+          path: tests/
+
+services:
+    # Pest types `$this` of a test closure as its TestCall proxy: the
+    # extension answers with the project's test case instead.
+    -
+        class: Tests\PhpStan\TestCallProxiesTestCase
+        tags: [phpstan.broker.methodsClassReflectionExtension]

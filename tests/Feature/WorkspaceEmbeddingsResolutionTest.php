@@ -69,6 +69,9 @@ class WorkspaceEmbeddingsResolutionTest extends TestCase
         return $workspace;
     }
 
+    /**
+     * @return array{0: User, 1: Workspace}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();
@@ -117,7 +120,7 @@ class WorkspaceEmbeddingsResolutionTest extends TestCase
                 return false;
             }
 
-            return collect($request['input'] ?? [])->contains(fn (string $input) => str_contains($input, 'Page Alpha'))
+            return collect(asArray($request['input'] ?? []))->contains(fn (string $input) => str_contains($input, 'Page Alpha'))
                 && $request['model'] === 'alpha-model'
                 && $request->hasHeader('Authorization', 'Bearer ws-key');
         });
@@ -127,7 +130,7 @@ class WorkspaceEmbeddingsResolutionTest extends TestCase
                 return false;
             }
 
-            return collect($request['input'] ?? [])->contains(fn (string $input) => str_contains($input, 'Page Bravo'))
+            return collect(asArray($request['input'] ?? []))->contains(fn (string $input) => str_contains($input, 'Page Bravo'))
                 && $request['model'] === 'bravo-model';
         });
     }

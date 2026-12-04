@@ -24,6 +24,9 @@ class UpdateIssueTemplate
         return $this->currentUserIsOwner();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         $template = request()->route('template');
@@ -46,7 +49,7 @@ class UpdateIssueTemplate
     }
 
     /**
-     * @param  array{name: string, description?: string|null, priority?: string|null, label_ids?: array<int, string>}  $data
+     * @param  array{name: string, description?: string|null, priority?: string|null, label_ids?: array<int, string>|null}  $data
      */
     public function handle(IssueTemplate $template, array $data): IssueTemplate
     {

@@ -125,12 +125,16 @@ class DigestAggregationTest extends TestCase
         );
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function digest(DigestContext $context): array
     {
         return app(BuildDigest::class)->handle($context)->toArray();
     }
 
     /**
+     * @param  array<int, array{id: string}>  $rows
      * @return array<int, string>
      */
     private function ids(array $rows): array

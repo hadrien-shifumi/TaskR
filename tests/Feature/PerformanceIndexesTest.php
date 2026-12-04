@@ -16,6 +16,9 @@ class PerformanceIndexesTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @param  array<int, string>  $columns
+     */
     private function assertTableHasIndex(string $table, array $columns): void
     {
         $found = collect(Schema::getIndexes($table))

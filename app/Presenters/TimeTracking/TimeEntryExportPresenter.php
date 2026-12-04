@@ -46,7 +46,7 @@ class TimeEntryExportPresenter
             'workedAt' => $entry->worked_at->toDateString(),
             'hours' => (float) $entry->hours,
             'note' => $entry->note,
-            'ticketLoggedHours' => (float) ($entry->issue?->logged_hours_sum ?? 0),
+            'ticketLoggedHours' => (float) ($entry->issue->logged_hours_sum ?? 0),
             'ticketEstimatedHours' => $entry->issue?->estimated_hours !== null ? (float) $entry->issue->estimated_hours : null,
         ];
     }

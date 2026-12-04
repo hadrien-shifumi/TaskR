@@ -216,8 +216,7 @@ class PresentersTest extends TestCase
             ->whereNotNull('issues.due_date')
             ->where('issues.due_date', '<', now()->toDateString())
             ->orderBy('issues.due_date')
-            ->get(['issues.id', 'issues.title', 'issues.priority', 'issues.due_date', 'statuses.name as statusName', 'statuses.category as statusCategory'])
-            ->first();
+            ->first(['issues.id', 'issues.title', 'issues.priority', 'issues.due_date', 'statuses.name as statusName', 'statuses.category as statusCategory']);
 
         $presented = IssuePresenter::lateIssue($late);
 

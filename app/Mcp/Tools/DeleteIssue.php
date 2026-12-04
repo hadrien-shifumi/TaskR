@@ -33,8 +33,10 @@ class DeleteIssue extends AgentTool
 
         $issue = Issue::query()->findOrFail($request->get('issue_id'));
 
+        DeleteIssueAction::run($issue, $this->currentUser($request));
+
         return Response::structured([
-            'deleted' => DeleteIssueAction::run($issue, $this->currentUser($request)) !== null,
+            'deleted' => true,
             'issueId' => $issue->id,
         ]);
     }

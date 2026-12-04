@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Mail;
  * opted-in account whose local clock hits 08:00, the job aggregates, mails
  * and stamps last_digest_at. The queue runs sync in tests and the mailer is
  * the array transport, so nothing ever leaves the process.
+ *
+ * @return array{0: User, 1: Workspace, 2: Project}
  */
 function seedDigestWorkspace(): array
 {

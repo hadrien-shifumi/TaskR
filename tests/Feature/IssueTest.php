@@ -13,9 +13,11 @@ use App\Mcp\Tools\ListIssues as ListIssuesTool;
 use App\Models\Issue;
 use App\Models\Label;
 use App\Models\Membership;
+use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Scopes\WorkspaceScope;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -36,6 +38,9 @@ class IssueTest extends TestCase
         });
     }
 
+    /**
+     * @return array{0: User, 1: Workspace, 2: Project, 3: User}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();
@@ -764,7 +769,7 @@ class IssueTest extends TestCase
             ->assertOk()
             ->payload();
 
-        $this->assertSame(['Front seul'], collect($result['issues'])->pluck('title')->all());
+        $this->assertSame(['Front seul'], collect(asArray($result['issues']))->pluck('title')->all());
         $this->assertSame(1, $result['total']);
     }
 

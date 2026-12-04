@@ -147,7 +147,7 @@ class TimeEntryExportTest extends TestCase
             'Total consommé par ticket (heures)', 'Estimation (heures)',
         ], $rows[0]);
 
-        $byId = collect($rows)->slice(1)->keyBy(0);
+        $byId = collect($rows)->slice(1)->keyBy(fn (array $row): string => $row[0]);
 
         $firstRow = $byId[$first->id];
         $this->assertSame($issue->id, $firstRow[1]);
@@ -186,7 +186,7 @@ class TimeEntryExportTest extends TestCase
         ]);
 
         $rows = $this->parseCsv($this->actingAs($owner)->get(route('time-entries.export'))->streamedContent());
-        $byId = collect($rows)->slice(1)->keyBy(0);
+        $byId = collect($rows)->slice(1)->keyBy(fn (array $row): string => $row[0]);
 
         $this->assertSame('Facturation, "octobre"; à valider', $byId[$entry->id][7]);
     }
@@ -216,6 +216,7 @@ class TimeEntryExportTest extends TestCase
         );
 
         $rows = json_decode($response->streamedContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($rows);
         $byId = collect($rows)->keyBy('id');
 
         $firstRow = $byId[$first->id];

@@ -12,6 +12,7 @@ use App\Models\Status;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
+use Pest\Browser\Api\PendingAwaitablePage;
 
 /**
  * Seeds the reference filter scenario of the issues list (maquette
@@ -83,7 +84,7 @@ function seedIssuesFiltersWorkspace(): array
 }
 
 /** Opens a filter select and picks the option with the given label. */
-function selectFilterOption($page, string $selectTestId, string $optionLabel): void
+function selectFilterOption(PendingAwaitablePage $page, string $selectTestId, string $optionLabel): void
 {
     $page->click("@{$selectTestId}");
     $page->click("[role=\"option\"]:has-text(\"{$optionLabel}\")");

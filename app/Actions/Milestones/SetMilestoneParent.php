@@ -15,6 +15,7 @@ use Illuminate\Validation\Rule;
 use Lorisleiva\Actions\ActionRequest;
 use Lorisleiva\Actions\Concerns\AsController;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class SetMilestoneParent
 {
@@ -27,6 +28,9 @@ class SetMilestoneParent
         return $this->currentUserCanUseWorkspace();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
@@ -43,7 +47,7 @@ class SetMilestoneParent
      * — and may not be one of the milestone's own descendants (cycle).
      *
      * @throws AuthorizationException
-     * @throws ValidationException
+     * @throws HttpException
      */
     public function handle(Milestone $milestone, ?string $parentId, ?User $user = null): Milestone
     {

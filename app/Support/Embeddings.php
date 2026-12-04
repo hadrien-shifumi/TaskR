@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Workspace;
 use App\Models\WorkspaceEmbeddingSetting;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 
@@ -26,7 +27,7 @@ class Embeddings
      * Explicit configuration, when this client was resolved for a
      * specific workspace. Null reads the global instance config.
      *
-     * @var array{base_url: ?string, api_key: ?string, model: ?string, dimensions: int}|null
+     * @var array{base_url: ?string, api_key: ?string, model: ?string, dimensions: ?int}|null
      */
     protected ?array $config;
 
@@ -47,7 +48,7 @@ class Embeddings
     /**
      * @param  array{base_url: ?string, api_key: ?string, model: ?string, dimensions: ?int}|null  $config
      */
-    public function __construct(?array $config = null, bool $sendDimensions = false)
+    final public function __construct(?array $config = null, bool $sendDimensions = false)
     {
         $this->config = $config;
         $this->sendDimensions = $sendDimensions;
@@ -117,7 +118,7 @@ class Embeddings
                 : ($this->enabled() ? 'global' : 'none'),
             'baseUrl' => $config['base_url'],
             'model' => $config['model'],
-            'dimensions' => (int) ($config['dimensions'] ?? 1024) ?: null,
+            'dimensions' => $config['dimensions'] ?: null,
             'hasApiKey' => $config['api_key'] !== null && $config['api_key'] !== '',
         ];
     }
@@ -128,7 +129,10 @@ class Embeddings
     protected function config(): array
     {
         if ($this->config !== null) {
-            return $this->config + ['dimensions' => 1024];
+            $config = $this->config;
+            $config['dimensions'] ??= 1024;
+
+            return $config;
         }
 
         /** @var array{base_url: ?string, api_key: ?string, model: ?string, dimensions: int} $config */
@@ -158,7 +162,7 @@ class Embeddings
         return $config['base_url'] !== null && $config['base_url'] !== ''
             && $config['api_key'] !== null && $config['api_key'] !== ''
             && $config['model'] !== null && $config['model'] !== ''
-            && (int) ($config['dimensions'] ?? 1024) > 0;
+            && $config['dimensions'] > 0;
     }
 
     /**
@@ -167,6 +171,7 @@ class Embeddings
      * @return array<int, float>
      *
      * @throws RequestException
+     * @throws ConnectionException
      * @throws EmbeddingDimensionMismatch
      */
     public function embed(string $input): array
@@ -185,6 +190,7 @@ class Embeddings
      * @return array<int, array<int, float>>
      *
      * @throws RequestException
+     * @throws ConnectionException
      * @throws EmbeddingDimensionMismatch
      */
     public function embedMany(array $inputs): array
@@ -197,7 +203,7 @@ class Embeddings
         ];
 
         if ($this->dimensionsInBody()) {
-            $body['dimensions'] = (int) ($config['dimensions'] ?? 1024);
+            $body['dimensions'] = $config['dimensions'];
         }
 
         $response = Http::withToken($config['api_key'] ?? '')
@@ -208,7 +214,7 @@ class Embeddings
         /** @var array<int, array{embedding: array<int, float>}> $data */
         $data = $response->json('data', []);
 
-        $expected = (int) ($config['dimensions'] ?? 1024);
+        $expected = $config['dimensions'];
 
         return array_map(
             function (array $item) use ($expected): array {
@@ -234,6 +240,7 @@ class Embeddings
      * @return array{dimensions: int, latencyMs: int}
      *
      * @throws RequestException
+     * @throws ConnectionException
      */
     public function probe(): array
     {
@@ -246,7 +253,7 @@ class Embeddings
         ];
 
         if ($this->dimensionsInBody()) {
-            $body['dimensions'] = (int) ($config['dimensions'] ?? 1024);
+            $body['dimensions'] = $config['dimensions'];
         }
 
         /** @var array<int, array{embedding: array<int, float>}> $data */

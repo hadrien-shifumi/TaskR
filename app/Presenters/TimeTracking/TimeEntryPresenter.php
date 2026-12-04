@@ -33,8 +33,8 @@ class TimeEntryPresenter
         return [
             'id' => $entry->id,
             'authorId' => $entry->author_id,
-            'authorName' => $entry->author?->name ?? 'Unknown',
-            'workedAt' => $entry->worked_at?->toISOString(),
+            'authorName' => $entry->author->name ?? 'Unknown',
+            'workedAt' => $entry->worked_at->toISOString(),
             'hours' => (float) $entry->hours,
             'note' => $entry->note,
         ];
@@ -52,7 +52,7 @@ class TimeEntryPresenter
         return [
             ...self::present($entry),
             'issueId' => $entry->issue_id,
-            'issueTitle' => $entry->issue?->title ?? '',
+            'issueTitle' => $entry->issue->title ?? '',
         ];
     }
 }

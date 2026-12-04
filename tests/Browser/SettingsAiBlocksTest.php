@@ -2,9 +2,11 @@
 
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Models\WorkspaceEmbeddingSetting;
 use App\Support\WorkspaceContext;
 use Illuminate\Support\Facades\Http;
+use Pest\Browser\Api\PendingAwaitablePage;
 
 /**
  * The /settings/embeddings screen's browser behaviour: two independent
@@ -21,7 +23,7 @@ use Illuminate\Support\Facades\Http;
  * Inertia save so the round-trip and React's render land before the
  * assertion.
  */
-function waitForSettingsPredicate($page, string $expectation, string $subject): void
+function waitForSettingsPredicate(PendingAwaitablePage $page, string $expectation, string $subject): void
 {
     $deadline = 5000;
 
@@ -53,6 +55,8 @@ function waitForSettingsPredicate($page, string $expectation, string $subject): 
  * render both forms for an owner. Without a stored chat_model the
  * block's pre-existing empty state hides the form entirely — the save
  * wiring this spec covers lives in the rendered block.
+ *
+ * @return array{0: User, 1: Workspace, 2: WorkspaceEmbeddingSetting}
  */
 function buildSettingsWorkspace(): array
 {

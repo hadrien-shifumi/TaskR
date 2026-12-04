@@ -32,7 +32,7 @@ class CommentPresenter
         return [
             'id' => $comment->id,
             'authorId' => $comment->author_id,
-            'authorName' => $comment->author?->name ?? 'Unknown',
+            'authorName' => $comment->author->name ?? 'Unknown',
             'body' => $comment->body,
             'createdAt' => $comment->created_at?->toISOString(),
         ];

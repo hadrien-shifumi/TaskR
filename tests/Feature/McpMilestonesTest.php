@@ -10,8 +10,10 @@ use App\Mcp\Servers\TaskrServer;
 use App\Mcp\Tools\GetProjectHealth;
 use App\Mcp\Tools\ListMilestones;
 use App\Models\Membership;
+use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Mcp\Server\Testing\TestResponse;
@@ -31,6 +33,9 @@ class McpMilestonesTest extends TestCase
         });
     }
 
+    /**
+     * @return array{0: User, 1: Workspace, 2: Project, 3: Project}
+     */
     private function setupOwner(): array
     {
         $owner = User::factory()->create();
@@ -43,6 +48,9 @@ class McpMilestonesTest extends TestCase
         return [$owner, $workspace, $alpha, $beta];
     }
 
+    /**
+     * @return array{0: User, 1: Workspace, 2: Project, 3: Project, 4: User}
+     */
     private function setupScopedGuest(): array
     {
         $owner = User::factory()->create();

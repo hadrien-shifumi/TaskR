@@ -64,6 +64,9 @@ class KnowledgeDemoSeederTest extends TestCase
         return [$owner, $first, $second];
     }
 
+    /**
+     * @return Collection<int, KnowledgePage>
+     */
     private function pagesOf(Workspace $workspace): Collection
     {
         return KnowledgePage::withoutWorkspaceScope()
@@ -142,7 +145,7 @@ class KnowledgeDemoSeederTest extends TestCase
         $this->assertStringContainsString('- [ ]', $guide->body, 'Une liste de tâches est attendue.');
         $this->assertStringContainsString('> ', $guide->body, 'Une citation est attendue.');
 
-        $this->assertNotNull($this->pageOf($first, 'Glossaire'));
+        $this->assertSame('Glossaire', $this->pageOf($first, 'Glossaire')->title);
     }
 
     public function test_seeder_creates_a_version_history(): void

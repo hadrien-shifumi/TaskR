@@ -147,7 +147,13 @@ abstract class AgentTool extends Tool
     }
 
     /**
+     * The envelope catches what the tools let through: the declared
+     * exceptions plus everything a tool body raises on its way out — a
+     * scoped lookup that found nothing, a semantic search without a
+     * provider, a business rule refused through abort().
+     *
      * @throws ValidationException|AuthorizationException|AuthenticationException
+     * @throws ModelNotFoundException|EmbeddingsNotConfigured|HttpException
      */
     abstract protected function execute(Request $request): Response|ResponseFactory;
 }

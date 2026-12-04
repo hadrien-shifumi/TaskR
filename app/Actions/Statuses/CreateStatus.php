@@ -23,6 +23,9 @@ class CreateStatus
         return $this->currentUserIsOwner();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         $workspaceId = $this->currentWorkspace()?->id;

@@ -6,6 +6,7 @@ use App\Actions\Projects\CreateProject as CreateProjectAction;
 use App\Enums\WorkspaceRole;
 use App\Mcp\Support\AgentTool;
 use App\Mcp\Support\VisibleTo;
+use App\Models\Project;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -46,7 +47,7 @@ class CreateProject extends AgentTool
     /**
      * @return array<string, mixed>
      */
-    private function presentProject($project): array
+    private function presentProject(Project $project): array
     {
         return [
             'id' => $project->id,

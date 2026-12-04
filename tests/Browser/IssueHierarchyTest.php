@@ -4,6 +4,7 @@ use App\Actions\Issues\CreateIssue;
 use App\Actions\Issues\SetIssueParent;
 use App\Actions\Projects\CreateProject;
 use App\Actions\TimeTracking\SetIssueEstimate;
+use App\Models\Issue;
 use App\Models\Membership;
 use App\Models\Project;
 use App\Models\ProjectMember;
@@ -11,6 +12,7 @@ use App\Models\Status;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
+use Illuminate\Support\Collection;
 
 /**
  * Browser fixture for the hierarchy scenarios (knowledge base: "Hiérarchie :
@@ -18,7 +20,7 @@ use App\Support\WorkspaceContext;
  * creates an owner with a workspace/project and a backlog parent carrying two
  * backlog children — nothing toggled or moved yet.
  *
- * @return array{owner: User, workspace: Workspace, project: Project, statuses: array<string, Status>, parent: Issue, childOne: Issue, childTwo: Issue}
+ * @return array{owner: User, workspace: Workspace, project: Project, statuses: Collection<string, Status>, parent: Issue, childOne: Issue, childTwo: Issue}
  */
 function seedHierarchyScenario(): array
 {

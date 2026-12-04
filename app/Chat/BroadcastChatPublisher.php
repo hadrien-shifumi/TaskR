@@ -44,6 +44,9 @@ final class BroadcastChatPublisher implements ChatPublisher
         ]);
     }
 
+    /**
+     * @param  array<string, int|float>|null  $usage
+     */
     public function done(string $threadId, string $messageId, string $body, ?array $usage): void
     {
         $this->publish($threadId, 'assistant.done', [

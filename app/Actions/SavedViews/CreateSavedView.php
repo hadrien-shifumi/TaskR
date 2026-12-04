@@ -28,6 +28,9 @@ class CreateSavedView
         return $this->currentUserCanUseWorkspace();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         $workspaceId = $this->currentWorkspace()?->id;

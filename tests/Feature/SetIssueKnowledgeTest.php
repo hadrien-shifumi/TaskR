@@ -38,7 +38,7 @@ class SetIssueKnowledgeTest extends TestCase
     /**
      * Guest scoped to one project, with a second project out of reach.
      *
-     * @return array{0: User, 1: Workspace, 2: Issue, 3: User}
+     * @return array{0: User, 1: Workspace, 2: Issue, 3: Issue, 4: User}
      */
     private function setupScopedGuest(): array
     {

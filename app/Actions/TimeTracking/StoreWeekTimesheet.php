@@ -11,6 +11,8 @@ use App\Presenters\TimeTracking\TimeEntryPresenter;
 use App\Responders\TimeTracking\TimeTrackingResponder;
 use App\Support\WorkspaceContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +35,8 @@ class StoreWeekTimesheet
     /**
      * The weekly grid: one line per ticket, the note shared by the line,
      * at most seven filled cells per line.
+     *
+     * @return array<string, mixed>
      */
     public function rules(): array
     {
@@ -103,7 +107,7 @@ class StoreWeekTimesheet
         return $created;
     }
 
-    public function asController(ActionRequest $request, TimeTrackingResponder $responder)
+    public function asController(ActionRequest $request, TimeTrackingResponder $responder): JsonResponse|RedirectResponse
     {
         $author = $request->user();
         abort_unless($author instanceof User, 401);
@@ -123,7 +127,7 @@ class StoreWeekTimesheet
             ]);
         }
 
-        return $responder->weekStored(count($created));
+        return $responder->weekStored();
     }
 
     /**

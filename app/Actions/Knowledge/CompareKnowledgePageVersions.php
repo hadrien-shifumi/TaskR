@@ -41,14 +41,14 @@ class CompareKnowledgePageVersions
                 'title' => $from->title,
                 'body' => $from->body,
                 'editor' => $from->editor?->name,
-                'createdAt' => $from->created_at?->toISOString(),
+                'createdAt' => $from->created_at->toISOString(),
             ],
             'to' => [
                 'id' => $to->id,
                 'title' => $to->title,
                 'body' => $to->body,
                 'editor' => $to->editor?->name,
-                'createdAt' => $to->created_at?->toISOString(),
+                'createdAt' => $to->created_at->toISOString(),
             ],
         ];
     }

@@ -16,6 +16,9 @@ class AcceptInvitationGuestTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
     private function invitation(array $attributes = []): Invitation
     {
         [$owner, $workspace] = $this->workspaceWithOwner();

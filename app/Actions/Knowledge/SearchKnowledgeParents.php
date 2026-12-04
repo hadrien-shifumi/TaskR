@@ -23,6 +23,9 @@ class SearchKnowledgeParents
         return $this->currentUserCanUseWorkspace();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
@@ -42,7 +45,6 @@ class SearchKnowledgeParents
      * so the combobox can indent the hierarchy. The excluded page and
      * its whole subtree never come back.
      *
-     * @param  non-empty-string  $q
      * @return list<array{id: string, title: string, projectId: string|null, path: list<array{id: string, title: string}>}>
      */
     public function handle(Workspace $workspace, string $q = '', ?string $excludeId = null, int $limit = 25, ?User $user = null): array

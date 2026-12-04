@@ -14,6 +14,9 @@ use Tests\TestCase;
  */
 class EmbeddingPresetTest extends TestCase
 {
+    /**
+     * @return array<string, array{0: string, 1: string, 2: string, 3: int, 4: string|null}>
+     */
     public static function providerPresetDefaults(): array
     {
         return [

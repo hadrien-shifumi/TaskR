@@ -16,6 +16,9 @@ class LoginUser
     use AsController;
     use AsObject;
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [

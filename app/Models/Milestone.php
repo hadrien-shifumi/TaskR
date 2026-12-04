@@ -5,13 +5,18 @@ namespace App\Models;
 use App\Enums\StatusCategory;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasAncestorChain;
+use Database\Factories\MilestoneFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property-read int|null  $done_issues_count  Aliased count loaded by scopeWithIssueCounts()
+ */
 class Milestone extends BaseModel
 {
+    /** @use HasFactory<MilestoneFactory> */
     use BelongsToWorkspace, HasAncestorChain, HasFactory;
 
     protected $fillable = [
@@ -90,6 +95,10 @@ class Milestone extends BaseModel
             && $this->completed_at === null;
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeOverdue(Builder $query): Builder
     {
         return $query
@@ -104,7 +113,7 @@ class Milestone extends BaseModel
      * subquery — never a per-row query. The presenter reads the
      * issues_count / done_issues_count columns.
      *
-     * @return array<string, callable(Builder): Builder>
+     * @return array<string, callable(Builder<Issue>): Builder<Issue>>
      */
     public static function issueCounts(): array
     {
@@ -117,6 +126,10 @@ class Milestone extends BaseModel
         ];
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeWithIssueCounts(Builder $query): Builder
     {
         return $query->withCount(self::issueCounts());

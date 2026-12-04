@@ -12,6 +12,8 @@ use Psr\Http\Message\StreamInterface;
  *
  * The body is closed whether the events are consumed to the end or the
  * consumer stops early (a generator's abandonment runs the finally).
+ *
+ * @implements \IteratorAggregate<int, array<string, mixed>>
  */
 final class ChatCompletionStream implements \IteratorAggregate
 {

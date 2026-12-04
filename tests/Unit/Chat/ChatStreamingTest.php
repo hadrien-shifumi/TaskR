@@ -144,8 +144,7 @@ class ChatStreamingTest extends TestCase
             // and an empty array would read the same, hiding the defect.
             $wire = $request->body();
 
-            return is_string($wire)
-                && str_contains($wire, '"tools":[')
+            return str_contains($wire, '"tools":[')
                 && str_contains($wire, '"properties":{}')
                 && ! str_contains($wire, '"properties":[]');
         });

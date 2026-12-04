@@ -28,8 +28,6 @@ class UpdateUserLocale
 
     /**
      * Persists the user's interface language preference.
-     *
-     * @param  array{locale: string}  $data
      */
     public function handle(User $user, string $locale): User
     {

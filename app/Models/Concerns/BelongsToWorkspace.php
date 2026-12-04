@@ -5,6 +5,7 @@ namespace App\Models\Concerns;
 use App\Models\Scopes\WorkspaceScope;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -26,13 +27,25 @@ trait BelongsToWorkspace
         });
     }
 
+    /**
+     * @return BelongsTo<Workspace, $this>
+     */
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);
     }
 
-    public static function withoutWorkspaceScope(): mixed
+    /**
+     * A query builder freed from the workspace global scope — for trusted
+     * cross-workspace reads only.
+     *
+     * Covariant: AuditEvent answers with its dedicated AuditEventBuilder,
+     * a Builder<AuditEvent> and not a Builder<static>.
+     *
+     * @return Builder<covariant static>
+     */
+    public static function withoutWorkspaceScope(): Builder
     {
-        return static::withoutGlobalScope(WorkspaceScope::class);
+        return static::query()->withoutGlobalScope(WorkspaceScope::class);
     }
 }

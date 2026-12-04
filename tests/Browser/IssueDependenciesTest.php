@@ -3,8 +3,13 @@
 use App\Actions\Issues\CreateIssue;
 use App\Actions\Issues\SetIssueDependencies;
 use App\Models\Issue;
+use App\Models\Project;
 use App\Models\Status;
+use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
+use Illuminate\Support\Collection;
+use Pest\Browser\Api\PendingAwaitablePage;
 
 const ISSUE_DEPENDENT_ROWS = '[data-test^="issue-row-"]';
 
@@ -15,7 +20,7 @@ const ISSUE_DEPENDENT_ROWS = '[data-test^="issue-row-"]';
  * (A) — no link yet. `seedBlockedFilterScenario()` adds a third unlinked
  * issue for the "Blocked" filter of the tickets page.
  *
- * @return array{owner: User, workspace: Workspace, project: Project, statuses: array<string, Status>, blocker: Issue, dependent: Issue}
+ * @return array{owner: User, workspace: Workspace, project: Project, statuses: Collection<string, Status>, blocker: Issue, dependent: Issue}
  */
 function seedDependencyScenario(): array
 {
@@ -59,7 +64,7 @@ function seedBlockedFilterScenario(): array
 }
 
 /** Opens a filter select and picks the option carrying the given label. */
-function pickFilterOption($page, string $selectTestId, string $optionLabel): void
+function pickFilterOption(PendingAwaitablePage $page, string $selectTestId, string $optionLabel): void
 {
     $page->click("@{$selectTestId}");
     $page->click("[role=\"option\"]:has-text(\"{$optionLabel}\")");

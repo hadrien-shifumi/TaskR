@@ -1,0 +1,35 @@
+<?php
+
+// PHPStan stubs: PHPDoc overrides for classes the test suites reach only
+// at runtime. Declared in phpstan.neon under `stubFiles`.
+//
+// PHPStan validates stubs with a reflection limited to the stub files
+// themselves: a class reference in here reads as unknown. Keep these to
+// scalar and array types.
+
+namespace Laravel\Mcp\Server\Testing {
+
+    /**
+     * The MCP suites register these macros on the JSON-RPC response in
+     * their beforeEach hooks, with the same body in every file.
+     *
+     * @method array<string, mixed> payload()
+     * @method array<string, mixed> result()
+     * @method array<string, mixed>|null jsonRpcError()
+     */
+    class TestResponse
+    {
+    }
+
+    /**
+     * The same macros on the tools/list (or resources/list) response.
+     *
+     * @method list<string> namesFor()
+     * @method array<string, mixed> schemaFor(string $name)
+     * @method array<string, mixed> inputSchemaFor(string $name)
+     * @method string|null descriptionFor(string $name)
+     */
+    class TestListResponse
+    {
+    }
+}

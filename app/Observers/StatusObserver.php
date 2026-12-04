@@ -29,8 +29,6 @@ class StatusObserver
 
     private function flush(Status $status): void
     {
-        if ($status->workspace_id !== null) {
-            Workspace::flushStatusesCache($status->workspace_id);
-        }
+        Workspace::flushStatusesCache($status->workspace_id);
     }
 }

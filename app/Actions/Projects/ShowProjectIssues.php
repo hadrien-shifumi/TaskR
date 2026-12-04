@@ -6,6 +6,7 @@ use App\Actions\Concerns\AuthorizesWorkspaceAccess;
 use App\Actions\Issues\ListIssues;
 use App\Models\Project;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Presenters\Projects\ProjectPresenter;
 use App\Responders\Projects\ProjectIssuesResponder;
 use App\Support\IssueFilterSanitizer;
@@ -72,7 +73,7 @@ class ShowProjectIssues
      * @param  array{q?: string|null}  $filters
      * @return array{issues: array<int, array<string, mixed>>, total: int, totalUnfiltered: int}
      */
-    private function listPage($workspace, Project $project, array $filters, ?User $user, int $page): array
+    private function listPage(Workspace $workspace, Project $project, array $filters, ?User $user, int $page): array
     {
         return ListIssues::run(
             $workspace,

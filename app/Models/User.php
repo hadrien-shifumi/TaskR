@@ -47,7 +47,7 @@ class User extends Authenticatable
     /**
      * Projects where the user is in the roster (with role pivot).
      *
-     * @return BelongsToMany<Project, $this>
+     * @return BelongsToMany<Project, $this, ProjectMember>
      */
     public function projects(): BelongsToMany
     {

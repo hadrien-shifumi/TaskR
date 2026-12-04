@@ -48,6 +48,8 @@ class MilestoneHealthTest extends TestCase
 
     /**
      * Create a milestone on the project with explicit attributes.
+     *
+     * @param  array<string, mixed>  $attributes
      */
     private function createMilestone(Project $project, array $attributes = []): Milestone
     {
@@ -63,6 +65,8 @@ class MilestoneHealthTest extends TestCase
 
     /**
      * Create an issue attached to the milestone with a given status category.
+     *
+     * @param  array<string, Status>  $statuses
      */
     private function createIssueInMilestone(Project $project, Milestone $milestone, array $statuses, string $category, string $title = 'Issue'): Issue
     {
@@ -87,6 +91,9 @@ class MilestoneHealthTest extends TestCase
         return $project->fresh();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function firstRow(Project $project, ?Carbon $today = null): array
     {
         $health = GetMilestoneHealth::run($project, $today);

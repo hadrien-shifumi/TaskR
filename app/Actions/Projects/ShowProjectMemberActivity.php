@@ -49,6 +49,9 @@ class ShowProjectMemberActivity
         return $project->canManage($user);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         // The member is fixed by the route and the page number is

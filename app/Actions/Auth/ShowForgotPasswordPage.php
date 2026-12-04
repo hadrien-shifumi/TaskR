@@ -13,6 +13,9 @@ class ShowForgotPasswordPage
     use AsController;
     use AsObject;
 
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(): array
     {
         return [];

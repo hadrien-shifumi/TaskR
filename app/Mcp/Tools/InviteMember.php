@@ -56,7 +56,7 @@ class InviteMember extends AgentTool
             'invitation' => [
                 'id' => $invitation->id,
                 'email' => $invitation->email,
-                'expiresAt' => $invitation->expires_at?->toISOString(),
+                'expiresAt' => $invitation->expires_at->toISOString(),
             ],
         ]);
     }

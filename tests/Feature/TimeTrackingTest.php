@@ -24,6 +24,9 @@ class TimeTrackingTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @return array{0: User, 1: User, 2: Issue, 3: Workspace}
+     */
     private function setupIssue(): array
     {
         $owner = User::factory()->create();

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ChatMessageRole;
 use App\Enums\ChatMessageStatus;
+use Database\Factories\ChatMessageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ChatMessage extends BaseModel
 {
+    /** @use HasFactory<ChatMessageFactory> */
     use HasFactory;
 
     protected $fillable = [

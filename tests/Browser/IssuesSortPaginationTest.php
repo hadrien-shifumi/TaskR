@@ -8,6 +8,7 @@ use App\Models\Status;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
+use Pest\Browser\Api\PendingAwaitablePage;
 
 const SORTED_ISSUE_ROWS = '[data-test^="issue-row-"]';
 
@@ -126,7 +127,7 @@ function seedPaginatedIssuesWorkspace(): array
  * closes itself when the pick triggers an Inertia visit, so the trigger is
  * clicked until it reports an open menu.
  */
-function pickLabelFilter($page, string $label): void
+function pickLabelFilter(PendingAwaitablePage $page, string $label): void
 {
     $page->script(<<<'JS'
         (async () => {
@@ -172,7 +173,7 @@ function pickLabelFilter($page, string $label): void
  * Waits until the Inertia visit triggered by a filter change has landed:
  * the URL must carry at least `$count` `label[]` values.
  */
-function waitForLabelCount($page, int $count): void
+function waitForLabelCount(PendingAwaitablePage $page, int $count): void
 {
     $page->script(<<<JS
         (async () => {
@@ -193,8 +194,12 @@ function waitForLabelCount($page, int $count): void
         JS);
 }
 
-/** Reads the `label[]` URL values as a sorted list, order-agnostic. */
-function currentLabelParam($page): array
+/**
+ * Reads the `label[]` URL values as a sorted list, order-agnostic.
+ *
+ * @return array<int, string>
+ */
+function currentLabelParam(PendingAwaitablePage $page): array
 {
     parse_str((string) parse_url($page->url(), PHP_URL_QUERY), $query);
 

@@ -79,7 +79,7 @@ class ProjectIssuesListTest extends TestCase
             ->get(route('projects.issues', $project->id))
             ->assertOk()
             ->assertInertia(function (AssertableInertia $page) use ($first, $second) {
-                $ids = collect($page->toArray()['props']['issues'])->pluck('id');
+                $ids = collect(asArray(asArray($page->toArray()['props'])['issues']))->pluck('id');
                 // Newest first by default (created desc); both tickets of
                 // the project ride the list, never the neighbor's.
                 expect($ids)->toContain($first->id, $second->id)->toHaveCount(2);
@@ -115,7 +115,7 @@ class ProjectIssuesListTest extends TestCase
                 // Issues created in the same millisecond share the
                 // timestamp head of their ULID: the contract is that
                 // every match starts with the prefix, target included.
-                $ids = collect($page->toArray()['props']['issues'])->pluck('id');
+                $ids = collect(asArray(asArray($page->toArray()['props'])['issues']))->pluck('id');
 
                 expect($ids)->toContain($target->id);
                 $ids->each(fn ($id) => expect(str_starts_with(strtoupper($id), $prefix))->toBeTrue());

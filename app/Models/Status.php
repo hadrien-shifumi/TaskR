@@ -5,11 +5,13 @@ namespace App\Models;
 use App\Enums\StatusCategory;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Scopes\WorkspaceScope;
+use Database\Factories\StatusFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Status extends BaseModel
 {
+    /** @use HasFactory<StatusFactory> */
     use BelongsToWorkspace, HasFactory;
 
     protected $fillable = ['workspace_id', 'name', 'category', 'position'];

@@ -6,6 +6,7 @@ use App\Actions\Comments\AddComment;
 use App\Actions\Issues\CreateIssue;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Workspaces\CreateWorkspace;
+use App\Models\Issue;
 use App\Models\Membership;
 use App\Models\ProjectMember;
 use App\Models\User;
@@ -18,6 +19,9 @@ class CommentTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @return array{0: User, 1: User, 2: Issue}
+     */
     private function setupIssue(): array
     {
         $owner = User::factory()->create();

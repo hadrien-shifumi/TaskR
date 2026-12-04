@@ -56,7 +56,6 @@ abstract class ChatTool
      * the same shape and limits the screens validate. Workspace-scoped
      * existence checks resolve against the given workspace.
      *
-     * @param  array<string, mixed>  $arguments
      * @return array<array-key, mixed>
      */
     abstract protected function rules(Workspace $workspace): array;

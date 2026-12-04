@@ -54,6 +54,12 @@ class DatabaseProber
         return ['ok' => true, 'pgvector' => false, 'message' => 'The pgvector extension is missing and could not be created automatically — run CREATE EXTENSION IF NOT EXISTS vector; on the target database (requires sufficient privileges), see the README.'];
     }
 
+    /**
+     * Reads live database state: the extension may appear between two
+     * calls, so the result is never memoized.
+     *
+     * @phpstan-impure
+     */
     private function hasPgvector(PDO $pdo): bool
     {
         try {

@@ -32,6 +32,9 @@ class IssueSearchTest extends TestCase
         return [$owner, $workspace, $project];
     }
 
+    /**
+     * @return list<string>
+     */
     private function searchedIds(string $search): array
     {
         $query = Issue::query();

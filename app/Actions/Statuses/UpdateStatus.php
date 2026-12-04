@@ -23,6 +23,9 @@ class UpdateStatus
         return $this->currentUserIsOwner();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         $status = request()->route('status');

@@ -42,6 +42,9 @@ class EmbeddingsWorkspaceConfigTest extends TestCase
         ]);
     }
 
+    /**
+     * @param  array<int, float>  $vector
+     */
     private function fakeResponse(array $vector): void
     {
         Http::fake(fn (Request $request) => Http::response([
@@ -190,7 +193,6 @@ class EmbeddingsWorkspaceConfigTest extends TestCase
         $probe = Embeddings::forWorkspace($workspace)->probe();
 
         $this->assertSame(2, $probe['dimensions']);
-        $this->assertIsInt($probe['latencyMs']);
         $this->assertGreaterThanOrEqual(0, $probe['latencyMs']);
     }
 }

@@ -23,6 +23,9 @@ class UpdateSavedView
         return $this->currentUserIsOwner();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         $view = request()->route('view');

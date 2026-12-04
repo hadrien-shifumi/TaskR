@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\WorkspaceRole;
+use Database\Factories\WorkspaceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Cache;
 
 class Workspace extends BaseModel
 {
+    /** @use HasFactory<WorkspaceFactory> */
     use HasFactory;
 
     /**
@@ -48,7 +50,7 @@ class Workspace extends BaseModel
     }
 
     /**
-     * @return BelongsToMany<User, $this>
+     * @return BelongsToMany<User, $this, Membership>
      */
     public function members(): BelongsToMany
     {

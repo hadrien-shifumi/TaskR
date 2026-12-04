@@ -12,7 +12,10 @@ use Tests\TestCase;
  */
 class BroadcastingConfigTest extends TestCase
 {
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
     private function mercureConnection(array $overrides = []): array
     {
         return array_merge([

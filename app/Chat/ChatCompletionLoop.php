@@ -124,7 +124,7 @@ final class ChatCompletionLoop
 
             // The assistant's tool-call round joins the conversation, then
             // one result per call, then the loop calls the provider again.
-            $messages[] = array_filter([
+            $messages[] = [
                 'role' => 'assistant',
                 'content' => $roundContent,
                 'tool_calls' => array_map(
@@ -138,7 +138,7 @@ final class ChatCompletionLoop
                     ],
                     $roundToolCalls,
                 ),
-            ], fn ($value) => $value !== null);
+            ];
 
             foreach ($roundToolCalls as $call) {
                 $callId = strval($call['id']);
@@ -272,6 +272,11 @@ final class ChatCompletionLoop
      * @param  array<string, mixed>  $round
      * @return array<string, mixed>
      */
+    /**
+     * @param  array<string, int|float>  $carried
+     * @param  array<string, mixed>  $round
+     * @return array<string, int|float>
+     */
     private function mergeUsage(array $carried, array $round): array
     {
         $merged = $carried;
@@ -293,6 +298,7 @@ final class ChatCompletionLoop
      * once the persistence says so.
      *
      * @param  list<array<string, mixed>>  $toolJournal
+     * @param  array<string, int|float>  $usage
      */
     private function settleComplete(ChatMessage $assistantMessage, string $content, array $toolJournal, array $usage): ChatMessage
     {

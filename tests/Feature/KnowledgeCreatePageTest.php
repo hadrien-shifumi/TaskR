@@ -8,6 +8,7 @@ use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\KnowledgePage;
 use App\Models\Membership;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;

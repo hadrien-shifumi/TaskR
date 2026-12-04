@@ -28,12 +28,12 @@ class KnowledgePageVersionTest extends TestCase
         ]);
 
         $this->assertFalse($version->timestamps);
-        $this->assertNull($version->updated_at);
+        $this->assertNull($version->getAttribute('updated_at'));
 
         // Saving again must not create or alter an updated_at value.
         $version->title = 'Changed title';
         $version->save();
 
-        $this->assertNull($version->fresh()->updated_at);
+        $this->assertNull($version->fresh()->getAttribute('updated_at'));
     }
 }

@@ -11,13 +11,14 @@ use App\Models\Status;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
+use Illuminate\Support\Collection;
 
 /**
  * Browser fixture of the milestone scenarios: an owner with a project
  * carrying a started "Version 1" (one done + one open issue attached)
  * and its child "Sprint 1".
  *
- * @return array{owner: User, workspace: Workspace, project: Project, statuses: array<string, Status>}
+ * @return array{owner: User, workspace: Workspace, project: Project, statuses: Collection<string, Status>}
  */
 function seedMilestoneScenario(): array
 {

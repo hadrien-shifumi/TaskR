@@ -62,7 +62,7 @@ class UpdateKnowledge extends AgentTool
     /**
      * @return array<string, mixed>
      */
-    private function presentPage($page): array
+    private function presentPage(KnowledgePage $page): array
     {
         return [
             'id' => $page->id,

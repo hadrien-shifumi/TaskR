@@ -63,7 +63,7 @@ class InvitationActionsTest extends TestCase
 
         // Same dogfood contract as the invite flow: the fresh acceptance
         // link is exposed through the flash, there is no emailing yet.
-        $status = $response->getSession()->get('status');
+        $status = session('status');
         $this->assertIsString($status);
         $this->assertStringContainsString('bob@example.com', $status);
         $this->assertStringContainsString("/invitations/{$invitation->fresh()->token}/accept", $status);
@@ -196,7 +196,7 @@ class InvitationActionsTest extends TestCase
 
         $this->assertStringContainsString(
             'bob@example.com',
-            (string) $response->getSession()->get('status'),
+            (string) session('status'),
         );
         $this->assertDatabaseMissing('invitations', ['id' => $invitation->id]);
     }
@@ -293,7 +293,7 @@ class InvitationActionsTest extends TestCase
         $this->assertTrue($fresh->expires_at->isFuture());
         $this->assertStringContainsString(
             "/invitations/{$fresh->token}/accept",
-            (string) $response->getSession()->get('status'),
+            (string) session('status'),
         );
 
         // The previous acceptance link no longer resolves.
@@ -533,6 +533,6 @@ class InvitationActionsTest extends TestCase
             'email' => 'bob@example.com',
         ]);
         // The owner still gets the acceptance link in the flash.
-        $this->assertNotNull($response->getSession()->get('status'));
+        $this->assertNotNull(session('status'));
     }
 }

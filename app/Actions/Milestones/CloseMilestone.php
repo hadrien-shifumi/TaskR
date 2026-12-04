@@ -50,7 +50,7 @@ class CloseMilestone
             }
         }
 
-        if ($milestone->completed_at !== null) {
+        if ($milestone->isCompleted()) {
             return $milestone;
         }
 

@@ -31,6 +31,8 @@ class ShowKnowledgePage
      * The sidebar project filter must be the `transverse` sentinel or a
      * ULID of a project that belongs to the current workspace; anything
      * else is a validation error, not a silently empty list.
+     *
+     * @return array<string, mixed>
      */
     public function rules(): array
     {

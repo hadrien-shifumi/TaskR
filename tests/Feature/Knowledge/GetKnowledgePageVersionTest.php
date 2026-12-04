@@ -33,6 +33,9 @@ class GetKnowledgePageVersionTest extends TestCase
         return [$owner, $workspace];
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
     private function createPage(Workspace $workspace, User $owner, array $attributes = []): KnowledgePage
     {
         return KnowledgePage::factory()->create(array_merge([

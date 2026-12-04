@@ -43,6 +43,7 @@ return new class extends Migration
      */
     private function backfillUnscopedMembers(): void
     {
+        /** @var Collection<int, object{workspace_id: string, user_id: int, project_id: string}> $rows */
         $rows = DB::table('memberships as m')
             ->join('projects as p', 'p.workspace_id', '=', 'm.workspace_id')
             ->where('m.role', 'member')
@@ -64,6 +65,7 @@ return new class extends Migration
      */
     private function backfillScopedMembers(): void
     {
+        /** @var Collection<int, object{workspace_id: string, user_id: int, project_id: string}> $rows */
         $rows = DB::table('memberships as m')
             ->join('membership_project as mp', 'mp.membership_id', '=', 'm.id')
             ->where('m.role', 'member')
@@ -81,7 +83,7 @@ return new class extends Migration
      *
      * @param  Collection<int, object{workspace_id: string, user_id: int, project_id: string}>  $rows
      */
-    private function insertTeamRows($rows): void
+    private function insertTeamRows(Collection $rows): void
     {
         $rows
             ->map(static fn ($row): array => [

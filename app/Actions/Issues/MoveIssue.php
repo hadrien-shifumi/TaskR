@@ -30,6 +30,9 @@ class MoveIssue
         return $this->currentUserCanUseWorkspace();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
@@ -142,6 +145,8 @@ class MoveIssue
     /**
      * Move the given descendants into the target status, each with its own
      * status_changed journal entry — the audit trail stays per ticket.
+     *
+     * @param  Collection<int, Issue>  $descendants
      */
     private function moveDescendants(Collection $descendants, Status $target, ?User $user): void
     {
@@ -159,6 +164,8 @@ class MoveIssue
     /**
      * A parent only goes to Done with every active descendant closed
      * (done or cancelled) — archived descendants left the scope.
+     *
+     * @param  Collection<int, Issue>  $descendants
      */
     private function assertSubtreeClosed(Issue $issue, Collection $descendants): void
     {

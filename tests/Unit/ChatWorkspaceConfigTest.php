@@ -39,6 +39,9 @@ class ChatWorkspaceConfigTest extends TestCase
         parent::tearDown();
     }
 
+    /**
+     * @param  array<string, mixed>  $settings
+     */
     private function configureWorkspace(array $settings): Workspace
     {
         $workspace = Workspace::factory()->create();
@@ -146,7 +149,6 @@ class ChatWorkspaceConfigTest extends TestCase
         $probe = Chat::forWorkspace($workspace)->probe();
 
         $this->assertSame('Un reply test.', $probe['content']);
-        $this->assertIsInt($probe['latencyMs']);
         $this->assertGreaterThanOrEqual(0, $probe['latencyMs']);
 
         Http::assertSent(function (Request $request): bool {

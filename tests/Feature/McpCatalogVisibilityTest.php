@@ -304,6 +304,6 @@ class McpCatalogVisibilityTest extends TestCase
 
         $this->assertArrayNotHasKey('nextCursor', $result);
 
-        return collect($result['tools'])->pluck('name')->all();
+        return collect(asArray($result['tools']))->pluck('name')->all();
     }
 }

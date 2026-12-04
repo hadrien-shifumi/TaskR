@@ -10,9 +10,11 @@ use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\IssueTemplate;
 use App\Models\Label;
 use App\Models\Membership;
+use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Scopes\WorkspaceScope;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -22,6 +24,9 @@ class TemplateTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @return array{0: User, 1: Workspace, 2: Project, 3: User}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();

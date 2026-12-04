@@ -35,6 +35,8 @@ class CreateIssue
     /**
      * The project id can be injected by object callers (MCP tools) —
      * the HTTP fallback reads the request input.
+     *
+     * @return array<string, mixed>
      */
     public function rules(?string $projectId = null): array
     {

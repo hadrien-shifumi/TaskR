@@ -29,9 +29,11 @@ class MentionParser
      */
     public static function extractHandles(string $markdown): array
     {
-        preg_match_all(self::HANDLE_PATTERN, $markdown, $matches);
+        if (preg_match_all(self::HANDLE_PATTERN, $markdown, $matches) < 1) {
+            return [];
+        }
 
-        $handles = array_map('strtolower', $matches[1] ?? []);
+        $handles = array_map('strtolower', $matches[1]);
 
         return array_values(array_unique($handles));
     }

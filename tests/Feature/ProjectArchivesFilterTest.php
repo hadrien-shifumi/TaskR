@@ -44,6 +44,9 @@ class ProjectArchivesFilterTest extends TestCase
             ->firstOrFail();
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
     private function createIssue(Workspace $workspace, Project $project, StatusCategory $category, array $attributes = []): Issue
     {
         return Issue::create(array_merge([

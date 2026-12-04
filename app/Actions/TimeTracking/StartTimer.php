@@ -8,6 +8,7 @@ use App\Models\ActiveTimer;
 use App\Models\Issue;
 use App\Models\User;
 use App\Support\WorkspaceContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\ActionRequest;
@@ -90,7 +91,7 @@ class StartTimer
         });
     }
 
-    public function asController(ActionRequest $request, Issue $issue)
+    public function asController(ActionRequest $request, Issue $issue): JsonResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);

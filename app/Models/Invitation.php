@@ -5,11 +5,13 @@ namespace App\Models;
 use App\Enums\ProjectRole;
 use App\Enums\WorkspaceRole;
 use App\Models\Concerns\BelongsToWorkspace;
+use Database\Factories\InvitationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Invitation extends BaseModel
 {
+    /** @use HasFactory<InvitationFactory> */
     use BelongsToWorkspace, HasFactory;
 
     protected $fillable = ['workspace_id', 'email', 'role', 'token', 'expires_at', 'accepted_at'];
@@ -24,7 +26,7 @@ class Invitation extends BaseModel
      * The projects announced to the invitee, each with the project role
      * the acceptance will land them with on that project's team.
      *
-     * @return BelongsToMany<Project, $this>
+     * @return BelongsToMany<Project, $this, InvitationProject>
      */
     public function projects(): BelongsToMany
     {

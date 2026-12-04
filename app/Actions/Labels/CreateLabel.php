@@ -24,6 +24,9 @@ class CreateLabel
         return $this->currentUserIsFullMember();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [

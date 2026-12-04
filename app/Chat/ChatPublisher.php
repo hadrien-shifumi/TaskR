@@ -30,6 +30,8 @@ interface ChatPublisher
 
     /**
      * The turn settled: the final text and the provider's usage block.
+     *
+     * @param  array<string, int|float>|null  $usage
      */
     public function done(string $threadId, string $messageId, string $body, ?array $usage): void;
 

@@ -38,6 +38,7 @@ class GetProjectTrends
         $today = Carbon::today();
 
         // Opened: issue creation dates, archived included (historical facts).
+        /** @var Collection<string, int> $createdPerDay */
         $createdPerDay = \DB::table('issues')
             ->where('issues.workspace_id', $workspaceId)
             ->where('issues.project_id', $project->id)
@@ -57,7 +58,10 @@ class GetProjectTrends
             ->where('workspace_id', $workspaceId)
             ->pluck('category', 'name');
 
+        /** @var Collection<string, int> $movedPerDay */
         $movedPerDay = new Collection;
+
+        /** @var Collection<string, int> $closedPerDay */
         $closedPerDay = new Collection;
         foreach ($events as $event) {
             $after = $event->changes['status']['after'] ?? null;

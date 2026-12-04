@@ -9,6 +9,7 @@ use App\Presenters\TimeTracking\TimeEntryPresenter;
 use App\Support\WorkspaceContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Lorisleiva\Actions\Concerns\AsController;
@@ -50,7 +51,7 @@ class ShowWeekTimesheet
         ];
     }
 
-    public function asController(Request $request)
+    public function asController(Request $request): JsonResponse
     {
         app(WorkspaceContext::class)->getOrFail();
 
@@ -102,7 +103,7 @@ class ShowWeekTimesheet
             ->groupBy('issue_id')
             ->map(fn (Collection $issueEntries): array => [
                 'issueId' => $issueEntries->first()->issue_id,
-                'issueTitle' => $issueEntries->first()->issue?->title ?? '',
+                'issueTitle' => $issueEntries->first()->issue->title ?? '',
                 'days' => $issueEntries
                     ->groupBy(fn (TimeEntry $entry): string => $entry->worked_at->toDateString())
                     ->map(fn (Collection $dayEntries): float => (float) $dayEntries->sum('hours'))

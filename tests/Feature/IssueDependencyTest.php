@@ -7,6 +7,7 @@ use App\Actions\Projects\CreateProject;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\Issue;
 use App\Models\Membership;
+use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Workspace;
@@ -19,6 +20,9 @@ class IssueDependencyTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @return array{0: User, 1: Workspace, 2: Project}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();

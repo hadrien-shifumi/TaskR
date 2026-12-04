@@ -46,13 +46,11 @@ class PasswordResetTest extends TestCase
         Mail::fake();
         $known = User::factory()->create();
 
-        $knownStatus = $this->post(route('password.email'), ['email' => $known->email])
-            ->assertSessionHas('status')
-            ->getSession()->get('status');
+        $this->post(route('password.email'), ['email' => $known->email])->assertSessionHas('status');
+        $knownStatus = session('status');
 
-        $unknownStatus = $this->post(route('password.email'), ['email' => 'nobody@example.com'])
-            ->assertSessionHas('status')
-            ->getSession()->get('status');
+        $this->post(route('password.email'), ['email' => 'nobody@example.com'])->assertSessionHas('status');
+        $unknownStatus = session('status');
 
         $this->assertSame($knownStatus, $unknownStatus);
         Mail::assertSent(ResetPasswordMail::class, 1);

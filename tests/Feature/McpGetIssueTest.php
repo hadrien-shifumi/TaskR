@@ -12,6 +12,7 @@ use App\Mcp\Servers\TaskrServer;
 use App\Mcp\Tools\GetIssue;
 use App\Models\Label;
 use App\Models\Membership;
+use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;

@@ -7,6 +7,7 @@ use App\Enums\StatusCategory;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * Normalizes the issues-page URL filter parameters.
@@ -111,7 +112,7 @@ class IssueFilterSanitizer
         }
 
         // Rejects overflowing dates such as 2026-13-45, which Carbon rolls over.
-        if ($date === false || $date->format('Y-m-d') !== $value) {
+        if ($date === null || $date->format('Y-m-d') !== $value) {
             return null;
         }
 

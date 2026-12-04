@@ -6,6 +6,7 @@ use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\ChatThread;
 use App\Models\Membership;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Models\WorkspaceEmbeddingSetting;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,6 +41,9 @@ class ChatbotPagesTest extends TestCase
         parent::tearDown();
     }
 
+    /**
+     * @return array{0: User, 1: Workspace}
+     */
     private function actingMember(): array
     {
         $owner = User::factory()->create();

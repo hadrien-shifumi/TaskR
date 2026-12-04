@@ -32,6 +32,9 @@ class UpdateTimeEntry
         return request()->user()?->id === $entry->author_id;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         // PATCH semantics: every field is optional — a provided field

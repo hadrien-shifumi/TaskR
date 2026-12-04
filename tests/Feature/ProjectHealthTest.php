@@ -51,6 +51,8 @@ class ProjectHealthTest extends TestCase
 
     /**
      * Create an issue in a project with a given status category.
+     *
+     * @param  array<string, Status>  $statuses
      */
     private function createIssue(Project $project, array $statuses, string $category, string $title = 'Issue', ?string $dueDate = null): Issue
     {

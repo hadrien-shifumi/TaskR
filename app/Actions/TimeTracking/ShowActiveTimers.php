@@ -6,6 +6,7 @@ use App\Actions\Concerns\AuthorizesWorkspaceAccess;
 use App\Models\ActiveTimer;
 use App\Models\User;
 use App\Support\WorkspaceContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
 use Lorisleiva\Actions\ActionRequest;
 use Lorisleiva\Actions\Concerns\AsController;
@@ -38,7 +39,7 @@ class ShowActiveTimers
             ->get();
     }
 
-    public function asController(ActionRequest $request)
+    public function asController(ActionRequest $request): JsonResponse
     {
         $timers = $this->handle($request->user());
 

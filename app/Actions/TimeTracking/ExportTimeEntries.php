@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsController;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -106,6 +107,7 @@ class ExportTimeEntries
      * from the global scope on the resolved context.
      *
      * @param  array<string, int|string|null>  $filters
+     * @return Builder<TimeEntry>
      */
     private function filteredQuery(User $user, array $filters, string $after, string $before): Builder
     {
@@ -187,7 +189,7 @@ class ExportTimeEntries
         }
 
         // Rejects overflowing dates such as 2026-13-45, which Carbon rolls over.
-        if ($date === false || $date->format('Y-m-d') !== $value) {
+        if ($date === null || $date->format('Y-m-d') !== $value) {
             return null;
         }
 

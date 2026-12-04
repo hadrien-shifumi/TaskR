@@ -141,7 +141,7 @@ class IssueMoveCascadeTest extends TestCase
     public function test_move_to_done_with_an_open_descendant_is_refused(): void
     {
         [$owner, $workspace, $project, $statuses] = $this->setupWorkspaceWithStatuses();
-        ['parent' => $parent, 'child' => $child] = $this->seedThreeLevels($project);
+        ['parent' => $parent, 'child' => $child, 'grandchild' => $grandchild] = $this->seedThreeLevels($project);
 
         try {
             MoveIssue::run($parent, $statuses['done']->id, $owner);
@@ -154,7 +154,7 @@ class IssueMoveCascadeTest extends TestCase
         // Nothing moved: the parent and its descendants keep their statuses.
         $this->assertSame($statuses['backlog']->id, $parent->fresh()->status_id);
         $this->assertSame($statuses['backlog']->id, $child->fresh()->status_id);
-        $this->assertSame($statuses['backlog']->id, $child->fresh()->status_id);
+        $this->assertSame($statuses['backlog']->id, $grandchild->fresh()->status_id);
     }
 
     public function test_move_to_done_counts_a_cancelled_descendant_as_closed(): void

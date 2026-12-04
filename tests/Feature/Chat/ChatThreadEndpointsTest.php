@@ -5,6 +5,7 @@ namespace Tests\Feature\Chat;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\ChatThread;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -18,6 +19,9 @@ class ChatThreadEndpointsTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @return array{0: User, 1: Workspace}
+     */
     private function actingMember(): array
     {
         $owner = User::factory()->create();

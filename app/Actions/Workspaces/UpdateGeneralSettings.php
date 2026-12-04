@@ -24,6 +24,9 @@ class UpdateGeneralSettings
             && $workspace->hasOwner($user);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [

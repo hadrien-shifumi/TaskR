@@ -53,11 +53,18 @@ class InviteMember
             && $workspace->hasOwner($user);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         // HTTP resolves the workspace from the route binding, agent tools
         // from the request-scoped WorkspaceContext.
-        $workspace = request()->route('workspace') ?? app(WorkspaceContext::class)->get();
+        $routeWorkspace = request()->route('workspace');
+
+        $workspace = $routeWorkspace instanceof Workspace
+            ? $routeWorkspace
+            : app(WorkspaceContext::class)->get();
 
         return [
             // An address already belonging to a member of this workspace is

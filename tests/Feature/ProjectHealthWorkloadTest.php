@@ -69,6 +69,9 @@ class ProjectHealthWorkloadTest extends TestCase
         ]);
     }
 
+    /**
+     * @param  array<string, Status>  $statuses
+     */
     private function createIssue(Project $project, array $statuses, string $category, string $title = 'Issue', ?User $assignee = null): Issue
     {
         $issue = CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [

@@ -123,7 +123,7 @@ class InstallTaskr extends Command
                 : null;
         }
 
-        if ($embeddings !== null && $interactive && $embeddings['base_url'] !== '' && $this->confirm('Test the embeddings endpoint now?', true)) {
+        if ($embeddings !== null && $embeddings['base_url'] !== '' && $this->confirm('Test the embeddings endpoint now?', true)) {
             $this->probeEmbeddings($embeddings);
         }
 
@@ -213,7 +213,7 @@ class InstallTaskr extends Command
 
         if ($mode === 'bundled') {
             $this->components->info('Migrations will run automatically at container boot.');
-        } elseif ($probe !== null && $probe['ok'] && $probe['pgvector'] && $interactive) {
+        } elseif ($probe !== null && $probe['ok'] && $probe['pgvector']) {
             if ($this->confirm('Run the database migrations now?', true)) {
                 $this->call('migrate', ['--force' => true]);
                 $migrated = true;

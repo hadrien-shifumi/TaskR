@@ -40,6 +40,8 @@ class KnowledgeVersionHistoryTest extends TestCase
     /**
      * Create a page directly via factory (no automatic version, unlike
      * CreateKnowledgePage which T7 turns into a version-creating action).
+     *
+     * @param  array<string, mixed>  $attributes
      */
     private function createPage(Workspace $workspace, User $owner, array $attributes = []): KnowledgePage
     {

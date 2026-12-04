@@ -150,7 +150,7 @@ class CommentActivityTest extends TestCase
 
         $payload = ShowIssuePage::run($workspace, $issue, $owner);
 
-        $event = collect($payload['activity'])->firstWhere('type', 'comment.created');
+        $event = collect(asArray($payload['activity']))->firstWhere('type', 'comment.created');
 
         $this->assertNotNull($event);
         $this->assertSame($comment->id, $event['commentId']);

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\KnowledgePageVersionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class KnowledgePageVersion extends BaseModel
 {
+    /** @use HasFactory<KnowledgePageVersionFactory> */
     use HasFactory;
 
     public $timestamps = false;

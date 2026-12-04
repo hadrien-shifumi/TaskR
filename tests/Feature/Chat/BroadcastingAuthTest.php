@@ -5,6 +5,7 @@ namespace Tests\Feature\Chat;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\ChatThread;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;

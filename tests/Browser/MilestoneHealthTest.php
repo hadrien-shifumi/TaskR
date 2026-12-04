@@ -13,13 +13,14 @@ use App\Models\Status;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
+use Illuminate\Support\Collection;
 
 /**
  * Browser fixture of the milestone-health scenarios: an owner with a
  * project, statuses keyed by category, ready to seed milestones with
  * dates, closure and attached issues.
  *
- * @return array{owner: User, workspace: Workspace, project: Project, statuses: array<string, Status>}
+ * @return array{owner: User, workspace: Workspace, project: Project, statuses: Collection<string, Status>}
  */
 function seedMilestoneHealthScenario(): array
 {
@@ -39,8 +40,12 @@ function seedMilestoneHealthScenario(): array
     ];
 }
 
-/** Creates an issue in the project and attaches it to the milestone. */
-function attachIssueToHealthMilestone(Workspace $workspace, Project $project, Milestone $milestone, $statuses, string $category, string $title, User $owner): Issue
+/**
+ * Creates an issue in the project and attaches it to the milestone.
+ *
+ * @param  Collection<string, Status>  $statuses
+ */
+function attachIssueToHealthMilestone(Workspace $workspace, Project $project, Milestone $milestone, Collection $statuses, string $category, string $title, User $owner): Issue
 {
     $issue = CreateIssue::run($workspace, [
         'project_id' => $project->id,

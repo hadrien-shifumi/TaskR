@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Status;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -39,7 +40,7 @@ class IssueDependencyPageTest extends TestCase
         return [$owner, $workspace, $project, $statuses];
     }
 
-    private function makeIssue(\App\Models\Workspace $workspace, Project $project, string $title, ?Status $status = null): Issue
+    private function makeIssue(Workspace $workspace, Project $project, string $title, ?Status $status = null): Issue
     {
         return CreateIssue::run($workspace, [
             'project_id' => $project->id,

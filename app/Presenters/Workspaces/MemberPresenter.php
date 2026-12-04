@@ -3,8 +3,10 @@
 namespace App\Presenters\Workspaces;
 
 use App\Models\Invitation;
+use App\Models\InvitationProject;
 use App\Models\Membership;
 use App\Models\Project;
+use Illuminate\Support\Collection;
 
 class MemberPresenter
 {
@@ -32,6 +34,7 @@ class MemberPresenter
      */
     public static function invitation(Invitation $invitation): array
     {
+        /** @var Collection<int, Project&object{pivot: InvitationProject}> $projects */
         $projects = $invitation->relationLoaded('projects')
             ? $invitation->projects->sortBy('name')->values()
             : $invitation->projects()->orderBy('name')->get();

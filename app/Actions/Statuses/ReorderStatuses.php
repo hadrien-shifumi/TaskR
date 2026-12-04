@@ -25,6 +25,9 @@ class ReorderStatuses
         return $user instanceof User && $workspace !== null && $workspace->hasOwner($user);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [

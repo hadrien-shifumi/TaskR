@@ -71,6 +71,8 @@ class ChatCompletionJobTest extends TestCase
      * A publisher that records the errors it is asked to push — and,
      * when the hub is down, cannot push anything (the worker without a
      * reachable hub).
+     *
+     * @return ChatPublisher&object{errors: list<string>}
      */
     private function publisher(bool $hubIsDown): ChatPublisher
     {
@@ -164,7 +166,7 @@ class ChatCompletionJobTest extends TestCase
             self::ENDPOINT => Http::response(['message' => 'Invalid tool schema: [] is not of type object'], 400),
         ]);
 
-        Log::spy();
+        $log = Log::spy();
 
         try {
             (new ChatCompletion($thread->id, $assistant->id))->handle(app(ChatCompletionLoop::class));
@@ -177,7 +179,7 @@ class ChatCompletionJobTest extends TestCase
 
         $this->assertSame(ChatMessageStatus::Failed, $assistant->fresh()->status);
 
-        Log::shouldHaveReceived('warning')->once()->withArgs(
+        $log->shouldHaveReceived('warning')->once()->withArgs(
             fn (string $message, array $context): bool => $message === 'Chat completion failed.'
                 && str_contains($context['detail'], 'HTTP 400')
                 && str_contains($context['detail'], 'Invalid tool schema'),

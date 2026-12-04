@@ -10,6 +10,7 @@ use App\Models\KnowledgePage;
 use App\Models\Membership;
 use App\Models\ProjectMember;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\EmbeddingsNotConfigured;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,6 +59,9 @@ class SearchKnowledgeTest extends TestCase
         });
     }
 
+    /**
+     * @return array{0: User, 1: Workspace}
+     */
     private function setupWorkspace(): array
     {
         $owner = User::factory()->create();

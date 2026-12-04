@@ -146,7 +146,7 @@ class AcceptInvitation
             return Inertia::render('Auth/AcceptInvitation', [
                 'invitation' => [
                     'workspaceName' => $workspace->name,
-                    'inviterName' => $owner?->name ?? $workspace->name,
+                    'inviterName' => $owner->name ?? $workspace->name,
                     'email' => $invitation->email,
                     'role' => $invitation->role->value,
                     'projects' => $scopeProjects,

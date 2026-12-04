@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Issue;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -27,6 +28,8 @@ class IssueSearch
     /**
      * Constrain the query to the issues whose title contains the search —
      * or whose identifier starts with it when it looks like a ULID.
+     *
+     * @param  Builder<Issue>  $query
      */
     public static function apply(Builder $query, string $search): void
     {

@@ -31,6 +31,9 @@ class ListEmbeddingsModels
             && $workspace->hasOwner($user);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         // No model here: the listing exists precisely to pick one.
@@ -40,11 +43,9 @@ class ListEmbeddingsModels
         ];
     }
 
-    /**
-     * @param  array{base_url: string, api_key: ?string}  $data
-     */
     public function asController(ActionRequest $request): JsonResponse
     {
+        /** @var array{base_url: string, api_key?: ?string} $data */
         $data = $request->validated();
 
         // Delegate to the exact save-time candidate resolution, minus

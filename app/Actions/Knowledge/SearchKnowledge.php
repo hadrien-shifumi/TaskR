@@ -48,6 +48,9 @@ class SearchKnowledge
         return $this->currentUserCanUseWorkspace();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
@@ -200,6 +203,7 @@ class SearchKnowledge
      * stay excluded through the model's global scopes.
      *
      * @param  list<string>|null  $scope
+     * @return Builder<KnowledgePage>
      */
     private function scopedPages(?string $projectId, ?array $scope, bool $seesTransverse): Builder
     {
@@ -449,10 +453,10 @@ class SearchKnowledge
      *
      * @param  array<int, float>  $vector
      * @param  list<string>|null  $scope
+     * @return Builder<KnowledgePage>
      */
     protected function pgsqlRankedQuery(array $vector, ?string $projectId = null, ?array $scope = null, bool $seesTransverse = false): Builder
     {
-        /** @var string $encoded */
         $encoded = json_encode($vector) ?: '[]';
 
         return $this->scopedPages($projectId, $scope, $seesTransverse)

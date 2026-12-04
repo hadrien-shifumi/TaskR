@@ -53,6 +53,9 @@ class UpdateTaskrCommandTest extends TestCase
         file_put_contents($this->installDir.'/VERSION', $version."\n");
     }
 
+    /**
+     * @param  array<string, mixed>  $release
+     */
     private function fakeLatestRelease(?array $release): void
     {
         $fetcher = new class($release) extends ReleaseFetcher

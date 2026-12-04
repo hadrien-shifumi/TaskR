@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AuditEventType;
 use App\Models\Concerns\BelongsToWorkspace;
+use Database\Factories\AuditEventFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
@@ -25,6 +26,7 @@ use LogicException;
  */
 class AuditEvent extends BaseModel
 {
+    /** @use HasFactory<AuditEventFactory> */
     use BelongsToWorkspace, HasFactory;
 
     protected $fillable = [

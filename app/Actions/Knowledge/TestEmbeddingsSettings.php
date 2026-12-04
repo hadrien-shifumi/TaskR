@@ -31,6 +31,9 @@ class TestEmbeddingsSettings
             && $workspace->hasOwner($user);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
@@ -42,12 +45,11 @@ class TestEmbeddingsSettings
     }
 
     /**
-     * @param  array{base_url: string, api_key: ?string, model: string, dimensions: ?int}  $data
-     *
      * @throws ValidationException
      */
     public function asController(ActionRequest $request): JsonResponse
     {
+        /** @var array{base_url: string, model: string, api_key?: ?string, dimensions?: int|null|string} $data */
         $data = $request->validated();
         $data['api_key'] = $data['api_key'] ?? null;
         $data['dimensions'] = isset($data['dimensions']) ? (int) $data['dimensions'] : null;

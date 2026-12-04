@@ -51,7 +51,8 @@ class UpdateChatSettings
      * otherwise a blank field keeps the stored one, like the embeddings
      * write-only key.
      *
-     * @return array{chat_base_url: ?string, chat_api_key: ?string, chat_model: string}
+     *
+     * @return array<string, mixed>
      */
     public function rules(): array
     {
@@ -147,6 +148,9 @@ class UpdateChatSettings
      * test button never needs the typed key.
      *
      * @throws ValidationException
+     */
+    /**
+     * @return array{content: string, latencyMs: int}
      */
     public function probeCandidate(Workspace $workspace, string $chatBaseUrl, ?string $chatApiKey, string $chatModel): array
     {

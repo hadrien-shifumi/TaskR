@@ -79,7 +79,7 @@ class KnowledgeScopeTest extends TestCase
 
     // ── Arborescence ─────────────────────────────────────────────────
 
-    public function test_guest_bare_index_ships_only_perimeter_pages()
+    public function test_guest_bare_index_ships_only_perimeter_pages(): void
     {
         [$owner, $workspace, $inScopePage, $outOfScopePage, $transversePage, $guest] = $this->setupScopedGuest();
 

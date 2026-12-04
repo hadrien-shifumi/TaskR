@@ -114,8 +114,6 @@ class WorkspaceStatusesCacheTest extends TestCase
         $workspace->cachedStatuses();
         $fromCache = $workspace->cachedStatuses();
 
-        $this->assertContainsOnlyInstancesOf(Status::class, $fromCache);
-
         $expected = $workspace->statuses()->get();
         $this->assertSame(
             $expected->map(fn (Status $status) => [$status->id, $status->name, $status->category->value])->all(),

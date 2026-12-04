@@ -90,7 +90,7 @@ class McpServerTest extends TestCase
         // first page (the common case) must discover the time-entry tools.
         $this->assertArrayNotHasKey('nextCursor', $result);
 
-        $names = collect($result['tools'])->pluck('name')->all();
+        $names = collect(asArray($result['tools']))->pluck('name')->all();
 
         $this->assertSame(
             TaskrServer::tools()->namesFor(),
@@ -119,7 +119,7 @@ class McpServerTest extends TestCase
         $this->assertArrayNotHasKey('nextCursor', $result);
         $this->assertSame(
             TaskrServer::tools()->namesFor(),
-            collect($result['tools'])->pluck('name')->all(),
+            collect(asArray($result['tools']))->pluck('name')->all(),
         );
     }
 

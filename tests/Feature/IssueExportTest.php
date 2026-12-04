@@ -146,7 +146,7 @@ class IssueExportTest extends TestCase
             'Temps consommé (heures)', 'Parent', 'Créateur', 'Créé le', 'Mis à jour le',
         ], $rows[0]);
 
-        $byId = collect($rows)->slice(1)->keyBy(0);
+        $byId = collect($rows)->slice(1)->keyBy(fn (array $row): string => $row[0]);
 
         $childRow = $byId[$child->id];
         $this->assertSame('Page de profil', $childRow[1]);
@@ -187,7 +187,7 @@ class IssueExportTest extends TestCase
         ]);
 
         $rows = $this->parseCsv($this->actingAs($owner)->get(route('issues.export'))->streamedContent());
-        $byId = collect($rows)->slice(1)->keyBy(0);
+        $byId = collect($rows)->slice(1)->keyBy(fn (array $row): string => $row[0]);
 
         $this->assertSame('Ticket, "complexe"; à lire', $byId[$tricky->id][1]);
     }
@@ -220,6 +220,7 @@ class IssueExportTest extends TestCase
         $this->assertSame('application/json', $response->headers->get('Content-Type'));
 
         $rows = json_decode($response->streamedContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($rows);
         $byId = collect($rows)->keyBy('id');
 
         $childRow = $byId[$child->id];

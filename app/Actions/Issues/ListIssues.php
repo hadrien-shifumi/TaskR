@@ -86,6 +86,7 @@ class ListIssues
      * of the page. Eager loads stay with the consumer.
      *
      * @param  array<string, string|array<int, string>|null>  $filters  project|status|milestone|category|priority|label|assignee|overdue|blocked|due_before|due_after|q|sort|dir
+     * @return Builder<Issue>
      */
     public function filteredQuery(Workspace $workspace, array $filters = [], ?User $user = null, ?string $sort = null, ?string $dir = null): Builder
     {
@@ -101,6 +102,7 @@ class ListIssues
      * handling and ordering, everything but the data filters.
      *
      * @param  array<string, string|array<int, string>|null>  $filters
+     * @return Builder<Issue>
      */
     private function scopedQuery(Workspace $workspace, array $filters, ?User $user, ?string $sort, ?string $dir): Builder
     {
@@ -132,6 +134,8 @@ class ListIssues
      * urgent); `status` follows the workspace position; `project` follows
      * the project name. A null due date always sorts last. `created_at`
      * (desc) is the secondary key so equal values stay stable.
+     *
+     * @param  Builder<Issue>  $query
      */
     private function applySort(Builder $query, mixed $sort, mixed $dir): void
     {
@@ -177,6 +181,7 @@ class ListIssues
     }
 
     /**
+     * @param  Builder<Issue>  $query
      * @param  array<string, string|array<int, string>|null>  $filters
      */
     private function applyFilters(Builder $query, array $filters): void

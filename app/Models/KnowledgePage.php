@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasAncestorChain;
+use Database\Factories\KnowledgePageFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,8 +23,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static Builder<static> withoutTrashed()
  * @method static Builder<static> onlyTrashed()
  */
+/**
+ * @property-read float|int|string|null  $similarity  "as similarity" cosine score select alias (SearchKnowledge)
+ */
 class KnowledgePage extends BaseModel
 {
+    /** @use HasFactory<KnowledgePageFactory> */
     use BelongsToWorkspace, HasAncestorChain, HasFactory, SoftDeletes;
 
     protected $fillable = [

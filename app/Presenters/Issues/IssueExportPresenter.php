@@ -41,7 +41,7 @@ class IssueExportPresenter
             'project' => $issue->project?->name,
             'status' => $issue->status?->name,
             'category' => $issue->status?->category?->value,
-            'priority' => $issue->priority?->value,
+            'priority' => $issue->priority->value,
             'labels' => $issue->labels->map(fn ($label) => $label->name)->values()->all(),
             'assignees' => $issue->assignees->map(fn ($user) => $user->name)->values()->all(),
             'dueDate' => $issue->due_date?->toDateString(),
