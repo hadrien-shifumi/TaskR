@@ -211,6 +211,10 @@ it('filters to the current user with the assignee select', function () {
 
     selectFilterOption($page, 'filter-select-assignee', $owner->name);
     $page->assertQueryStringHas('assignee', (string) $owner->id);
+    // Regression: the assignee option value was a number while the URL
+    // filter is a string, so the trigger never matched the pick and fell
+    // back to the "All assignees" label instead of showing the assignee.
+    $page->assertSeeIn('@filter-select-assignee', $owner->name);
     $page->assertCount(ISSUE_ROWS, 1);
     $page->assertSee('Webhook retry with backoff');
     $page->assertDontSee('Design color tokens');
@@ -295,11 +299,12 @@ it('reflects the URL filters on the selects and the search field', function () {
     $this->actingAs($owner);
 
     // Filters are shareable: a bookmarked URL restores selects and search.
-    $page = visit('/issues?category=in_progress&overdue=1&q=webhook');
+    $page = visit('/issues?category=in_progress&overdue=1&q=webhook&assignee=' . $owner->id);
 
     $page->assertCount(ISSUE_ROWS, 1);
     $page->assertSeeIn('@filter-select-category', 'In progress');
     $page->assertSeeIn('@filter-select-overdue', 'Overdue');
+    $page->assertSeeIn('@filter-select-assignee', $owner->name);
     $page->assertValue('@filter-search', 'webhook');
 
     $page->assertNoSmoke();

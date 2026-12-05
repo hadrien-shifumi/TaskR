@@ -235,7 +235,9 @@ export default function Index() {
     }));
 
     const assigneeOptions = members.map((member) => ({
-        value: member.id,
+        // User ids are integers, but the URL filter is a string — normalize
+        // so the select's label lookup and Base UI's value matching agree.
+        value: String(member.id),
         label: member.name,
     }));
 
