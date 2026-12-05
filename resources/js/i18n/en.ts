@@ -1221,6 +1221,10 @@ const en = {
             transverseOnly: "Cross-workspace only",
             projectAria: "Filter by project",
         },
+        export: {
+            button: "Export as PDF",
+            failed: "The export failed. Please try again.",
+        },
     },
 
     audit: {

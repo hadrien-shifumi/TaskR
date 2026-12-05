@@ -1240,6 +1240,10 @@ const fr: typeof en = {
             transverseOnly: "Transverse uniquement",
             projectAria: "Filtrer par projet",
         },
+        export: {
+            button: "Exporter en PDF",
+            failed: "L'export a échoué. Réessayez.",
+        },
     },
 
     audit: {

@@ -132,6 +132,35 @@ class ExportUiTest extends TestCase
         $this->assertStringContainsString('application/json', $source);
     }
 
+    public function test_knowledge_page_offers_a_pdf_export_action_for_a_project_scope(): void
+    {
+        [$owner, $workspace, $project] = $this->setupWorkspace();
+
+        // Client-rendered page: assert the export hooks on the source.
+        $source = file_get_contents(resource_path('js/Pages/Knowledge/Index.tsx'));
+
+        $this->assertStringContainsString('data-test="knowledge-export-pdf"', $source);
+        $this->assertStringContainsString('data-test="export-error"', $source);
+        $this->assertStringContainsString("route('knowledge.export')", $source);
+
+        // The action rides the existing file-delivery channel: the refusals
+        // (a project without a page) are read from the JSON body and shown
+        // through the translated texts, never as raw JSON.
+        $this->assertStringContainsString('downloadExport(', $source);
+        $this->assertStringContainsString("t('knowledge.export.button')", $source);
+        $this->assertStringContainsString("t('knowledge.export.failed')", $source);
+
+        // The scope a project page feeds the action is the one the sidebar
+        // filter already carries.
+        $this->actingAs($owner)
+            ->get(route('knowledge.index', ['project' => $project->id]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('projectFilter', $project->id)
+                ->has('projects', 1)
+                ->where('projects.0.id', $project->id));
+    }
+
     public function test_the_export_texts_exist_in_french_and_english(): void
     {
         $needles = [
@@ -141,6 +170,7 @@ class ExportUiTest extends TestCase
                 'button: "Exporter le temps"',
                 'workedAfter: "Du"',
                 'workedBefore: "Au"',
+                'button: "Exporter en PDF"',
             ],
             'en' => [
                 'button: "Export ({{count}})"',
@@ -148,6 +178,7 @@ class ExportUiTest extends TestCase
                 'button: "Export time"',
                 'workedAfter: "From"',
                 'workedBefore: "To"',
+                'button: "Export as PDF"',
             ],
         ];
 

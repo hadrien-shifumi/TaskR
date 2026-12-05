@@ -34,6 +34,7 @@ import {
     ChevronDown,
     ChevronRight,
     Clock,
+    Download,
     FileText,
     Folder,
     Globe,
@@ -51,6 +52,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'rea
 import { useTranslation } from 'react-i18next';
 import type { PageSharedProps } from '@/types';
 import { formatDate, formatRelativeDate } from '@/lib/format-date';
+import { downloadExport } from '@/lib/download-export';
 import { countMarkdownWords, readingMinutes } from '@/lib/word-count';
 import { cn } from '@/lib/utils';
 import { KnowledgeSidebar, type PageRef, type ProjectOption } from './components/knowledge-sidebar';
@@ -419,6 +421,8 @@ export default function KnowledgeIndex() {
     const [editMode, setEditMode] = useState<'write' | 'split' | 'preview'>('write');
     const [optionsOpen, setOptionsOpen] = useState(false);
     const [draftProposal, setDraftProposal] = useState<KnowledgeDraft | null>(null);
+    const [exportingPdf, setExportingPdf] = useState(false);
+    const [exportError, setExportError] = useState<string | null>(null);
 
     const editForm = useForm({ ...emptyForm });
 
@@ -469,6 +473,36 @@ export default function KnowledgeIndex() {
             preserveScroll: true,
             only: ['pages', 'selected', 'projectFilter'],
         });
+    };
+
+    // The PDF export is a project-scope action: it exists only while the
+    // sidebar filter is one of the reader's projects — never without a
+    // scope, never on the transverse scope. It sits in the page actions,
+    // so it stays reachable with or without an open page.
+    const exportProject = projectFilter
+        ? projects.find((project) => project.id === projectFilter)
+        : undefined;
+
+    /** Downloads the knowledge base of the scoped project as a PDF
+     *  document. A refusal (a project without any page) shows the server's
+     *  localized message through the file-delivery channel. */
+    const exportPdf = async () => {
+        if (!exportProject) return;
+
+        setExportError(null);
+        setExportingPdf(true);
+
+        const result = await downloadExport(
+            route('knowledge.export'),
+            { project: exportProject.id },
+            t('knowledge.export.failed'),
+        );
+
+        setExportingPdf(false);
+
+        if (!result.ok) {
+            setExportError(result.error);
+        }
     };
 
     // Debounced semantic search: fires 400 ms after the last keystroke, with
@@ -687,15 +721,35 @@ export default function KnowledgeIndex() {
             title={t('knowledge.title')}
             subtitle={workspace?.name}
             actions={
-                <Button size="sm" onClick={() => router.get(route('knowledge.create'))}>
-                    <Plus />
-                    {t('knowledge.newPage')}
-                </Button>
+                <>
+                    {exportProject ? (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={exportPdf}
+                            disabled={exportingPdf}
+                            data-test="knowledge-export-pdf"
+                        >
+                            <Download aria-hidden />
+                            {t('knowledge.export.button')}
+                        </Button>
+                    ) : null}
+                    <Button size="sm" onClick={() => router.get(route('knowledge.create'))}>
+                        <Plus />
+                        {t('knowledge.newPage')}
+                    </Button>
+                </>
             }
         >
             <Head title={t('knowledge.title')} />
 
             <FlashBanner />
+
+            {exportError ? (
+                <p role="alert" data-test="export-error" className="mb-4 text-sm text-destructive">
+                    {exportError}
+                </p>
+            ) : null}
 
             <FilterBar
                 search={search}

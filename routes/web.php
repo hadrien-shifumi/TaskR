@@ -46,6 +46,7 @@ use App\Actions\Issues\UpdateIssue;
 use App\Actions\Knowledge\CompareKnowledgePageVersions;
 use App\Actions\Knowledge\CreateKnowledgePage;
 use App\Actions\Knowledge\DeleteKnowledgePage;
+use App\Actions\Knowledge\ExportKnowledgePages;
 use App\Actions\Knowledge\ForceDeleteKnowledgePage;
 use App\Actions\Knowledge\GetKnowledgePageVersion;
 use App\Actions\Knowledge\ListChatModels;
@@ -332,6 +333,9 @@ Route::middleware(['auth', 'workspace'])->group(function (): void {
     // "create" is never captured as a page id.
     Route::get('/knowledge/create', ShowKnowledgeCreatePage::class)->name('knowledge.create');
     Route::post('/knowledge', CreateKnowledgePage::class)->name('knowledge.store');
+    // PDF export of a project's knowledge base (?project=<id>). Declared
+    // before /knowledge/{page} so "export" is never captured as a page id.
+    Route::get('/knowledge/export', ExportKnowledgePages::class)->name('knowledge.export');
 
     // Trash — declared before /knowledge/{page} so "trash" is not captured
     // as a page id. Restore and force-delete use ->withTrashed() so the

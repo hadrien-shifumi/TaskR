@@ -48,6 +48,7 @@ return [
         'parent_out_of_scope' => 'The parent page is outside your project scope.',
         'project_guest_read_only' => "A project's knowledge pages are reserved to its team's contributors: the Guest role cannot create or edit them.",
         'conflict_detected' => 'This page was modified by :editor while you were editing.',
+        'export_empty' => 'This project holds no knowledge page yet: there is nothing to export.',
     ],
 
     'project_member' => [

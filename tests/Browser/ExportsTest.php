@@ -1,9 +1,15 @@
 <?php
 
+use App\Actions\Knowledge\CreateKnowledgePage;
+use App\Actions\Projects\CreateProject;
 use App\Models\Membership;
+use App\Models\Project;
 use App\Models\User;
+use App\Models\Workspace;
+use App\Support\WorkspaceContext;
 use Pest\Browser\Api\PendingAwaitablePage;
 use PHPUnit\Framework\Assert;
+use Tests\Support\PdfText;
 
 const EXPORT_ISSUE_ROWS = '[data-test^="issue-row-"]';
 
@@ -339,6 +345,163 @@ it('refuses the workspace backup to a non-owner', function () {
         JS);
 
     expect($status)->toBe(403);
+
+    $page->assertNoSmoke();
+});
+
+/**
+ * The captured export as raw bytes, once the browser received it. The
+ * magic bytes and the file name are read by `capturedDownload`; the file
+ * itself is decoded here, so its content can be inspected from the test.
+ */
+function capturedDownloadBytes(PendingAwaitablePage $page): string
+{
+    $base64 = $page->script(<<<'JS'
+        async () => {
+            const deadline = Date.now() + 10000;
+
+            while (window.__exportBlob === null && Date.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+
+            if (window.__exportBlob === null) {
+                return null;
+            }
+
+            const bytes = new Uint8Array(await window.__exportBlob.arrayBuffer());
+            let binary = '';
+            const chunk = 0x8000;
+
+            for (let i = 0; i < bytes.length; i += chunk) {
+                binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+            }
+
+            return btoa(binary);
+        }
+        JS);
+
+    if (! is_string($base64)) {
+        Assert::fail('The export did not hand a file to the browser.');
+    }
+
+    return (string) base64_decode($base64, true);
+}
+
+/**
+ * Browser fixture for the knowledge PDF export: a first project with a
+ * root page, its child and a glossary page, a second project with one
+ * page, and a transverse page.
+ *
+ * @return array{0: Project, 1: Project}
+ */
+function seedKnowledgeBaseForExport(User $owner, Workspace $workspace): array
+{
+    // Knowledge pages vectorize asynchronously: the job never runs here.
+    Queue::fake();
+    app(WorkspaceContext::class)->set($workspace);
+
+    $alpha = CreateProject::run($workspace, $owner, ['name' => 'Alpha']);
+    $beta = CreateProject::run($workspace, $owner, ['name' => 'Beta']);
+
+    $root = CreateKnowledgePage::run($workspace, $owner, [
+        'title' => 'Racine Alpha', 'body' => 'Le corps de la racine.', 'project_id' => $alpha->id,
+    ]);
+    CreateKnowledgePage::run($workspace, $owner, [
+        'title' => 'Enfant Alpha', 'body' => 'Le corps de l\'enfant.', 'project_id' => $alpha->id, 'parent_id' => $root->id,
+    ]);
+    CreateKnowledgePage::run($workspace, $owner, [
+        'title' => 'Glossaire Alpha', 'body' => 'Le vocabulaire d\'Alpha.', 'project_id' => $alpha->id,
+    ]);
+    CreateKnowledgePage::run($workspace, $owner, [
+        'title' => 'Page Beta', 'body' => 'Le corps de Beta.', 'project_id' => $beta->id,
+    ]);
+    CreateKnowledgePage::run($workspace, $owner, [
+        'title' => 'Page transverse', 'body' => 'Le corps transverse.',
+    ]);
+
+    return [$alpha, $beta];
+}
+
+it('offers the PDF export of the knowledge base for a project scope only', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    [$alpha] = seedKnowledgeBaseForExport($owner, $workspace);
+    $this->actingAs($owner);
+
+    // No scope chosen yet: the action is not offered.
+    $page = visit('/knowledge');
+    $page->assertMissing('@knowledge-export-pdf');
+
+    // The transverse scope has no document of its own.
+    $page->click('@filter-select-project');
+    $page->click('[role="option"]:has-text("Cross-workspace only")');
+    $page->assertQueryStringHas('project', 'transverse');
+    $page->assertMissing('@knowledge-export-pdf');
+
+    // A project scope: the action appears, in the page actions.
+    $page->click('@filter-select-project');
+    $page->click('[role="option"]:has-text("Alpha")');
+    $page->assertQueryStringHas('project', $alpha->id);
+    $page->assertVisible('@knowledge-export-pdf');
+    $page->assertSeeIn('@knowledge-export-pdf', 'Export as PDF');
+
+    // On a phone the page actions wrap under the title: still reachable,
+    // with no page open.
+    $mobile = visit('/knowledge?project='.$alpha->id)->on()->mobile();
+    $mobile->assertVisible('@knowledge-export-pdf')
+        ->assertNoSmoke();
+});
+
+it('downloads the knowledge base of the scoped project as a PDF', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    [$alpha] = seedKnowledgeBaseForExport($owner, $workspace);
+    $this->actingAs($owner);
+
+    $page = visit('/knowledge?project='.$alpha->id);
+
+    captureBrowserDownload($page);
+    $page->click('@knowledge-export-pdf');
+
+    // A real PDF, named after the project and the date.
+    $bytes = capturedDownloadBytes($page);
+    expect(substr($bytes, 0, 4))->toBe('%PDF')
+        ->and(capturedDownloadName($page))->toBe('base-connaissance-alpha-'.now()->format('Y-m-d').'.pdf');
+
+    // Read back from the file: the cover, the glossary as the
+    // introduction, the summary pointing at the sheets, one section per
+    // page of the project — and nothing of the other pages.
+    $sheets = PdfText::sheets($bytes);
+
+    expect($sheets)->toHaveCount(5); // cover, glossary, summary, root, child
+    expect($sheets[0])->toContain('Alpha')->toContain('WS');
+    expect($sheets[1])->toContain('Glossaire Alpha');
+    expect($sheets[2])->toContain('Glossaire Alpha 2')
+        ->toContain('Racine Alpha 4')
+        ->toContain('Enfant Alpha 5');
+
+    $all = implode("\n", $sheets);
+    expect($all)->toContain('Le corps de l\'enfant.');
+    expect($all)->not->toContain('Page Beta');
+    expect($all)->not->toContain('Page transverse');
+
+    $page->assertNoSmoke();
+});
+
+it('shows the refusal of the knowledge PDF export instead of an empty file', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    app(WorkspaceContext::class)->set($workspace);
+
+    // A project without any knowledge page: the action is offered (the
+    // scope exists), the server refuses it.
+    $empty = CreateProject::run($workspace, $owner, ['name' => 'Vide']);
+    $this->actingAs($owner);
+
+    $page = visit('/knowledge?project='.$empty->id);
+
+    captureBrowserDownload($page);
+    $page->click('@knowledge-export-pdf');
+
+    $page->assertSeeIn('@export-error', 'This project holds no knowledge page yet: there is nothing to export.');
+    expect(capturedDownloadName($page))->toBeNull();
 
     $page->assertNoSmoke();
 });

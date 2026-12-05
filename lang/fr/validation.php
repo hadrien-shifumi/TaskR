@@ -117,6 +117,7 @@ return [
         'parent_out_of_scope' => "La page parente est en dehors de votre périmètre d'accès.",
         'project_guest_read_only' => 'Les pages de connaissance du projet sont réservées aux contributeurs de son équipe : le rôle Invité ne permet pas de les créer ni de les modifier.',
         'conflict_detected' => 'Cette page a été modifiée par :editor pendant votre édition.',
+        'export_empty' => "Ce projet ne contient encore aucune page de connaissance : il n'y a rien à exporter.",
     ],
 
     'project_member' => [
