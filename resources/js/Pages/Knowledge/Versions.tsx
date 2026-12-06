@@ -285,7 +285,7 @@ export default function KnowledgeVersions() {
                             {t('knowledge.versions.compareDescription')}
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3">
                         <div className="grid gap-1.5">
                             <label className="text-sm font-medium" htmlFor="compare-from-version">
                                 {t('knowledge.versions.fromLabel')}
@@ -294,7 +294,7 @@ export default function KnowledgeVersions() {
                                 if (value !== null) changeComparison('from', value);
                             }}>
                                 <SelectTrigger id="compare-from-version" className="w-full">
-                                    <SelectValue>
+                                    <SelectValue className="min-w-0">
                                         {versions.find((version) => version.id === fromVersionId)
                                             ? versionOptionLabel(versions.find((version) => version.id === fromVersionId)!)
                                             : t('common.loading')}
@@ -317,7 +317,7 @@ export default function KnowledgeVersions() {
                                 if (value !== null) changeComparison('to', value);
                             }}>
                                 <SelectTrigger id="compare-to-version" className="w-full">
-                                    <SelectValue>
+                                    <SelectValue className="min-w-0">
                                         {versions.find((version) => version.id === toVersionId)
                                             ? versionOptionLabel(versions.find((version) => version.id === toVersionId)!)
                                             : t('common.loading')}

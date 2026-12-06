@@ -29,7 +29,7 @@ Failed asserting that two strings are identical.
 ```
 
 L'URL est encore `/chatbot` (la page d'accueil) au moment de l'assertion : le
-`router.visit()` Inertia vers la nouvelle conversation n'a pas terminée son
+`router.visit()` Inertia vers la nouvelle conversation n'a pas terminé sa
 navigation client-side.
 
 ## Preuves (observations, pas suppositions)
@@ -40,13 +40,15 @@ navigation client-side.
 | Gate E2E **avec** mes 3 nouveaux tests — run 2 | 252 | ❌ 1 échec (même test, même signature) |
 | Arbre **propre** (`git stash`, sans mon fix) | 249 | ✅ 249/249 |
 | Ce fichier seul, hors parallèle (`php artisan test tests/Browser/ChatbotStreamTest.php`) | 5 | ✅ 5/5 |
+| Gate E2E **avec** mes 3 nouveaux tests — run 3 (code identique aux runs 1-2) | 252 | ✅ 252/252 |
 
-Lecture : le test passe hors charge parallèle et sur arbre propre ; il échoue
-de façon reproductible dès que la charge parallèle change. Mon diff
+Lecture décisive : les runs 1, 2 et 3 partagent un **code identique** — deux
+échouent, le troisième passe. Le test n'est donc pas cassé de façon
+déterministe par le diff ; il flake selon la charge/timing parallèle. Mon diff
 (`activity-event-row.tsx` + 3 tests dans `AuditActivityTest.php`) ne touche pas
 la page Chatbot — la page `/chatbot` n'importe ni `ActivitySection` ni
 `ActivityEventRow` (vérifié par grep sur le graphe d'imports). La cause racine
-est donc dans le test lui-même, pas dans le fix.
+est donc dans le test lui-même (une course non attendue), pas dans le fix.
 
 ## Cause racine
 
