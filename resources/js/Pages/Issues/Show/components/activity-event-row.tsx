@@ -112,8 +112,10 @@ type ActivityEventRowProps = {
  * the full description. Comment events carry no body: a live comment is
  * reached through its anchor in the thread, a deleted one expands the
  * journal snapshot; a created one shows a bounded excerpt when its thread
- * is loaded on the page. Shared between the issue page and the board's
- * issue modal.
+ * is loaded on the page. The toggle appears only when the click can reveal
+ * something — a live comment in the loaded thread or a journal snapshot —
+ * so a feed without a thread never offers a dead control. Shared between
+ * the issue page and the board's issue modal.
  */
 export function ActivityEventRow({ event, onJumpToComment, comments }: ActivityEventRowProps) {
     const { t } = useTranslation();
@@ -134,6 +136,14 @@ export function ActivityEventRow({ event, onJumpToComment, comments }: ActivityE
     const snippet = event.type === 'comment.created' && event.commentId !== null
         ? comments?.find((comment) => comment.id === event.commentId)?.body
         : undefined;
+
+    // The toggle is offered only when the click can reveal something: the
+    // journal snapshot of a deleted comment, or a live comment in the
+    // thread loaded on the page. A feed without a thread carries no body
+    // for created/updated comments — those rows stay plain event lines
+    // rather than offering a control that expands to nothing.
+    const commentIsLive = comments !== undefined && event.commentId !== null
+        && comments.some((comment) => comment.id === event.commentId);
 
     const changes = Object.entries(event.changes).filter(
         ([field]) => !technicalFields.has(field) && !(isComment && field === 'body'),
@@ -181,7 +191,7 @@ export function ActivityEventRow({ event, onJumpToComment, comments }: ActivityE
                         {truncateValue(snippet)}
                     </p>
                 ) : null}
-                {isComment && (event.commentId !== null || hasSnapshot) ? (
+                {isComment && (hasSnapshot || commentIsLive) ? (
                     <Button
                         type="button"
                         variant="ghost"

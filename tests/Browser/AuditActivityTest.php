@@ -4,6 +4,9 @@ use App\Actions\Comments\AddComment;
 use App\Actions\Comments\DeleteComment;
 use App\Actions\Issues\CreateIssue;
 use App\Actions\Issues\MoveIssue;
+use App\Enums\ProjectRole;
+use App\Models\Membership;
+use App\Models\ProjectMember;
 use App\Models\User;
 use App\Support\WorkspaceContext;
 
@@ -350,6 +353,111 @@ it('filters the project activity feed and aggregates status transitions', functi
     $page = visit("/projects/{$project->id}/activity?actor_id={$owner->id}");
     $page->assertSeeIn('[data-test="activity-section"]', 'Issue created')
         ->assertSeeIn('[data-test="activity-section"]', 'Status changed');
+
+    $page->assertNoSmoke();
+});
+
+it('hides the comment toggle on the member activity feed when nothing can be revealed', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+
+    // A member on the project roster: the feed shows their slice of the
+    // project journal.
+    $member = User::factory()->create();
+    Membership::create([
+        'user_id' => $member->id,
+        'workspace_id' => $workspace->id,
+        'role' => 'member',
+    ]);
+    ProjectMember::create([
+        'workspace_id' => $workspace->id,
+        'project_id' => $project->id,
+        'user_id' => $member->id,
+        'role' => ProjectRole::Member,
+    ]);
+
+    $issue = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => 'Commentaire du membre',
+    ], $owner);
+    AddComment::run($issue, $member, 'Le retour du membre');
+
+    $this->actingAs($owner);
+
+    $page = visit("/projects/{$project->id}/members/{$member->id}/activity");
+
+    // The feed carries no comments thread and the journal keeps no body on
+    // creation: the created-comment row must not offer a toggle that can
+    // never reveal anything.
+    $page->assertSeeIn('[data-test="activity-section"]', 'Comment added')
+        ->assertMissing('[data-test="activity-event-row"]:has-text("Comment added") [data-test="activity-comment-toggle"]');
+
+    $page->assertNoSmoke();
+});
+
+it('expands the journal snapshot of a deleted comment on the member activity feed', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+
+    $member = User::factory()->create();
+    Membership::create([
+        'user_id' => $member->id,
+        'workspace_id' => $workspace->id,
+        'role' => 'member',
+    ]);
+    ProjectMember::create([
+        'workspace_id' => $workspace->id,
+        'project_id' => $project->id,
+        'user_id' => $member->id,
+        'role' => ProjectRole::Member,
+    ]);
+
+    $issue = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => 'Commentaire supprime du membre',
+    ], $owner);
+    $comment = AddComment::run($issue, $member, 'Ce commentaire va disparaitre');
+    DeleteComment::run($comment, $member);
+
+    $this->actingAs($owner);
+
+    $page = visit("/projects/{$project->id}/members/{$member->id}/activity");
+
+    // The deleted comment is the one case a thread-less feed can still
+    // reveal: the journal carries a truncated snapshot, and the toggle
+    // expands it.
+    $page->assertSeeIn('[data-test="activity-section"]', 'Comment deleted')
+        ->assertDontSeeIn('[data-test="activity-section"]', 'Ce commentaire va disparaitre');
+
+    $page->click('[data-test="activity-event-row"]:has-text("Comment deleted") [data-test="activity-comment-toggle"]');
+    $page->assertPresent('[data-test="activity-comment-snapshot"]')
+        ->assertSeeIn('[data-test="activity-comment-snapshot"]', 'Ce commentaire va disparaitre');
+
+    $page->assertNoSmoke();
+});
+
+it('hides the comment toggle of a comment that no longer exists on the issue page', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+
+    $issue = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => 'Commentaire orphelin',
+    ], $owner);
+    $comment = AddComment::run($issue, $owner, 'Ce commentaire va disparaitre');
+    DeleteComment::run($comment, $owner);
+
+    $this->actingAs($owner);
+
+    $page = visit('/issues/'.$issue->id);
+    $page->click('[data-test="activity-accordion-trigger"]');
+
+    // The created event's comment is gone from the thread and the journal
+    // keeps no body for it: the row must not offer a dead toggle.
+    $page->assertSeeIn('[data-test="activity-section"]', 'Comment added')
+        ->assertMissing('[data-test="activity-event-row"]:has-text("Comment added") [data-test="activity-comment-toggle"]');
+
+    // The deleted event still expands its journal snapshot.
+    $page->click('[data-test="activity-event-row"]:has-text("Comment deleted") [data-test="activity-comment-toggle"]');
+    $page->assertPresent('[data-test="activity-comment-snapshot"]')
+        ->assertSeeIn('[data-test="activity-comment-snapshot"]', 'Ce commentaire va disparaitre');
 
     $page->assertNoSmoke();
 });
