@@ -200,6 +200,7 @@ export function IssueDetail({
                     open={activityOpen}
                     onOpenChange={setActivityOpen}
                     onJumpToComment={jumpToComment}
+                    comments={comments}
                 />
             </div>
 

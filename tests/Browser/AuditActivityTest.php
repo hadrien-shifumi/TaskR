@@ -220,6 +220,57 @@ it('expands the journal snapshot of a deleted comment', function () {
     $page->assertNoSmoke();
 });
 
+it('summarizes the creation event to the issue title only', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    app(WorkspaceContext::class)->set($workspace);
+    // A 100-character title and a long description: the creation line must
+    // carry the title truncated to 50 characters, never the description.
+    $title = str_repeat('Titre', 20);
+    $description = 'GONFLE'.str_repeat('-desc-', 40);
+    $issue = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => $title,
+        'description' => $description,
+    ], $owner);
+    $this->actingAs($owner);
+
+    $page = visit('/issues/'.$issue->id);
+    $page->click('[data-test="activity-accordion-trigger"]');
+
+    // The title is truncated to 50 characters with an ellipsis…
+    $page->assertSeeIn('[data-test="activity-section"]', substr($title, 0, 50).'…');
+
+    // …the full title and the description never reach the timeline.
+    $page->assertDontSeeIn('[data-test="activity-section"]', $title)
+        ->assertDontSeeIn('[data-test="activity-section"]', 'GONFLE');
+
+    $page->assertNoSmoke();
+});
+
+it('shows a bounded comment snippet in the timeline', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    app(WorkspaceContext::class)->set($workspace);
+    $issue = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => 'Commentaire resumable',
+    ], $owner);
+    // A long body: the timeline line carries a 50-character excerpt only.
+    $body = 'GONFLE'.str_repeat('-corp-', 40);
+    AddComment::run($issue, $owner, $body);
+    $this->actingAs($owner);
+
+    $page = visit('/issues/'.$issue->id);
+    $page->click('[data-test="activity-accordion-trigger"]');
+
+    // The snippet is truncated to 50 characters with an ellipsis…
+    $page->assertSeeIn('[data-test="activity-section"]', substr($body, 0, 50).'…');
+
+    // …the full body never reaches the timeline.
+    $page->assertDontSeeIn('[data-test="activity-section"]', $body);
+
+    $page->assertNoSmoke();
+});
+
 it('never renders technical identifiers as timeline changes', function () {
     [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
     app(WorkspaceContext::class)->set($workspace);

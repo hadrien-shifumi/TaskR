@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { ActivityEvent } from '../types';
+import type { ActivityEvent, CommentItem } from '../types';
 import { ActivityEventRow } from './activity-event-row';
 import { SectionAccordion } from './section-accordion';
 import { SectionHead } from './section-head';
@@ -19,6 +19,12 @@ type ActivitySectionProps = {
      * the comment no longer exists so the row falls back to its snapshot.
      */
     onJumpToComment?: (commentId: string) => boolean;
+    /**
+     * Comments loaded on the page: `comment.created` events show a bounded
+     * excerpt of the body. Omitted on feeds without a thread (project
+     * activity), where the journal carries no body at all.
+     */
+    comments?: CommentItem[];
 };
 
 /**
@@ -27,7 +33,7 @@ type ActivitySectionProps = {
  * the board's issue modal (folded accordion) and the project activity page
  * (always expanded).
  */
-export function ActivitySection({ events, open, onOpenChange, onJumpToComment }: ActivitySectionProps) {
+export function ActivitySection({ events, open, onOpenChange, onJumpToComment, comments }: ActivitySectionProps) {
     const { t } = useTranslation();
 
     if (open === undefined || onOpenChange === undefined) {
@@ -39,7 +45,7 @@ export function ActivitySection({ events, open, onOpenChange, onJumpToComment }:
                 ) : (
                     <ul className="divide-y">
                         {events.map((event) => (
-                            <ActivityEventRow key={event.id} event={event} />
+                            <ActivityEventRow key={event.id} event={event} comments={comments} />
                         ))}
                     </ul>
                 )}
@@ -67,6 +73,7 @@ export function ActivitySection({ events, open, onOpenChange, onJumpToComment }:
                                 key={event.id}
                                 event={event}
                                 onJumpToComment={onJumpToComment}
+                                comments={comments}
                             />
                         ))}
                     </ul>
