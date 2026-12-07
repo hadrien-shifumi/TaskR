@@ -21,6 +21,7 @@ cp .env.example .env
 #   APP_KEY=base64:…     # openssl rand -base64 32
 #   MERCURE_JWT_SECRET=… # openssl rand -hex 32 (hub temps réel, voir plus bas)
 #   TASKR_VERSION=0.1.2  # épingler une version plutôt que latest
+#   TASKR_INSTANCE_MODE=private  # privé (défaut) ou public — voir l'encadré de mise à jour
 #   Si exposé publiquement : APP_ENV=production, APP_DEBUG=false,
 #   APP_URL=https://taskr.example.com, DB_PASSWORD dédié (avant le premier démarrage)
 
@@ -51,6 +52,11 @@ identifiants sont lus dans le `.env`
 (`DB_USERNAME`/`DB_PASSWORD`/`DB_DATABASE`, utilisés seulement au premier
 démarrage du volume). Par défaut, compose suit `latest` — épinglez une
 version exacte avec `TASKR_VERSION=0.1.2` dans le `.env`.
+
+La première visite ouvre la page d'inscription : le **premier compte créé
+devient administrateur de l'instance**, puis l'inscription se ferme — les
+comptes suivants arrivent **par invitation**, depuis un espace de travail
+(voir l'encadré de mise à jour ci-dessous pour une installation existante).
 
 Mise à jour :
 
@@ -88,6 +94,15 @@ docker compose up -d   # les migrations tournent au démarrage du rôle web
 > fournisseur de chat, que le propriétaire de chaque espace de travail
 > configure dans *Réglages → IA* (voir le
 > [guide utilisateur](user-guide_FR.md#assistant-ia-chatbot)).
+
+> ⚠️ **Mise à jour vers 0.6.0 : une installation existante bascule en
+> privé.** Elle passe en mode `private` : l'inscription publique se ferme et
+> le compte le plus ancien est promu **administrateur de l'instance**. Pour
+> conserver l'ouverture d'avant, ajoutez `TASKR_INSTANCE_MODE=public` au
+> `.env` ; lancez `php artisan config:clear` si la config est en cache, puis
+> redémarrez. Les administrateurs se gèrent depuis le terminal :
+> `php artisan taskr:admin <e-mail|id>` pour nommer, `--revoke` pour
+> retirer — le dernier administrateur ne peut pas être révoqué.
 
 ### Hub Mercure (temps réel)
 

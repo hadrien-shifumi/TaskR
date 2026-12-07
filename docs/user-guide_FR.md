@@ -69,7 +69,7 @@ Quelques principes qui simplifient la vie au quotidien :
 
 | Action | Comment |
 |---|---|
-| **Créer un compte** | Inscription publique : nom, e-mail, mot de passe (8 caractères minimum). Un espace de travail est créé automatiquement pour vous, avec quatre statuts de départ (Backlog, In Progress, Done, Cancelled). Vous êtes connecté·e immédiatement. |
+| **Créer un compte** | L'installation est **privée par défaut** : la page d'inscription ne sert qu'au **tout premier compte**, qui devient **administrateur de l'instance** et reçoit son premier espace de travail ; l'inscription se ferme ensuite. Les comptes suivants se créent **depuis une invitation** (voir ci-dessous). Sur une instance en mode public, tout le monde s'inscrit : nom, e-mail, mot de passe (8 caractères minimum), avec un espace de travail créé automatiquement (quatre statuts de départ : Backlog, In Progress, Done, Cancelled). Vous êtes connecté·e immédiatement. |
 | **Se connecter** | E-mail + mot de passe, avec une case « se souvenir de moi ». |
 | **Changer de langue** | Sélecteur dans la barre latérale : French / English. Le choix est mémorisé sur votre compte. |
 | **Créer un token API** | Dans *Réglages → Tokens* : un token sert à connecter un agent IA ou un script à votre compte. Sa valeur n'est affichée **qu'une seule fois** — copiez-la tout de suite. Vous pouvez le révoquer à tout moment. |
@@ -84,23 +84,49 @@ projets, tickets, statuts, labels, modèles, documentation. Vous pouvez
 appartenir à autant d'espaces que vous voulez, et basculer de l'un à l'autre
 depuis le sélecteur de la barre latérale.
 
-- **Créer un espace** : disponible depuis le même sélecteur. Vous en devenez
+- **Créer un espace** : sur une instance privée (le mode par défaut), la
+  création d'un espace est réservée à l'**administrateur de l'instance** —
+  sur le site comme pour les agents. Sur une instance publique, tout membre
+  peut en créer un depuis le sélecteur de la barre latérale. Vous en devenez
   le propriétaire (Owner).
 - **Inviter quelqu'un** : réservé aux Owners. Un lien d'invitation est généré
   (valable 7 jours) ; il se partage manuellement, aucun e-mail n'est envoyé
   automatiquement. L'Owner choisit le rôle (Member ou Guest, voir ci-dessous)
   et, s'il le souhaite, un périmètre de projets précis.
-- **Accepter une invitation** : il faut être connecté avec l'adresse e-mail
-  exacte à laquelle l'invitation a été envoyée, sinon elle est refusée avec un
-  message explicite.
+- **Accepter une invitation** : depuis la page d'atterrissage de
+  l'invitation, si l'adresse e-mail n'a pas encore de compte, un compte
+  peut être créé sur place (« Créer votre compte » — l'adresse est imposée
+  par l'invitation, seuls le nom et le mot de passe se saisissent, aucun
+  espace personnel n'est créé). Si l'adresse a déjà un compte,
+  connectez-vous avec elle pour accepter ; une autre adresse est refusée
+  avec un message explicite.
 - **Retirer un membre** : réservé aux Owners. La personne perd l'accès à cet
   espace (ses autres espaces ne sont pas affectés) ; un espace garde toujours
   au moins un Owner.
 
+Un compte qui n'appartient encore à aucun espace de travail arrive sur un
+écran « Aucun espace de travail » : il explique comment obtenir un accès —
+demander au propriétaire d'un espace de vous inviter, ou à un administrateur
+de l'instance de créer un espace et de vous y inviter. Un administrateur de
+l'instance y trouve directement le bouton « Créer l'espace de travail ».
+
 ## Rôles et permissions
 
-TaskR distingue trois niveaux : le rôle dans l'espace de travail, le rôle
-dans un projet, et la propriété d'un objet (commentaire, saisie de temps).
+TaskR distingue quatre niveaux : l'administration de l'instance (voir
+ci-dessous), le rôle dans l'espace de travail, le rôle dans un projet, et la
+propriété d'un objet (commentaire, saisie de temps).
+
+### Administrateur de l'instance
+
+Au-dessus des espaces de travail : l'**administrateur de l'instance** est le
+compte qui ouvre l'instance aux autres. Sur une instance privée (le mode par
+défaut), le tout premier compte le porte dès sa création, et c'est le seul à
+pouvoir créer des espaces de travail, sur le site comme pour les agents. Le
+rôle ne donne **aucun accès** aux espaces dont le compte n'est pas membre :
+il reste soumis aux invitations comme tout le monde. Il se gère depuis le
+terminal (`php artisan taskr:admin`, voir
+[`self-hosting_FR.md`](self-hosting_FR.md)). Sur une instance publique, le
+rôle existe sans objet : tout le monde s'inscrit et peut créer des espaces.
 
 ### Rôles d'espace de travail
 
@@ -201,10 +227,15 @@ besoin. Un filtre « Bloqué » permet de les retrouver sur la page Tickets.
 Un projet peut définir des **échéances** (milestones) : des étapes avec un
 nom, une fenêtre de dates et éventuellement une hiérarchie entre elles. Un
 ticket peut être rattaché à une échéance du même projet (une seule à la
-fois). La page de l'échéance montre sa progression (nombre de tickets
-terminés sur le total). Gérer les échéances est réservé à l'équipe du
-projet (Owner, Manager, Member) — un Guest ne peut pas en créer ni en
-modifier, même s'il fait partie de l'équipe.
+fois). La progression de l'échéance compte les tickets annulés à part : une
+jauge (terminé, segment « annulé », le reste de la piste) et le compteur
+terminés/total suivi du décompte des annulés, sur la fiche de l'échéance,
+dans l'onglet Échéances et sur la page Santé du projet. Une échéance est
+**atteinte dès que tous les tickets non annulés sont terminés** — un ticket
+annulé est une sortie délibérée du périmètre, jamais un blocage ; une
+échéance entièrement annulée compte comme atteinte. Gérer les échéances est
+réservé à l'équipe du projet (Owner, Manager, Member) — un Guest ne peut pas
+en créer ni en modifier, même s'il fait partie de l'équipe.
 
 ### Suppression et archivage
 
@@ -282,7 +313,8 @@ Indicateurs principaux :
 
 - **% de complétion** : part des tickets terminés (les annulés comptent dans
   le total mais jamais comme terminés — annuler un ticket fait donc baisser
-  la complétion).
+  la complétion). Règle distincte pour les échéances : voir « [Échéances
+  (jalons de projet)](#échéances-jalons-de-projet) ».
 - **Tickets en retard** : échéance passée et ticket toujours ouvert.
 - **Heures estimées / consommées** et **taux de consommation**, calculés
   sur les tickets ouverts.
@@ -340,6 +372,15 @@ l'espace).
 - **Lien avec un ticket** : depuis la fiche d'un ticket, vous pouvez lier une
   ou plusieurs pages de connaissance pertinentes (recherche intégrée). Un
   badge indique combien de pages sont liées à un ticket.
+- **Export PDF** : quand le filtre de la page Connaissance est réglé sur un
+  projet, un bouton « Exporter en PDF » télécharge la base de connaissance
+  de ce projet : couverture (nombre de pages, date d'extraction, nombre de
+  pages de connaissance exportées), lexique en introduction si le projet en
+  a un, sommaire numéroté, une section par page dans l'ordre de l'arbre,
+  pied de page « Page N sur T ». Tout membre de l'espace peut exporter, dans
+  son périmètre de projets. Les images ne sont jamais reprises — le document
+  le mentionne explicitement. Un projet sans page de connaissance est refusé
+  avec un message.
 
 ## Notifications et mentions
 
@@ -363,6 +404,13 @@ consulte sous forme de chronologie sur la fiche d'un ticket, ou en vue
 d'ensemble filtrable (par personne, par type) sur la page d'un projet. Rien
 n'y est jamais modifiable ni supprimable.
 
+Pour la lisibilité, les lignes de la chronologie sont résumées : une
+création de ticket n'affiche que son titre, un commentaire créé n'affiche
+qu'un extrait borné à 50 caractères. C'est de l'affichage seul — le journal
+d'audit garde l'intégralité. Une ligne de commentaire ne se déploie que si
+elle a quelque chose à révéler : le commentaire vivant dans le fil chargé à
+l'écran, ou le contenu d'un commentaire supprimé.
+
 ## Exports et sauvegarde
 
 - **Exporter les tickets** (CSV ou JSON) depuis la page Tickets : l'export
@@ -370,6 +418,9 @@ n'y est jamais modifiable ni supprimable.
 - **Exporter les saisies de temps** (CSV ou JSON) depuis la page Santé d'un
   projet, sur une période choisie (un mois par défaut) — utile pour la
   facturation.
+- **Exporter la base de connaissance d'un projet en PDF** : voir « [Base de
+  connaissance](#base-de-connaissance) » — le bouton « Exporter en PDF »
+  apparaît quand le filtre de portée de cette page est réglé sur un projet.
 - **Sauvegarde complète de l'espace de travail** (réservée à l'Owner) :
   télécharge une archive contenant tous les projets, tickets, temps saisi,
   commentaires et toute la base de connaissance (avec son arborescence). Une
@@ -488,6 +539,7 @@ navigateur autour.
 
 | Terme | Définition |
 |---|---|
+| **Administrateur de l'instance** | Le compte qui ouvre l'instance aux autres sur une instance privée : il porte le rôle dès le premier compte créé, et lui seul peut créer de nouveaux espaces de travail. Le rôle ne donne aucun accès aux espaces dont le compte n'est pas membre. |
 | **Workspace (espace de travail)** | Le conteneur de tout : projets, tickets, statuts, labels, modèles, documentation. |
 | **Project (projet)** | Regroupement de tickets, avec une date cible optionnelle. |
 | **Issue (ticket)** | L'unité de travail : titre, description, priorité, échéance, labels, assignés, statut. |

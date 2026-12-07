@@ -8,7 +8,7 @@ It's built to be driven **by humans through the web UI and by AI agents through 
 
 ## ✨ What you get
 
-- **Workspaces & projects** — multi-tenant, invite teammates by email, strict data isolation. Each project tracks progress, overdue issues and hours logged vs. estimated, with an `on track` / `at risk` / `late` projection.
+- **Workspaces & projects** — multi-tenant, invite teammates by email, strict data isolation. Private by default: the first account becomes the instance administrator, then accounts arrive by invitation only (`TASKR_INSTANCE_MODE=public` reopens public sign-up). Each project tracks progress, overdue issues and hours logged vs. estimated, with an `on track` / `at risk` / `late` projection.
 - **Issues your way** — Markdown descriptions, priorities, free-form labels, multiple assignees, parent/child hierarchy, dependencies between issues, and statuses you define yourself (no imposed workflow).
 - **Comments & notifications** — @mentions, a mentions inbox, and an optional email digest.
 - **Time tracking** — estimates and time entries, right on the issue.

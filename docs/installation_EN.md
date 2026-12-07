@@ -46,7 +46,7 @@ composer setup               # install dependencies, app key, migrations, npm in
 composer dev                 # starts the server, queue, logs and Vite (php artisan dev)
 ```
 
-The app is then served on http://localhost:8000. Remember to set `APP_NAME=Taskr` in your `.env`.
+The app is then served on http://localhost:8000. Remember to set `APP_NAME=Taskr` in your `.env`. The installation is **private by default** (`TASKR_INSTANCE_MODE=private`): the first account created from the sign-up page becomes the **instance administrator**; later accounts arrive by invitation (see [`self-hosting_EN.md`](self-hosting_EN.md)).
 
 Notable configuration (`.env`):
 
@@ -67,6 +67,13 @@ Notable configuration (`.env`):
   mail (password resets, invitations, digests) is written to the logs
   instead of actually delivered. Handled by the `taskr:install` wizard
   (option a, with a test send), edit it by hand otherwise.
+- `TASKR_INSTANCE_MODE` (optional): the instance mode — `private`
+  (default) or `public`. Private: public sign-up only serves the very first
+  account, which becomes the instance administrator, then closes; later
+  accounts arrive by invitation and workspace creation is reserved to
+  instance administrators. Public: anyone signs up (with a workspace). An
+  unknown or empty value closes the instance. Edit it by hand in the `.env`,
+  then `php artisan config:clear` if the config is cached.
 
 A local “prod-like” deployment is also possible (switch back to mode 1:
 re-comment `DB_HOST`/`DB_PORT` in the `.env`): `docker compose up -d` starts

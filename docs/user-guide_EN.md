@@ -67,7 +67,7 @@ A few principles that simplify everyday life:
 
 | Action | How |
 |---|---|
-| **Create an account** | Public sign-up: name, e-mail, password (8 characters minimum). A workspace is created automatically for you, with four starting statuses (Backlog, In Progress, Done, Cancelled). You're signed in immediately. |
+| **Create an account** | The installation is **private by default**: the sign-up page only serves the **very first account**, which becomes the **instance administrator** and receives its first workspace; sign-up then closes. Later accounts are created **from an invitation** (see below). On a public-mode instance, anyone signs up: name, e-mail, password (8 characters minimum), with a workspace created automatically (four starting statuses: Backlog, In Progress, Done, Cancelled). You're signed in immediately. |
 | **Sign in** | E-mail + password, with a "remember me" option. |
 | **Change language** | Selector in the sidebar: French / English. The choice is remembered on your account. |
 | **Create an API token** | In *Settings → Tokens*: a token lets an AI agent or a script connect as you. Its value is shown **only once** — copy it right away. You can revoke it at any time. |
@@ -80,24 +80,47 @@ A **workspace** groups everything you work with: projects, issues,
 statuses, labels, templates, documentation. You can belong to as many
 workspaces as you like, and switch between them from the sidebar selector.
 
-- **Create a workspace**: available from the same selector. You become its
-  owner.
+- **Create a workspace**: on a private instance (the default mode), creating
+  a workspace is reserved to **instance administrators** — on the site and
+  for agents alike. On a public instance, any member can create one from the
+  sidebar selector. You become its owner.
 - **Invite someone**: reserved to Owners. An invitation link is generated
   (valid 7 days); it is shared manually, no e-mail is sent automatically.
   The Owner picks the role (Member or Guest, see below) and, optionally, a
   specific project scope.
-- **Accept an invitation**: you must be signed in with the exact e-mail
-  address the invitation was sent to, otherwise it is refused with an
-  explicit message.
+- **Accept an invitation**: from the invitation's landing page, if the
+  e-mail address has no account yet, one can be created right there
+  ("Create your account" — the address is imposed by the invitation, only
+  the name and password are typed, no personal workspace is created). If
+  the address already has an account, sign in with it to accept; any other
+  address is refused with an explicit message.
 - **Remove a member**: reserved to Owners. The person loses access to this
   workspace (their other workspaces are unaffected); a workspace always
   keeps at least one Owner.
 
+An account that does not belong to any workspace yet lands on a "No
+workspace yet" screen: it explains how to get access — ask the owner of a
+workspace to invite you, or an instance administrator to create a workspace
+and invite you into it. An instance administrator finds the "Create the
+workspace" button right there.
+
 ## Roles and permissions
 
-TaskR distinguishes three levels: the role within the workspace, the role
-within a project, and ownership of an individual object (comment, time
-entry).
+TaskR distinguishes four levels: instance administration (see below), the
+role within the workspace, the role within a project, and ownership of an
+individual object (comment, time entry).
+
+### Instance administrator
+
+Above the workspaces: the **instance administrator** is the account that
+opens the instance to other people. On a private instance (the default
+mode), the very first account carries the role from its creation, and it is
+the only one allowed to create workspaces — on the site and for agents
+alike. The role gives **no access** to workspaces the account is not a
+member of: it stays subject to invitations like anyone else. It is managed
+from the terminal (`php artisan taskr:admin`, see
+[`self-hosting_EN.md`](self-hosting_EN.md)). On a public instance, the role
+exists without purpose: anyone signs up and may create workspaces.
 
 ### Workspace roles
 
@@ -193,10 +216,15 @@ prevents anything: you can still move a blocked issue forward if needed. A
 
 A project can define **milestones**: steps with a name, a date window and
 optionally a hierarchy between them. An issue can be attached to one
-milestone of the same project (only one at a time). The milestone's page
-shows its progress (how many of its issues are done out of the total).
-Managing milestones is reserved to the project's team (Owner, Manager,
-Member) — a Guest cannot create or edit one, even as part of the team.
+milestone of the same project (only one at a time). A milestone's progress
+counts cancelled issues separately: a gauge (done, a "cancelled" segment,
+the rest of the track) and the done/total counter followed by the cancelled
+tally, on the milestone's page, in the Milestones tab and on the project's
+Health page. A milestone is **achieved as soon as every non-cancelled issue
+is done** — a cancelled issue is a deliberate exit from the scope, never a
+block; an all-cancelled milestone counts as achieved. Managing milestones is
+reserved to the project's team (Owner, Manager, Member) — a Guest cannot
+create or edit one, even as part of the team.
 
 ### Deletion and archiving
 
@@ -267,7 +295,8 @@ Main indicators:
 
 - **% completion**: share of done issues (cancelled issues count in the
   total but never as done — cancelling an issue therefore lowers
-  completion).
+  completion). A distinct rule applies to milestones: see "[Due dates
+  (project milestones)](#due-dates-project-milestones)".
 - **Overdue issues**: due date in the past and the issue still open.
 - **Estimated / logged hours** and **consumption rate**, computed on open
   issues.
@@ -318,6 +347,14 @@ cross-project, i.e. shared across the whole workspace).
 - **Link to an issue**: from an issue's page, you can link one or more
   relevant knowledge pages (built-in search). A badge shows how many pages
   are linked to an issue.
+- **Export as PDF**: when the Knowledge page's filter is set to a project,
+  an "Export as PDF" button downloads that project's knowledge base: a
+  cover (page count, extraction date, number of knowledge pages exported),
+  the glossary as an introduction when the project has one, a numbered
+  summary, one section per page in the order of the tree, a "Page N of T"
+  footer. Any workspace member can export, within their project scope.
+  Images are never carried over — the document says so explicitly. A
+  project without a knowledge page is refused with a message.
 
 ## Notifications and mentions
 
@@ -339,12 +376,22 @@ comments, time entries...). It can be browsed as a timeline on an issue's
 page, or as a filterable overview (by person, by type) on a project's page.
 Nothing in it is ever editable or deletable.
 
+For readability, the timeline's lines are summarized: an issue creation
+shows only its title, a created comment shows only an excerpt bounded to 50
+characters. That is display only — the audit journal keeps the full
+content. A comment line only expands when there is something to reveal: the
+live comment in the thread loaded on the page, or the content of a deleted
+comment.
+
 ## Exports and backup
 
 - **Export issues** (CSV or JSON) from the Issues page: the export respects
   exactly the filters active on screen.
 - **Export time entries** (CSV or JSON) from a project's Health page, over a
   chosen period (one month by default) — useful for billing.
+- **Export a project's knowledge base as PDF**: see "[Knowledge
+  base](#knowledge-base)" — the "Export as PDF" button appears when that
+  page's scope filter is set to a project.
 - **Full workspace backup** (reserved to the Owner): downloads an archive
   containing every project, issue, logged time, comment and the entire
   knowledge base (with its tree structure). A simple way to keep a copy of
@@ -455,6 +502,7 @@ in its own window, without any browser tab around it.
 
 | Term | Definition |
 |---|---|
+| **Instance administrator** | The account that opens the instance to other people on a private instance: it carries the role from the very first account, and only it may create new workspaces. The role gives no access to workspaces the account is not a member of. |
 | **Workspace** | The container for everything: projects, issues, statuses, labels, templates, documentation. |
 | **Project** | A grouping of issues, with an optional target date. |
 | **Issue** | The unit of work: title, description, priority, due date, labels, assignees, status. |

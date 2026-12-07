@@ -20,6 +20,7 @@ cp .env.example .env
 #   APP_KEY=base64:…     # openssl rand -base64 32
 #   MERCURE_JWT_SECRET=… # openssl rand -hex 32 (real-time hub, see below)
 #   TASKR_VERSION=0.1.2  # pin a version instead of latest
+#   TASKR_INSTANCE_MODE=private  # private (default) or public — see the update note below
 #   When publicly exposed: APP_ENV=production, APP_DEBUG=false,
 #   APP_URL=https://taskr.example.com, dedicated DB_PASSWORD (before first boot)
 
@@ -49,6 +50,11 @@ the host); its credentials are read from `.env`
 (`DB_USERNAME`/`DB_PASSWORD`/`DB_DATABASE`, only used at the volume's first
 boot). By default compose tracks `latest` — pin an exact version with
 `TASKR_VERSION=0.1.2` in the `.env`.
+
+The first visit opens the sign-up page: the **first account created becomes
+the instance administrator**, then sign-up closes — later accounts arrive
+**by invitation**, from a workspace (see the update note below for an
+existing installation).
 
 Updating:
 
@@ -83,6 +89,14 @@ docker compose up -d   # migrations run at the web role's startup
 > assistant itself needs a chat provider, which each workspace owner
 > configures in *Settings → AI* (see the
 > [user guide](user-guide_EN.md#ai-assistant-chatbot)).
+
+> ⚠️ **Updating to 0.6.0: an existing installation switches to private.**
+> It moves to `private` mode: public sign-up closes and the oldest account
+> is promoted to **instance administrator**. To keep the previous openness,
+> add `TASKR_INSTANCE_MODE=public` to the `.env`; run `php artisan
+> config:clear` if the config is cached, then restart. Administrators are
+> managed from the terminal: `php artisan taskr:admin <email|id>` to grant,
+> `--revoke` to remove — the last administrator can never be revoked.
 
 ### Mercure hub (real-time)
 

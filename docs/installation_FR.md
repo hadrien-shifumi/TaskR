@@ -50,7 +50,11 @@ composer dev                 # démarre le serveur, la queue, les logs et Vite (
 ```
 
 L'application est alors servie sur http://localhost:8000. Pensez à définir
-`APP_NAME=Taskr` dans votre `.env`.
+`APP_NAME=Taskr` dans votre `.env`. L'installation est **privée par défaut**
+(`TASKR_INSTANCE_MODE=private`) : le premier compte créé depuis la page
+d'inscription devient l'**administrateur de l'instance** ; les suivants
+arrivent par invitation (voir
+[`self-hosting_FR.md`](self-hosting_FR.md)).
 
 Configuration notable (`.env`) :
 
@@ -72,6 +76,14 @@ Configuration notable (`.env`) :
   les mails (reset de mot de passe, invitations, digests) sont écrits dans
   les logs plutôt que réellement délivrés. Géré par l'assistant
   `taskr:install` (option a, avec test d'envoi), à éditer manuellement sinon.
+- `TASKR_INSTANCE_MODE` (optionnel) : mode d'instance — `private` (défaut)
+  ou `public`. Privé : l'inscription publique ne sert qu'au tout premier
+  compte, qui devient administrateur de l'instance, puis se ferme ; les
+  comptes suivants arrivent par invitation et la création d'espaces de
+  travail est réservée aux administrateurs d'instance. Public : tout le
+  monde s'inscrit (avec un espace de travail). Une valeur inconnue ou vide
+  ferme l'instance. À éditer manuellement dans le `.env`, puis
+  `php artisan config:clear` si la config est en cache.
 
 Un déploiement local « prod-like » est également possible (repasser en mode 1 :
 recommenter `DB_HOST`/`DB_PORT` dans le `.env`) : `docker compose up -d`
