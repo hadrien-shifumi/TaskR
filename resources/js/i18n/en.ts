@@ -660,6 +660,22 @@ const en = {
             invitationEmail: "Invitation email",
             accept: "Accept the invitation",
             decline: "Decline",
+            register: "Create your account",
+            registerHint: "No account yet for this address? Create it from this invitation, then join {{workspace}}.",
+        },
+        noWorkspace: {
+            title: "No workspace yet",
+            message: "Your account ({{email}}) does not belong to any workspace yet.",
+            hint: "To get access, ask the owner of a workspace to invite you, or an instance administrator to create a workspace and invite you into it.",
+            createHint: "As an instance administrator, you can create the first workspace of this instance.",
+            create: "Create the workspace",
+        },
+        registerFromInvitation: {
+            title: "Create your account",
+            subtitle: "Your account joins {{workspace}} — no personal workspace is created.",
+            emailNote: "This is the address of the invitation: it cannot be changed.",
+            submit: "Create my account and join",
+            back: "Back to the invitation",
         },
         invitationMismatch: {
             title: "This invitation is not addressed to you",

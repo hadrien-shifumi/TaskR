@@ -44,4 +44,15 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    /**
+     * Indicate that the account is an instance administrator (the level
+     * above the workspaces).
+     */
+    public function instanceAdmin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_instance_admin' => true,
+        ]);
+    }
 }

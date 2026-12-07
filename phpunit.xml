@@ -43,5 +43,13 @@
              default, whatever a developer's .env says. Tests of the hidden
              state turn the flag off themselves. -->
         <env name="TASKR_FEATURE_CHAT" value="true"/>
+        <!-- The suite runs as a public instance: the sign-up and workspace
+             creation journeys predate the private mode and keep their
+             behaviour there. The private-mode rules are covered by tests
+             that switch the mode on their own application (trait
+             Tests\Concerns\PrivateInstance); the shipped default (private)
+             is pinned by tests/Unit/InstanceModeTest.php without this
+             variable. -->
+        <env name="TASKR_INSTANCE_MODE" value="public"/>
     </php>
 </phpunit>

@@ -3,6 +3,7 @@
 use App\Actions\Auth\CreateApiToken;
 use App\Actions\Auth\LoginUser;
 use App\Actions\Auth\LogoutUser;
+use App\Actions\Auth\RegisterFromInvitation;
 use App\Actions\Auth\RegisterUser;
 use App\Actions\Auth\ResetPassword;
 use App\Actions\Auth\RevokeApiToken;
@@ -10,6 +11,7 @@ use App\Actions\Auth\SendPasswordResetLink;
 use App\Actions\Auth\ShowAccountSettingsPage;
 use App\Actions\Auth\ShowApiTokensPage;
 use App\Actions\Auth\ShowForgotPasswordPage;
+use App\Actions\Auth\ShowInvitationRegistrationPage;
 use App\Actions\Auth\ShowLoginPage;
 use App\Actions\Auth\ShowNotificationSettingsPage;
 use App\Actions\Auth\ShowRegistrationPage;
@@ -140,6 +142,13 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/login', LoginUser::class)->name('login.attempt');
     Route::get('/register', ShowRegistrationPage::class)->name('register');
     Route::post('/register', RegisterUser::class)->name('register.store');
+
+    // Accounts by invitation (private instances): a person without account
+    // creates theirs from a valid invitation link, with the address the
+    // invitation carries. Public instances are forwarded to the ordinary
+    // sign-up, which carries the acceptance URL as return target.
+    Route::get('/invitations/{invitation}/register', ShowInvitationRegistrationPage::class)->name('invitations.register');
+    Route::post('/invitations/{invitation}/register', RegisterFromInvitation::class)->name('invitations.register.store');
 
     Route::get('/forgot-password', ShowForgotPasswordPage::class)->name('password.request');
     Route::post('/forgot-password', SendPasswordResetLink::class)->name('password.email');

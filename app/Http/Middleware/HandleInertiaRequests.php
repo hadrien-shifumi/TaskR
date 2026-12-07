@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\Auth\RegisterUser;
 use App\Actions\TimeTracking\ShowActiveTimers;
 use App\Models\ActiveTimer;
 use App\Models\CommentMention;
@@ -54,7 +55,17 @@ class HandleInertiaRequests
                     'name' => $user->name,
                     'email' => $user->email,
                     'locale' => $user->locale,
+                    'isInstanceAdmin' => $user->isInstanceAdmin(),
                 ] : null,
+                // Resolved when the response is rendered: the opening
+                // depends on the accounts table, which the request itself
+                // may change (the first sign-up closes it).
+                'canRegister' => fn (): bool => RegisterUser::publicRegistrationIsOpen(),
+                // Who may create a workspace: every account on a public
+                // instance, instance administrators only on a private one.
+                // The switcher entry renders accordingly; the server
+                // refuses the others (web and agents alike).
+                'canCreateWorkspace' => $user instanceof User && $user->canCreateWorkspace(),
             ],
             // Lazy: resolved when the response is rendered, so a request that
             // changes the locale (UpdateUserLocale) returns the NEW locale if

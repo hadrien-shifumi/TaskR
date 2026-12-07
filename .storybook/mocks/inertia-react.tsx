@@ -25,7 +25,9 @@ const defaultWorkspace = {
 
 let sharedProps: PageSharedProps = {
     auth: {
-        user: { id: 1, name: 'Ada Lovelace', email: 'ada@example.com', locale: 'en' },
+        user: { id: 1, name: 'Ada Lovelace', email: 'ada@example.com', locale: 'en', isInstanceAdmin: false },
+        canRegister: true,
+        canCreateWorkspace: true,
     },
     workspace: defaultWorkspace,
     workspaces: [defaultWorkspace],

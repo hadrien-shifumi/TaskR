@@ -14,6 +14,15 @@ class ShowRegistrationPage
     use AsObject;
 
     /**
+     * The sign-up page follows the same opening rule as the form: on a
+     * private instance it only exists for the very first account.
+     */
+    public function authorize(): bool
+    {
+        return RegisterUser::publicRegistrationIsOpen();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function handle(): array

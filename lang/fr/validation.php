@@ -134,6 +134,8 @@ return [
     'invitation' => [
         'guest_requires_projects' => 'Un invité Guest doit être rattaché à au moins un projet.',
         'already_member' => 'Cette adresse appartient déjà à un membre de l\'espace de travail.',
+        'email_imposed' => 'Le compte est créé avec l\'adresse de l\'invitation : cette adresse ne peut pas la remplacer.',
+        'account_exists' => 'Un compte existe déjà pour cette adresse. Connectez-vous pour accepter l\'invitation.',
     ],
 
     'member_scope' => [

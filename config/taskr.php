@@ -7,6 +7,19 @@ return [
     // to narrow the filters.
     'export_max_rows' => 50_000,
 
+    // Who may open this instance to other people: "private" (default) or
+    // "public". A deployment setting like the feature switches below —
+    // read through InstanceMode::current() on every request, never
+    // cached in a worker. After a change, clear the config cache
+    // (`php artisan config:clear`) when it is used.
+    //
+    // private: the sign-up page only serves the very first account, which
+    // becomes the instance administrator; then accounts are created through
+    // workspace invitations only, and only instance administrators may
+    // create workspaces (web and agents alike).
+    // public: anyone signs up (with a workspace) and may create workspaces.
+    'instance_mode' => env('TASKR_INSTANCE_MODE', 'private'),
+
     // Instance-wide feature switches. They belong to the deployment
     // (the .env), never to a workspace: a flag decides whether a whole
     // section of the app is served, nothing here is per-tenant.

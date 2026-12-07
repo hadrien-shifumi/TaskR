@@ -2,6 +2,7 @@
 
 namespace App\Actions\Workspaces;
 
+use App\Enums\InstanceMode;
 use App\Enums\WorkspaceRole;
 use App\Exceptions\InvitationEmailMismatchException;
 use App\Models\Invitation;
@@ -143,6 +144,10 @@ class AcceptInvitation
                     ])
                     ->all();
 
+            // Accounts by invitation exist on private instances only: the
+            // landing page then offers the sign-up bound to this invitation
+            // (address imposed). A public instance keeps its ordinary flow
+            // through the login page's sign-up tab.
             return Inertia::render('Auth/AcceptInvitation', [
                 'invitation' => [
                     'workspaceName' => $workspace->name,
@@ -151,6 +156,9 @@ class AcceptInvitation
                     'role' => $invitation->role->value,
                     'projects' => $scopeProjects,
                     'acceptUrl' => "/invitations/{$invitation->token}/accept",
+                    'registerUrl' => InstanceMode::current()->isPrivate()
+                        ? route('invitations.register', $invitation->token, absolute: false)
+                        : null,
                 ],
             ])->toResponse(request());
         }

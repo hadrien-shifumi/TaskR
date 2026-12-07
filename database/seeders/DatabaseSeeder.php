@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
  * Seeds a complete demo dataset spanning every model.
  *
  * Demo accounts — password: "password"
- *   hadrien@taskr.dev   owner of both workspaces
+ *   hadrien@taskr.dev   owner of both workspaces, instance administrator
  *   alice@taskr.dev     Acme Studio member
  *   marco@taskr.dev     Acme Studio member
  *   sofia@taskr.dev     Acme Studio member
@@ -37,7 +37,12 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
-        $hadrien = $this->createUser('Hadrien Delphin', 'hadrien@taskr.dev');
+        // The demo owner also holds the instance administrator role, so a
+        // seeded instance keeps a workspace-creating account in private mode.
+        $hadrien = User::factory()->instanceAdmin()->create([
+            'name' => 'Hadrien Delphin',
+            'email' => 'hadrien@taskr.dev',
+        ]);
         $alice = $this->createUser('Alice Martin', 'alice@taskr.dev');
         $marco = $this->createUser('Marco Rossi', 'marco@taskr.dev');
         $sofia = $this->createUser('Sofia Nilsson', 'sofia@taskr.dev');

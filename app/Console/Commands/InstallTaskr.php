@@ -447,7 +447,11 @@ class InstallTaskr extends Command
             $this->line("  <fg=green>➜</> {$step}");
         }
 
-        $this->line('  <fg=green>➜</> Open /register to create your first account.');
+        // Coherent with the private mode (the default): the sign-up serves
+        // the very first account only, which becomes the instance
+        // administrator — the next ones arrive through workspace invitations.
+        $this->line('  <fg=green>➜</> Open /register to create the first account: it becomes the instance administrator.');
+        $this->line('  <fg=green>➜</> Then invite people from a workspace (Settings → Members); manage instance administrators with `php artisan taskr:admin <email>`.');
     }
 
     // --- Misc -----------------------------------------------------------------

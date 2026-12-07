@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Presenters\Issues\IssuePresenter;
 use App\Presenters\Projects\ProjectPresenter;
+use App\Responders\Auth\NoWorkspacePageResponder;
 use App\Responders\System\HomeResponder;
 use App\Support\WorkspaceContext;
 use Illuminate\Http\Request;
@@ -97,12 +98,22 @@ class ShowHomeAction
         ];
     }
 
-    public function asController(Request $request, HomeResponder $responder): Response
+    /**
+     * The home of an account without any workspace is not a dashboard but
+     * its landing screen: nothing to show, a way out, and for an instance
+     * administrator the creation of the first workspace.
+     */
+    public function asController(Request $request, HomeResponder $responder, NoWorkspacePageResponder $noWorkspace): Response
     {
-        $workspace = app(WorkspaceContext::class)->getOrFail();
         $user = $request->user();
 
         \assert($user instanceof User);
+
+        $workspace = app(WorkspaceContext::class)->get();
+
+        if ($workspace === null) {
+            return $noWorkspace->toResponse($request);
+        }
 
         return $responder->toResponse($request, $this->handle($workspace, $user));
     }

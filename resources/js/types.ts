@@ -3,6 +3,8 @@ export interface AuthUser {
     name: string;
     email: string;
     locale: string;
+    /** Instance administrator: the account level above the workspaces. */
+    isInstanceAdmin: boolean;
 }
 
 export interface WorkspaceSummary {
@@ -13,7 +15,21 @@ export interface WorkspaceSummary {
 
 export interface PageSharedProps {
     [key: string]: unknown;
-    auth: { user: AuthUser | null };
+    auth: {
+        user: AuthUser | null;
+        /**
+         * Whether the public sign-up is offered on a guest page. Always on
+         * a public instance; on a private one, only while the instance has
+         * no account (the first one becomes its administrator).
+         */
+        canRegister: boolean;
+        /**
+         * Whether the signed-in account may create a workspace. Always on
+         * a public instance; on a private one, instance administrators
+         * only — the server refuses every other account, web and agents.
+         */
+        canCreateWorkspace: boolean;
+    };
     workspace: WorkspaceSummary | null;
     workspaces: WorkspaceSummary[];
     /** Active application locale for the request (en | fr). */

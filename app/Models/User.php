@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\InstanceMode;
 use App\Mail\ResetPasswordMail;
 use App\Support\HandleGenerator;
 use Database\Factories\UserFactory;
@@ -88,6 +89,28 @@ class User extends Authenticatable
     }
 
     /**
+     * Instance administrator: a level above the workspaces. On a private
+     * instance, only administrators may create workspaces. The role grants
+     * no access to the workspaces the account is not a member of.
+     */
+    public function isInstanceAdmin(): bool
+    {
+        return $this->is_instance_admin === true;
+    }
+
+    /**
+     * Whether the account may create a workspace on this instance: every
+     * account on a public one, instance administrators only on a private
+     * one. Enforced at the entry points (web, agents), never in the domain
+     * rule — fixtures and the first account's bootstrap workspace create
+     * workspaces directly.
+     */
+    public function canCreateWorkspace(): bool
+    {
+        return $this->isInstanceAdmin() || ! InstanceMode::current()->isPrivate();
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -97,6 +120,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_instance_admin' => 'boolean',
         ];
     }
 }

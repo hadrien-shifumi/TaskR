@@ -73,7 +73,19 @@ class CreateWorkspace
     /**
      * Web entry point (workspace switcher menu): creates the workspace,
      * makes it the active one and lands on the dashboard.
+     *
+     * Authorization stays at the entry points — here and the agent tool —
+     * and never in handle(): on a private instance only an instance
+     * administrator may open a workspace, while the domain rule keeps
+     * serving the first account's bootstrap workspace and the fixtures.
      */
+    public function authorize(): bool
+    {
+        $user = request()->user();
+
+        return $user instanceof User && $user->canCreateWorkspace();
+    }
+
     public function asController(Request $request): RedirectResponse
     {
         $user = $request->user();

@@ -16,11 +16,17 @@ type PageProps = {
         role: string;
         projects: { name: string; role: string }[];
         acceptUrl: string;
+        /** Sign-up bound to this invitation (address imposed) — private
+         *  instances only; null on a public one, which keeps the ordinary
+         *  sign-up through the login page's tab. */
+        registerUrl?: string | null;
     };
 };
 
 /** Guest landing page for an invitation link: the acceptance itself happens
- * after login, which is forwarded the acceptance URL as return target. */
+ * after login, which is forwarded the acceptance URL as return target. A
+ *  person without account signs in through the invitation-bound sign-up
+ *  when the instance offers one (registerUrl). */
 export default function AcceptInvitation() {
     const { invitation } = usePage<PageProps>().props;
     const { t } = useTranslation();
@@ -100,6 +106,27 @@ export default function AcceptInvitation() {
                         >
                             {t('auth.invitation.accept')}
                         </Button>
+                        {invitation.registerUrl ? (
+                            <>
+                                <p
+                                    className="text-center text-[13px] text-muted-foreground"
+                                    data-test="invitation-register-hint"
+                                >
+                                    {t('auth.invitation.registerHint', {
+                                        workspace: invitation.workspaceName,
+                                    })}
+                                </p>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="w-full"
+                                    onClick={() => router.get(invitation.registerUrl ?? '')}
+                                    data-test="invitation-register"
+                                >
+                                    {t('auth.invitation.register')}
+                                </Button>
+                            </>
+                        ) : null}
                         <Button
                             type="button"
                             variant="ghost"

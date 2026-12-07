@@ -7,9 +7,13 @@ import { Label } from '@/components/ui/label';
 import { FlashBanner } from '@/components/flash-banner';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
+import type { PageSharedProps } from '@/types';
 
 export default function Login() {
     const { t } = useTranslation();
+    // The sign-up tab follows the instance's opening: offered on a public
+    // instance, absent on a private one as soon as it has an account.
+    const { canRegister } = usePage<PageSharedProps>().props.auth;
     // Guest pages (invitations…) hand their return target over as a query
     // parameter; the login POST forwards it so the responder can send the
     // user back where they came from (same-app paths only, guarded server-side).
@@ -32,27 +36,30 @@ export default function Login() {
             <Head title={t('auth.login.title')} />
             <Card className="w-full py-6">
                 <CardContent className="px-6">
-                    <div
-                        role="tablist"
-                        aria-label={t('auth.accessMode')}
-                        className="mb-4.5 flex gap-0.5 rounded-md border bg-secondary p-0.75"
-                    >
-                        <span
-                            role="tab"
-                            aria-selected="true"
-                            className="flex h-7.5 flex-1 items-center justify-center rounded-[6px] bg-card text-[13px] font-medium shadow-xs"
+                    {canRegister ? (
+                        <div
+                            role="tablist"
+                            aria-label={t('auth.accessMode')}
+                            className="mb-4.5 flex gap-0.5 rounded-md border bg-secondary p-0.75"
                         >
-                            {t('auth.loginTab')}
-                        </span>
-                        <Link
-                            role="tab"
-                            aria-selected="false"
-                            href={route('register', redirect ? { redirect } : undefined)}
-                            className="flex h-7.5 flex-1 items-center justify-center rounded-[6px] text-[13px] font-medium text-muted-foreground hover:text-foreground"
-                        >
-                            {t('auth.signupTab')}
-                        </Link>
-                    </div>
+                            <span
+                                role="tab"
+                                aria-selected="true"
+                                className="flex h-7.5 flex-1 items-center justify-center rounded-[6px] bg-card text-[13px] font-medium shadow-xs"
+                            >
+                                {t('auth.loginTab')}
+                            </span>
+                            <Link
+                                role="tab"
+                                aria-selected="false"
+                                href={route('register', redirect ? { redirect } : undefined)}
+                                className="flex h-7.5 flex-1 items-center justify-center rounded-[6px] text-[13px] font-medium text-muted-foreground hover:text-foreground"
+                                data-test="login-signup-tab"
+                            >
+                                {t('auth.signupTab')}
+                            </Link>
+                        </div>
+                    ) : null}
 
                     <FlashBanner data-test="login-flash" />
 

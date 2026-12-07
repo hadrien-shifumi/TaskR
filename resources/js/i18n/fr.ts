@@ -664,6 +664,22 @@ const fr: typeof en = {
             invitationEmail: "Email de l'invitation",
             accept: "Accepter l'invitation",
             decline: "Refuser",
+            register: "Créer votre compte",
+            registerHint: "Pas encore de compte pour cette adresse ? Créez-le depuis cette invitation, puis rejoignez {{workspace}}.",
+        },
+        noWorkspace: {
+            title: "Aucun espace de travail",
+            message: "Votre compte ({{email}}) n'appartient encore à aucun espace de travail.",
+            hint: "Pour obtenir l'accès, demandez au propriétaire d'un espace de travail de vous inviter, ou à un administrateur de l'instance de créer un espace et de vous y inviter.",
+            createHint: "En tant qu'administrateur de l'instance, vous pouvez créer le premier espace de travail de cette instance.",
+            create: "Créer l'espace de travail",
+        },
+        registerFromInvitation: {
+            title: "Créez votre compte",
+            subtitle: "Votre compte rejoint {{workspace}} — aucun espace personnel n'est créé.",
+            emailNote: "C'est l'adresse de l'invitation : elle ne peut pas être modifiée.",
+            submit: "Créer mon compte et rejoindre",
+            back: "Retour à l'invitation",
         },
         invitationMismatch: {
             title: "Cette invitation ne vous est pas destinée",

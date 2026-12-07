@@ -65,6 +65,8 @@ return [
     'invitation' => [
         'guest_requires_projects' => 'A guest must be attached to at least one project.',
         'already_member' => 'This address already belongs to a member of the workspace.',
+        'email_imposed' => 'The account is created with the address of the invitation: this address cannot replace it.',
+        'account_exists' => 'An account already exists for this address. Log in to accept the invitation.',
     ],
 
     'member_scope' => [

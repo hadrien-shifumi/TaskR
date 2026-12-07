@@ -299,7 +299,7 @@ it('reflects the URL filters on the selects and the search field', function () {
     $this->actingAs($owner);
 
     // Filters are shareable: a bookmarked URL restores selects and search.
-    $page = visit('/issues?category=in_progress&overdue=1&q=webhook&assignee=' . $owner->id);
+    $page = visit('/issues?category=in_progress&overdue=1&q=webhook&assignee='.$owner->id);
 
     $page->assertCount(ISSUE_ROWS, 1);
     $page->assertSeeIn('@filter-select-category', 'In progress');

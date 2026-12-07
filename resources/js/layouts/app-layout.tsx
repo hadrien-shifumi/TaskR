@@ -143,7 +143,7 @@ const NAV_SECTIONS: NavSection[] = [
 /** Workspace switcher dropdown + creation dialog, shared by the desktop
  *  sidebar and the mobile navigation drawer. */
 function WorkspaceSwitcher() {
-    const { workspace, workspaces } = usePage<PageSharedProps>().props;
+    const { workspace, workspaces, auth } = usePage<PageSharedProps>().props;
     const { t } = useTranslation();
     const [creatingWorkspace, setCreatingWorkspace] = useState(false);
     const workspaceForm = useForm({ name: "" });
@@ -206,47 +206,57 @@ function WorkspaceSwitcher() {
                             </DropdownMenuItem>
                         ))}
                     </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                        onClick={() => setCreatingWorkspace(true)}
-                    >
-                        <Plus aria-hidden />
-                        {t("layout.createWorkspace")}…
-                    </DropdownMenuItem>
+                    {auth.canCreateWorkspace ? (
+                        <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                                onClick={() => setCreatingWorkspace(true)}
+                                data-test="workspace-switcher-create"
+                            >
+                                <Plus aria-hidden />
+                                {t("layout.createWorkspace")}…
+                            </DropdownMenuItem>
+                        </>
+                    ) : null}
                 </DropdownMenuContent>
             </DropdownMenu>
-            <FormDialog
-                open={creatingWorkspace}
-                onOpenChange={setCreatingWorkspace}
-                title={t("layout.createWorkspace")}
-                description={t("layout.createWorkspaceDescription")}
-                submitLabel={t("layout.createWorkspace")}
-                processing={workspaceForm.processing}
-                onSubmit={submitWorkspace}
-            >
-                <div className="grid gap-2">
-                    <Label htmlFor="new-workspace-name">{t("common.name")}</Label>
-                    <Input
-                        id="new-workspace-name"
-                        name="name"
-                        placeholder="Studio Nova"
-                        autoFocus
-                        value={workspaceForm.data.name}
-                        onChange={(event) =>
-                            workspaceForm.setData(
-                                "name",
-                                event.target.value,
-                            )
-                        }
-                        aria-invalid={workspaceForm.errors.name ? true : undefined}
-                    />
-                    {workspaceForm.errors.name ? (
-                        <p className="text-sm text-destructive">
-                            {workspaceForm.errors.name}
-                        </p>
-                    ) : null}
-                </div>
-            </FormDialog>
+            {/* The creation entry follows the instance's rule (public:
+                everyone; private: instance administrators only) — the
+                server refuses the others anyway. */}
+            {auth.canCreateWorkspace ? (
+                <FormDialog
+                    open={creatingWorkspace}
+                    onOpenChange={setCreatingWorkspace}
+                    title={t("layout.createWorkspace")}
+                    description={t("layout.createWorkspaceDescription")}
+                    submitLabel={t("layout.createWorkspace")}
+                    processing={workspaceForm.processing}
+                    onSubmit={submitWorkspace}
+                >
+                    <div className="grid gap-2">
+                        <Label htmlFor="new-workspace-name">{t("common.name")}</Label>
+                        <Input
+                            id="new-workspace-name"
+                            name="name"
+                            placeholder="Studio Nova"
+                            autoFocus
+                            value={workspaceForm.data.name}
+                            onChange={(event) =>
+                                workspaceForm.setData(
+                                    "name",
+                                    event.target.value,
+                                )
+                            }
+                            aria-invalid={workspaceForm.errors.name ? true : undefined}
+                        />
+                        {workspaceForm.errors.name ? (
+                            <p className="text-sm text-destructive">
+                                {workspaceForm.errors.name}
+                            </p>
+                        ) : null}
+                    </div>
+                </FormDialog>
+            ) : null}
         </>
     );
 }
