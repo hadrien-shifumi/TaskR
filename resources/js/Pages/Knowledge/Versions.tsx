@@ -169,7 +169,6 @@ export default function KnowledgeVersions() {
         <AppLayout
             title={t('knowledge.versions.title')}
             subtitle={workspace?.name}
-            wide
             actions={
                 <Button
                     size="sm"

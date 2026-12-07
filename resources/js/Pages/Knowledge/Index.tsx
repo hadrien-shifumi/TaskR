@@ -720,7 +720,6 @@ export default function KnowledgeIndex() {
         <AppLayout
             title={t('knowledge.title')}
             subtitle={workspace?.name}
-            wide
             actions={
                 <>
                     {exportProject ? (
