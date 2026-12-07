@@ -47,6 +47,8 @@ interface AppLayoutProps {
     actions?: ReactNode;
     /** Constrains the page body to the narrow reading width (settings). */
     narrow?: boolean;
+    /** Widens the page body past the default cap (sidebar + content pages). */
+    wide?: boolean;
     children: ReactNode;
 }
 
@@ -437,6 +439,7 @@ export default function AppLayout({
     leading,
     actions,
     narrow,
+    wide,
     children,
 }: AppLayoutProps) {
     const { auth } = usePage<PageSharedProps>().props;
@@ -547,7 +550,7 @@ export default function AppLayout({
                 ) : null}
 
                 <main
-                    className={`mx-auto w-full pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-7 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:pl-[max(1.75rem,env(safe-area-inset-left))] lg:pr-[max(1.75rem,env(safe-area-inset-right))] lg:pt-[max(1.75rem,env(safe-area-inset-top))] lg:pb-[max(1.75rem,env(safe-area-inset-bottom))] ${narrow ? "max-w-[1060px]" : "max-w-[1280px]"}`}
+                    className={`mx-auto w-full pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-7 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:pl-[max(1.75rem,env(safe-area-inset-left))] lg:pr-[max(1.75rem,env(safe-area-inset-right))] lg:pt-[max(1.75rem,env(safe-area-inset-top))] lg:pb-[max(1.75rem,env(safe-area-inset-bottom))] ${narrow ? "max-w-[1060px]" : wide ? "max-w-[1440px]" : "max-w-[1280px]"}`}
                 >
                     {children}
                 </main>

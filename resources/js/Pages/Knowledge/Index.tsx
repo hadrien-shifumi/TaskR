@@ -720,6 +720,7 @@ export default function KnowledgeIndex() {
         <AppLayout
             title={t('knowledge.title')}
             subtitle={workspace?.name}
+            wide
             actions={
                 <>
                     {exportProject ? (
@@ -768,7 +769,7 @@ export default function KnowledgeIndex() {
                 </Banner>
             ) : null}
 
-            <div className="grid items-start gap-6 lg:grid-cols-[16rem_1fr]">
+            <div className="grid items-start gap-6 lg:grid-cols-[22rem_1fr]">
                 <KnowledgeSidebar
                     pages={pages}
                     projects={projects}

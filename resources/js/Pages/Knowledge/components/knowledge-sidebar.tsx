@@ -11,9 +11,10 @@ import {
     Plus,
     type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 export interface PageRef {
     id: string;
@@ -167,6 +168,24 @@ function TreeRow({
     const isDragging = move?.draggingId === node.id;
     const isDropTarget = move?.dropTargetId === node.id;
 
+    // The row truncates long titles to keep the tree compact; measure the
+    // overflow so the hover tooltip surfaces the full title exactly when the
+    // visible one is clipped. Re-checked on resize (the tree reflows).
+    const titleRef = useRef<HTMLAnchorElement>(null);
+    const [titleClipped, setTitleClipped] = useState(false);
+
+    useEffect(() => {
+        const element = titleRef.current;
+        if (element === null) {
+            return;
+        }
+        const measure = () => setTitleClipped(element.scrollWidth > element.clientWidth);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [node.title]);
+
     return (
         <>
             <div
@@ -217,18 +236,29 @@ function TreeRow({
                 ) : (
                     <span className="size-4.5 shrink-0" aria-hidden />
                 )}
-                <Link
-                    href={
-                        projectFilter
-                            ? route('knowledge.show', { page: node.id, project: projectFilter })
-                            : route('knowledge.show', node.id)
-                    }
-                    draggable={false}
-                    aria-current={node.id === selectedId ? 'page' : undefined}
-                    className="min-w-0 flex-1 truncate rounded-lg px-2 py-1.75 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground"
-                >
-                    {node.title}
-                </Link>
+                <Tooltip>
+                    <TooltipTrigger
+                        // No tooltip for titles that fit: the popup would just
+                        // echo what is already readable.
+                        disabled={!titleClipped}
+                        render={
+                            <Link
+                                ref={titleRef}
+                                href={
+                                    projectFilter
+                                        ? route('knowledge.show', { page: node.id, project: projectFilter })
+                                        : route('knowledge.show', node.id)
+                                }
+                                draggable={false}
+                                aria-current={node.id === selectedId ? 'page' : undefined}
+                                className="min-w-0 flex-1 truncate rounded-lg px-2 py-1.75 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+                            >
+                                {node.title}
+                            </Link>
+                        }
+                    />
+                    <TooltipContent className="max-w-md">{node.title}</TooltipContent>
+                </Tooltip>
             </div>
             {hasChildren && isOpen
                 ? node.children.map((child) => (
@@ -497,72 +527,74 @@ export function KnowledgeSidebar({
                     />
                 </div>
             ) : null}
-            <nav
-                aria-label={t('knowledge.treeAria')}
-                className="flex flex-col gap-3 overflow-y-auto px-3 py-3 lg:max-h-[calc(100dvh-13rem)]"
-            >
-                {!scopeActive ? (
-                    <div className="flex flex-col items-center gap-1.5 px-2 py-6 text-center">
-                        <FolderSearch className="size-8 text-muted-foreground/50" aria-hidden />
-                        <p className="text-sm font-medium">{t('knowledge.noScope')}</p>
-                        <p className="text-sm text-muted-foreground">{t('knowledge.noScopeHint')}</p>
-                        {createCta}
-                    </div>
-                ) : (
-                    <>
-                        <SidebarSection
-                            label={t('knowledge.crossWorkspace')}
-                            icon={Globe}
-                            trees={crossWorkspaceTrees}
-                            selectedId={selectedId}
-                            projectFilter={projectFilter}
-                            expanded={expanded}
-                            onToggle={toggle}
-                            onCreatePageInProject={onCreatePageInProject}
-                            sectionProjectId={null}
-                            move={move}
-                        />
-                        {projects.map((project) => (
+            <TooltipProvider delay={300}>
+                <nav
+                    aria-label={t('knowledge.treeAria')}
+                    className="flex flex-col gap-3 overflow-y-auto px-3 py-3 lg:max-h-[calc(100dvh-13rem)]"
+                >
+                    {!scopeActive ? (
+                        <div className="flex flex-col items-center gap-1.5 px-2 py-6 text-center">
+                            <FolderSearch className="size-8 text-muted-foreground/50" aria-hidden />
+                            <p className="text-sm font-medium">{t('knowledge.noScope')}</p>
+                            <p className="text-sm text-muted-foreground">{t('knowledge.noScopeHint')}</p>
+                            {createCta}
+                        </div>
+                    ) : (
+                        <>
                             <SidebarSection
-                                key={project.id}
-                                label={project.name}
-                                icon={Folder}
-                                trees={trees.filter((node) => node.projectId === project.id)}
+                                label={t('knowledge.crossWorkspace')}
+                                icon={Globe}
+                                trees={crossWorkspaceTrees}
                                 selectedId={selectedId}
                                 projectFilter={projectFilter}
                                 expanded={expanded}
                                 onToggle={toggle}
                                 onCreatePageInProject={onCreatePageInProject}
-                                sectionProjectId={project.id}
+                                sectionProjectId={null}
                                 move={move}
                             />
-                        ))}
-                        {pages.length === 0 ? (
-                            <div className="flex flex-col items-center gap-1.5 px-2 py-6 text-center">
-                                <BookOpen className="size-8 text-muted-foreground/50" aria-hidden />
-                                <p className="text-sm font-medium">{t('knowledge.noPages')}</p>
-                                <p className="text-sm text-muted-foreground">
-                                    {t('knowledge.noPagesHint')}
-                                </p>
-                                {createCta}
-                            </div>
-                        ) : (
-                            !sectionVisible && (
+                            {projects.map((project) => (
+                                <SidebarSection
+                                    key={project.id}
+                                    label={project.name}
+                                    icon={Folder}
+                                    trees={trees.filter((node) => node.projectId === project.id)}
+                                    selectedId={selectedId}
+                                    projectFilter={projectFilter}
+                                    expanded={expanded}
+                                    onToggle={toggle}
+                                    onCreatePageInProject={onCreatePageInProject}
+                                    sectionProjectId={project.id}
+                                    move={move}
+                                />
+                            ))}
+                            {pages.length === 0 ? (
                                 <div className="flex flex-col items-center gap-1.5 px-2 py-6 text-center">
-                                    <Folder className="size-8 text-muted-foreground/50" aria-hidden />
-                                    <p className="text-sm font-medium">
-                                        {t('knowledge.noPagesInProject', { project: filteredProjectName })}
-                                    </p>
+                                    <BookOpen className="size-8 text-muted-foreground/50" aria-hidden />
+                                    <p className="text-sm font-medium">{t('knowledge.noPages')}</p>
                                     <p className="text-sm text-muted-foreground">
-                                        {t('knowledge.noPagesInProjectHint')}
+                                        {t('knowledge.noPagesHint')}
                                     </p>
                                     {createCta}
                                 </div>
-                            )
-                        )}
-                    </>
-                )}
-            </nav>
+                            ) : (
+                                !sectionVisible && (
+                                    <div className="flex flex-col items-center gap-1.5 px-2 py-6 text-center">
+                                        <Folder className="size-8 text-muted-foreground/50" aria-hidden />
+                                        <p className="text-sm font-medium">
+                                            {t('knowledge.noPagesInProject', { project: filteredProjectName })}
+                                        </p>
+                                        <p className="text-sm text-muted-foreground">
+                                            {t('knowledge.noPagesInProjectHint')}
+                                        </p>
+                                        {createCta}
+                                    </div>
+                                )
+                            )}
+                        </>
+                    )}
+                </nav>
+            </TooltipProvider>
         </aside>
     );
 }

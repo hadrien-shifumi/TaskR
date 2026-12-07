@@ -380,3 +380,38 @@ it('shows word count and reading time under the article', function () {
 
     $browser->assertNoSmoke();
 });
+
+it('reveals a clipped tree title in a tooltip on hover', function () {
+    Queue::fake();
+    [$owner, $workspace] = setupBrowserWorkspace();
+    app(WorkspaceContext::class)->set($workspace);
+
+    $project = CreateProject::run($workspace, $owner, ['name' => 'Alpha']);
+    $clipped = CreateKnowledgePage::run($workspace, $owner, [
+        'title' => 'Titre volontairement trop long pour tenir dans arborescence latérale de la base de connaissances',
+        'body' => 'Corps.',
+        'project_id' => $project->id,
+    ]);
+    $fitting = CreateKnowledgePage::run($workspace, $owner, [
+        'title' => 'Guide',
+        'body' => 'Corps.',
+        'project_id' => $project->id,
+    ]);
+
+    $this->actingAs($owner);
+
+    $browser = visit('/knowledge?project='.$project->id);
+
+    // A title that fits opens no tooltip — the popup would just echo what
+    // is already readable.
+    $browser->hover('[data-test="knowledge-tree-row-'.$fitting->id.'"] a');
+    $browser->wait(0.5);
+    $browser->assertNotPresent('[data-slot="tooltip-content"]');
+
+    // A clipped title reveals the full one on hover.
+    $browser->hover('[data-test="knowledge-tree-row-'.$clipped->id.'"] a');
+    $browser->wait(0.5);
+    $browser->assertSeeIn('[data-slot="tooltip-content"]', $clipped->title);
+
+    $browser->assertNoSmoke();
+});
