@@ -155,25 +155,29 @@ class ShowIssuesPage
     {
         $workspace = app(WorkspaceContext::class)->getOrFail();
 
+        // Every query parameter passes an IssueFilterSanitizer helper here:
+        // handle() never sees raw request input, and the filters payload
+        // carries sanitized values only (shared with CreateSavedView, so a
+        // saved view behaves exactly like the URL it was saved from).
         $filters = [
-            'view' => $request->query('view'),
-            'project' => $request->query('project'),
+            'view' => IssueFilterSanitizer::view($request->query('view')),
+            'project' => IssueFilterSanitizer::ulid($request->query('project')),
             'status' => IssueFilterSanitizer::ulid($request->query('status')),
             'milestone' => IssueFilterSanitizer::ulid($request->query('milestone')),
-            'category' => $request->query('category'),
-            'priority' => $request->query('priority'),
+            'category' => IssueFilterSanitizer::category($request->query('category')),
+            'priority' => IssueFilterSanitizer::priority($request->query('priority')),
             'label' => IssueFilterSanitizer::labels($request->query('label')),
-            'assignee' => $request->query('assignee'),
-            'overdue' => $request->query('overdue'),
-            'blocked' => $request->query('blocked'),
+            'assignee' => IssueFilterSanitizer::positiveInt($request->query('assignee')),
+            'overdue' => IssueFilterSanitizer::flag($request->query('overdue')),
+            'blocked' => IssueFilterSanitizer::flag($request->query('blocked')),
             'due_before' => IssueFilterSanitizer::date($request->query('due_before')),
             'due_after' => IssueFilterSanitizer::date($request->query('due_after')),
-            'q' => $request->query('q'),
+            'q' => IssueFilterSanitizer::search($request->query('q')),
             'sort' => IssueFilterSanitizer::sort($request->query('sort')),
             'dir' => IssueFilterSanitizer::direction($request->query('dir')),
         ];
 
-        $data = $this->handle($workspace, $filters, $request->user(), $this->sanitizePage($request->query('page')));
+        $data = $this->handle($workspace, $filters, $request->user(), IssueFilterSanitizer::page($request->query('page')));
 
         // The kanban boards ride a deferred prop: the page shell renders
         // immediately and the client fetches the boards in a parallel
@@ -212,19 +216,6 @@ class ShowIssuesPage
             ->all();
 
         return $responder->toResponse($request, $data);
-    }
-
-    /**
-     * Normalize the page number read from the query string. Anything that is
-     * not a positive integer falls back to the first page.
-     */
-    private function sanitizePage(mixed $value): int
-    {
-        if (! is_string($value) || preg_match('/^\d+$/', trim($value)) !== 1) {
-            return 1;
-        }
-
-        return max(1, (int) trim($value));
     }
 
     /**

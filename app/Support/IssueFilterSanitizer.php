@@ -23,6 +23,17 @@ class IssueFilterSanitizer
     public const SORT_KEYS = ['created', 'priority', 'due_date', 'status', 'project'];
 
     /**
+     * Normalize the view-mode parameter: the page implements exactly two
+     * views, anything else is ignored silently — the list view applies.
+     */
+    public static function view(mixed $value): ?string
+    {
+        return is_string($value) && in_array($value, ['list', 'kanban'], true)
+            ? $value
+            : null;
+    }
+
+    /**
      * Normalize the sort key. Unknown keys are ignored silently — the
      * default order applies.
      */
@@ -65,6 +76,19 @@ class IssueFilterSanitizer
         $value = trim((string) $value);
 
         return preg_match('/^\d+$/', $value) === 1 ? $value : null;
+    }
+
+    /**
+     * Normalize a 1-based page number: anything that is not a positive
+     * integer falls back to the first page.
+     */
+    public static function page(mixed $value): int
+    {
+        if (! is_string($value) || preg_match('/^\d+$/', trim($value)) !== 1) {
+            return 1;
+        }
+
+        return max(1, (int) trim($value));
     }
 
     /**

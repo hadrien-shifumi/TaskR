@@ -288,4 +288,50 @@ class ProjectArchivesFilterTest extends TestCase
                     ->where('issues.0.id', $issue->id)
             );
     }
+
+    public function test_archives_view_ignores_malformed_filter_values(): void
+    {
+        [$owner, $workspace, $project] = $this->setupWorkspace();
+        $issue = $this->createIssue($workspace, $project, StatusCategory::Done);
+        $issue->update(['archived_at' => '2026-10-22 10:00:00']);
+
+        // Malformed and unknown filter values are ignored silently: the
+        // full archive stays whole, and no malformed value rides the
+        // filters payload (array<string, string> shape preserved).
+        $this->actingAs($owner)
+            ->get("/projects/{$project->id}/archives?status[]=abc&priority=nope&assignee[]=x&archived_from=not-a-date&archived_to=2026-99-99")
+            ->assertOk()
+            ->assertInertia(
+                fn (AssertableInertia $page) => $page
+                    ->has('issues', 1)
+                    ->where('issues.0.id', $issue->id)
+                    ->where('filters', [
+                        'status' => '',
+                        'priority' => '',
+                        'assignee' => '',
+                        'archivedFrom' => '',
+                        'archivedTo' => '',
+                    ])
+            );
+    }
+
+    public function test_archives_view_ignores_invalid_page_values(): void
+    {
+        [$owner, $workspace, $project] = $this->setupWorkspace();
+        $issue = $this->createIssue($workspace, $project, StatusCategory::Done);
+        $issue->update(['archived_at' => now()]);
+
+        // A page that is not a positive integer falls back to the first
+        // page — never a negative offset, never an empty shell.
+        foreach (['abc', '0', '-1'] as $page) {
+            $this->actingAs($owner)
+                ->get("/projects/{$project->id}/archives?page={$page}")
+                ->assertOk()
+                ->assertInertia(
+                    fn (AssertableInertia $assertion) => $assertion
+                        ->where('pagination.currentPage', 1)
+                        ->has('issues', 1)
+                );
+        }
+    }
 }

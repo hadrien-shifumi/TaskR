@@ -11,6 +11,7 @@ use App\Presenters\Issues\IssuePresenter;
 use App\Presenters\Projects\ProjectMemberPresenter;
 use App\Presenters\Statuses\StatusPresenter;
 use App\Responders\Projects\ProjectArchivesResponder;
+use App\Support\IssueFilterSanitizer;
 use App\Support\WorkspaceContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -36,7 +37,7 @@ class ShowProjectArchives
      * management action — the payload exposes the flag so the view can
      * render the button.
      *
-     * @param  array<string, string>  $filters  status|priority|assignee|archived_from|archived_to
+     * @param  array<string, string|null>  $filters  status|priority|assignee|archived_from|archived_to
      * @return array{project: array<string, mixed>, issues: array<int, array<string, mixed>>, pagination: array<string, int|null>, filters: array<string, string>, statuses: array<int, array<string, mixed>>, members: array<int, array<string, mixed>>, canUnarchive: bool}
      */
     public function handle(Project $project, array $filters = [], int $page = 1, ?User $user = null): array
@@ -102,7 +103,7 @@ class ShowProjectArchives
 
     /**
      * @param  Builder<Issue>|HasMany<Issue, Project>  $query
-     * @param  array<string, string>  $filters
+     * @param  array<string, string|null>  $filters
      */
     private function applyFilters(Builder|HasMany $query, array $filters): void
     {
@@ -132,13 +133,16 @@ class ShowProjectArchives
 
     public function asController(Request $request, Project $project, ProjectArchivesResponder $responder): Response
     {
+        // Every query parameter passes an IssueFilterSanitizer helper here:
+        // handle() never sees raw request input, and the filters payload
+        // carries sanitized values only.
         $data = $this->handle($project, [
-            'status' => $request->query('status', ''),
-            'priority' => $request->query('priority', ''),
-            'assignee' => $request->query('assignee', ''),
-            'archived_from' => $request->query('archived_from', ''),
-            'archived_to' => $request->query('archived_to', ''),
-        ], (int) $request->query('page', 1), $request->user());
+            'status' => IssueFilterSanitizer::ulid($request->query('status')),
+            'priority' => IssueFilterSanitizer::priority($request->query('priority')),
+            'assignee' => IssueFilterSanitizer::positiveInt($request->query('assignee')),
+            'archived_from' => IssueFilterSanitizer::date($request->query('archived_from')),
+            'archived_to' => IssueFilterSanitizer::date($request->query('archived_to')),
+        ], IssueFilterSanitizer::page($request->query('page')), $request->user());
 
         return $responder->toResponse($request, $data);
     }
