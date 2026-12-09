@@ -24,9 +24,6 @@ it('shows the project health overview badge and the health page indicators', fun
     $page->assertSee('Issues distribution')
         ->assertSee('Late issues in this project');
 
-    // The intro states the indicators are derived, never hand-entered.
-    $page->assertSee('All indicators below are calculated from the issues');
-
     // Pagebar meta: the target date is passed.
     $page->assertSeeIn('@pagebar-meta', 'target:')
         ->assertSeeIn('@pagebar-meta', 'overdue');

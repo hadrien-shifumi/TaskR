@@ -487,7 +487,6 @@ const en = {
 
     projectHealth: {
         headTitle: "Health — {{name}}",
-        intro: "All indicators below are calculated from the issues — nothing is entered by hand.",
         memberIntro: "Your workload on this project, calculated from your assigned issues.",
         statCompleted: "Completed",
         statCompletedHint: "{{done}} done + {{cancelled}} cancelled of {{total}} issues",

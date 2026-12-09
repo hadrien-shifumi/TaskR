@@ -489,7 +489,6 @@ const fr: typeof en = {
 
     projectHealth: {
         headTitle: "Santé — {{name}}",
-        intro: "Tous les indicateurs ci-dessous sont calculés à partir des tickets — rien n'est saisi à la main.",
         memberIntro: "Votre charge de travail sur ce projet, calculée à partir de vos tickets assignés.",
         statCompleted: "Terminé",
         statCompletedHint: "{{done}} terminés + {{cancelled}} annulés sur {{total}} tickets",

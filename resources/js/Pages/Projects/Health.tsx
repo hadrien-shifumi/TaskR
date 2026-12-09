@@ -245,7 +245,7 @@ export default function Health() {
 
             <p className="mb-5 max-w-[62ch] text-[15px] text-muted-foreground">
                 {project.description ? `${project.description} ` : null}
-                {canSeeGlobalKpis ? t('projectHealth.intro') : t('projectHealth.memberIntro')}
+                {canSeeGlobalKpis ? null : t('projectHealth.memberIntro')}
             </p>
 
             {/* ── Member view: only "My workload" ── */}
