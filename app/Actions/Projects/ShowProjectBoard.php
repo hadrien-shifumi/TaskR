@@ -150,7 +150,7 @@ class ShowProjectBoard
             $project,
             $request->boolean('parents'),
             [
-                'assignee' => $request->query('assignee'),
+                'assignee' => IssueFilterSanitizer::positiveInt($request->query('assignee')),
                 'q' => IssueFilterSanitizer::search($request->query('q')),
             ],
             $request->user(),

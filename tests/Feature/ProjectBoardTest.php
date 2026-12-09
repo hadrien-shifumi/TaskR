@@ -329,4 +329,56 @@ class ProjectBoardTest extends TestCase
                 ->where('members.0.id', $owner->id)
                 ->has('templates', 0));
     }
+
+    public function test_board_filters_issues_by_assignee(): void
+    {
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+
+        $teammate = User::factory()->create();
+        $assigned = CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [
+            'project_id' => $project->id,
+            'title' => 'Assigned',
+            'status_id' => $statuses['backlog']->id,
+        ]);
+        $assigned->assignees()->attach($teammate);
+        $this->createIssue($project, $statuses['backlog'], 'Unassigned');
+
+        $this->actingAs($owner)
+            ->get(route('projects.board', [$project->id, 'assignee' => (string) $teammate->id]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.assignee', (string) $teammate->id)
+                ->has('columns.0.issues', 1)
+                ->where('columns.0.issues.0.title', 'Assigned'));
+    }
+
+    public function test_board_ignores_a_non_numeric_assignee_filter(): void
+    {
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+        $this->createIssue($project, $statuses['backlog'], 'B1');
+
+        // A non-numeric assignee is ignored silently: the board stays whole,
+        // and the malformed value never rides the filters payload.
+        $this->actingAs($owner)
+            ->get(route('projects.board', [$project->id, 'assignee' => 'abc']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters', [])
+                ->has('columns.0.issues', 1));
+    }
+
+    public function test_board_ignores_a_malformed_assignee_filter(): void
+    {
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+        $this->createIssue($project, $statuses['backlog'], 'B1');
+
+        // An array-valued assignee param is malformed input: it must not
+        // leak into the filters payload, nor filter the board.
+        $this->actingAs($owner)
+            ->get(route('projects.board', [$project->id, 'assignee' => ['abc']]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters', [])
+                ->has('columns.0.issues', 1));
+    }
 }
