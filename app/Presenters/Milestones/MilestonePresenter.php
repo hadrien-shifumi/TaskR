@@ -89,7 +89,10 @@ class MilestonePresenter
             ...self::card($milestone),
             'parent' => $parent !== null ? ['id' => $parent->id, 'title' => $parent->title] : null,
             'children' => collect($children)->map(fn (Milestone $child) => self::card($child))->values()->all(),
-            'issues' => collect($issues)->map(fn (Issue $issue) => IssuePresenter::card($issue))->values()->all(),
+            'issues' => collect($issues)
+                ->map(fn (Issue $issue) => [...IssuePresenter::card($issue), 'parentId' => $issue->parent_id])
+                ->values()
+                ->all(),
         ];
     }
 }

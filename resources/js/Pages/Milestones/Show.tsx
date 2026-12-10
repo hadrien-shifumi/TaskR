@@ -17,7 +17,7 @@ import {
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { formatDate } from '@/lib/format-date';
-import { ArrowLeft, MoreHorizontal } from 'lucide-react';
+import { ArrowLeft, CornerDownRight, MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MilestoneCard } from '@/types';
@@ -26,8 +26,36 @@ import type { IssueRow } from '@/Pages/Issues/Index/types';
 type MilestoneDetail = MilestoneCard & {
     parent: { id: string; title: string } | null;
     children: MilestoneCard[];
-    issues: IssueRow[];
+    issues: MilestoneIssue[];
 };
+
+type MilestoneIssue = IssueRow & { parentId: string | null };
+
+/**
+ * Flatten the milestone issues into a depth-first tree: a child is listed
+ * right under its parent; an issue whose parent sits outside the
+ * milestone is a root.
+ */
+function issueTree(issues: MilestoneIssue[]): { issue: MilestoneIssue; depth: number }[] {
+    const ids = new Set(issues.map((issue) => issue.id));
+    const byParent = new Map<string | null, MilestoneIssue[]>();
+
+    for (const issue of issues) {
+        const key = issue.parentId !== null && ids.has(issue.parentId) ? issue.parentId : null;
+        byParent.set(key, [...(byParent.get(key) ?? []), issue]);
+    }
+
+    const rows: { issue: MilestoneIssue; depth: number }[] = [];
+    const walk = (parentId: string | null, depth: number) => {
+        for (const issue of byParent.get(parentId) ?? []) {
+            rows.push({ issue, depth });
+            walk(issue.id, depth + 1);
+        }
+    };
+    walk(null, 0);
+
+    return rows;
+}
 
 type PageProps = {
     milestone: MilestoneDetail;
@@ -170,12 +198,16 @@ export default function Show() {
                     <h2 className="mb-3 text-base font-semibold">{t('milestones.issues')}</h2>
                     {milestone.issues.length > 0 ? (
                         <ul className="overflow-hidden rounded-xl border bg-card divide-y" data-test="milestone-issues">
-                            {milestone.issues.map((issue) => (
-                                <li key={issue.id}>
+                            {issueTree(milestone.issues).map(({ issue, depth }) => (
+                                <li key={issue.id} data-depth={depth}>
                                     <Link
                                         href={route('issues.show', issue.id)}
-                                        className="flex flex-wrap items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-accent/40"
+                                        className="flex flex-wrap items-center gap-2.5 py-2.5 pr-4 text-sm hover:bg-accent/40"
+                                        style={{ paddingLeft: `${1 + depth * 1.5}rem` }}
                                     >
+                                        {depth > 0 ? (
+                                            <CornerDownRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                                        ) : null}
                                         <span className="min-w-0 flex-1 truncate font-medium">{issue.title}</span>
                                         <PriorityBadge priority={issue.priority} />
                                         <StatusBadge name={issue.status.name} category={issue.status.category} />

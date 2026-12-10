@@ -724,4 +724,45 @@ class IssueMilestoneTest extends TestCase
             $milestone->id => 1,
         ]], $detail['descendants']);
     }
+
+    public function test_child_inherits_the_milestone_of_its_parent(): void
+    {
+        [$owner, $workspace, $project, $parent, $milestone] = $this->setupIssueAndMilestone();
+        SetIssueMilestone::run($parent, $milestone->id, $owner);
+        $child = CreateIssue::run($workspace, ['project_id' => $project->id, 'title' => 'Enfant']);
+
+        $this->actingAs($owner)
+            ->post(route('issues.parent', $child), ['parent_id' => $parent->id])
+            ->assertRedirect();
+
+        $this->assertSame($milestone->id, $child->refresh()->milestone_id);
+        $this->assertTrue(AuditEvent::query()
+            ->where('issue_id', $child->id)
+            ->where('type', 'issue.milestone_set')
+            ->exists());
+    }
+
+    public function test_child_keeps_its_own_milestone_when_attached_to_a_parent(): void
+    {
+        [$owner, $workspace, $project, $parent, $milestone] = $this->setupIssueAndMilestone();
+        SetIssueMilestone::run($parent, $milestone->id, $owner);
+        $other = CreateMilestone::run($project, ['title' => 'V2'], $owner);
+        $child = CreateIssue::run($workspace, ['project_id' => $project->id, 'title' => 'Enfant', 'milestone_id' => $other->id]);
+
+        SetIssueParent::run($child, $parent->id, $owner);
+
+        $this->assertSame($other->id, $child->refresh()->milestone_id);
+    }
+
+    public function test_child_of_another_project_does_not_inherit_the_milestone(): void
+    {
+        [$owner, $workspace, , $parent, $milestone] = $this->setupIssueAndMilestone();
+        SetIssueMilestone::run($parent, $milestone->id, $owner);
+        $otherProject = CreateProject::run($workspace, $owner, ['name' => 'Autre']);
+        $child = CreateIssue::run($workspace, ['project_id' => $otherProject->id, 'title' => 'Enfant']);
+
+        SetIssueParent::run($child, $parent->id, $owner);
+
+        $this->assertNull($child->refresh()->milestone_id);
+    }
 }

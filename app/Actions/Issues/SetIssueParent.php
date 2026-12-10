@@ -4,6 +4,7 @@ namespace App\Actions\Issues;
 
 use App\Actions\Audit\RecordActivity;
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
+use App\Actions\Milestones\SetIssueMilestone;
 use App\Enums\AuditEventType;
 use App\Models\Issue;
 use App\Models\User;
@@ -82,6 +83,8 @@ class SetIssueParent
             RecordActivity::run(AuditEventType::IssueParentSet, $issue, $user, [
                 'parent_id' => ['before' => $beforeParentId, 'after' => $parentId],
             ]);
+
+            $this->inheritParentMilestone($issue, $parent, $user);
         } elseif ($parentId === null && $beforeParentId !== null) {
             RecordActivity::run(AuditEventType::IssueParentRemoved, $issue, $user, [
                 'parent_id' => ['before' => $beforeParentId, 'after' => null],
@@ -89,6 +92,22 @@ class SetIssueParent
         }
 
         return $issue->refresh();
+    }
+
+    /**
+     * A child of a parent sitting in a milestone joins that milestone,
+     * unless it already carries its own or lives in another project
+     * (a milestone belongs to a single project).
+     */
+    private function inheritParentMilestone(Issue $issue, Issue $parent, ?User $user): void
+    {
+        if ($parent->milestone_id === null
+            || $issue->milestone_id !== null
+            || $parent->project_id !== $issue->project_id) {
+            return;
+        }
+
+        SetIssueMilestone::run($issue, $parent->milestone_id, $user);
     }
 
     public function asController(ActionRequest $request, Issue $issue, IssueRedirectResponder $responder): RedirectResponse

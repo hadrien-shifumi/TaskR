@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\Issues\ArchiveIssue;
 use App\Actions\Issues\CreateIssue;
+use App\Actions\Issues\SetIssueParent;
 use App\Actions\Milestones\CreateMilestone;
 use App\Actions\Milestones\SetIssueMilestone;
 use App\Actions\Milestones\SetMilestoneParent;
@@ -296,5 +297,22 @@ class MilestonePageTest extends TestCase
             ->assertJsonPath('milestones.1.totalIssues', 3)
             ->assertJsonPath('milestones.1.doneIssues', 1)
             ->assertJsonPath('milestones.1.cancelledIssues', 1);
+    }
+
+    public function test_milestones_show_page_exposes_the_parent_of_each_issue(): void
+    {
+        [$owner, $workspace, $project, $milestone] = $this->setupTree();
+        $parent = $milestone->issues()->orderBy('created_at')->firstOrFail();
+        $child = CreateIssue::run($workspace, ['project_id' => $project->id, 'title' => 'Enfant']);
+        SetIssueParent::run($child, $parent->id, $owner);
+
+        $this->actingAs($owner)
+            ->get(route('milestones.show', $milestone))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('milestone.issues', 3)
+                ->where('milestone.issues.0.parentId', null)
+                ->where('milestone.issues.2.id', $child->id)
+                ->where('milestone.issues.2.parentId', $parent->id));
     }
 }
