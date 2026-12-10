@@ -22,7 +22,7 @@ export default function General() {
     };
 
     return (
-        <AppLayout title={t('settings.pageTitle')} subtitle={workspace?.name} narrow>
+        <AppLayout title={t('settings.pageTitle')} subtitle={workspace?.name}>
             <SettingsShell
                 title={t('settings.generalTitle')}
                 description={t('settings.generalDescription')}

@@ -80,7 +80,7 @@ export default function Tokens() {
     };
 
     return (
-        <AppLayout title={t('settings.pageTitle')} subtitle={workspace?.name} narrow>
+        <AppLayout title={t('settings.pageTitle')} subtitle={workspace?.name}>
             <SettingsShell
                 title={t('settings.sections.tokens')}
                 description={t('tokensPage.description')}

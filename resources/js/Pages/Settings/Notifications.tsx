@@ -43,7 +43,7 @@ export default function Notifications() {
     };
 
     return (
-        <AppLayout title={t('settings.pageTitle')} subtitle={workspace?.name} narrow>
+        <AppLayout title={t('settings.pageTitle')} subtitle={workspace?.name}>
             <SettingsShell
                 title={t('settings.sections.notifications')}
                 description={t('notificationsPage.description')}

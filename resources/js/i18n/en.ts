@@ -541,6 +541,8 @@ const en = {
         trendsMoved: "Moved",
         trendsJournalSince:
             "Closed and moved are tracked since {{date}} (activity journal introduction): before that, days read as zero.",
+        issuesByType: "Issues by type",
+        issuesByTypeEmpty: "No issues",
         export: {
             button: "Export time",
             title: "Export time entries",

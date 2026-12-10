@@ -26,7 +26,7 @@ export default function Account() {
     };
 
     return (
-        <AppLayout title={t('settings.sections.account')} narrow>
+        <AppLayout title={t('settings.sections.account')}>
             <SettingsShell
                 title={t('settings.sections.account')}
                 description={t('accountPage.description')}

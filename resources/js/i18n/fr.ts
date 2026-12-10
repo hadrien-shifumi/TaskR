@@ -544,6 +544,8 @@ const fr: typeof en = {
         trendsMoved: "Déplacés",
         trendsJournalSince:
             "Fermés et déplacés sont suivis depuis le {{date}} (mise en place du journal d'activité) : avant, chaque jour vaut zéro.",
+        issuesByType: "Tickets par type",
+        issuesByTypeEmpty: "Aucun ticket",
         export: {
             button: "Exporter le temps",
             title: "Exporter les saisies de temps",

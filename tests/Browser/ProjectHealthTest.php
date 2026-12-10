@@ -165,12 +165,65 @@ it('shows the daily trend chart with its period selector', function () {
     // carries them on the last day of the window.
     $page->assertVisible('@trends-chart');
 
+    // The chart actually draws: the SVG surface inside the pane (role
+    // "application", the legend icons carry their own surfaces) and one
+    // curve per series (opened / closed / moved) — recharts renders nothing
+    // when the container size is never reported.
+    $page->assertVisible('[data-test="trends-chart"] svg.recharts-surface[role="application"]')
+        ->assertCount('[data-test="trends-chart"] .recharts-line-curve', 3);
+
     // Switching the period recomputes the series server-side and updates
     // the selector label in place.
     $page->click('@trends-period')
         ->click('[role="option"]:has-text("Last 90 days")')
         ->wait(1)
         ->assertSeeIn('@trends-period', 'Last 90 days');
+
+    $page->assertNoSmoke();
+});
+
+it('splits the trends card with an issues-by-type pie chart excluding cancelled', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    $project = seedProjectWithHealth($workspace, $owner);
+    $this->actingAs($owner);
+
+    $page = visit('/projects/'.$project->id.'/health');
+
+    // The trends card splits vertically: the line chart keeps its pane, the
+    // pie chart renders beside it with the visible categories only.
+    $page->assertVisible('@trends')
+        ->assertVisible('@trends-chart')
+        ->assertVisible('@trends-type-chart');
+
+    // The pie actually draws its three visible slices (backlog / in progress /
+    // done — cancelled excluded): recharts 3 renders no SVG at all when the
+    // chart never reports a container size.
+    $page->assertCount('[data-test="trends-type-chart"] .recharts-pie-sector', 3);
+
+    // Seeded distribution: 3 backlog, 2 in progress, 4 done — the pie legend
+    // carries the same counts.
+    $page->assertSeeIn('@pie-legend-backlog', '3')
+        ->assertSeeIn('@pie-legend-in_progress', '2')
+        ->assertSeeIn('@pie-legend-done', '4');
+
+    // The legend sits on a single horizontal row, mirroring the line chart's
+    // legend: every item shares the same vertical position.
+    $page->assertScript(
+        'Array.from(document.querySelectorAll(\'[data-test="trends-type-legend"] li\')).every((item) => item.offsetTop === document.querySelector(\'[data-test="trends-type-legend"] li\').offsetTop)',
+    );
+
+    // Cancelled tickets never appear in the pie (archived ones are already
+    // absent from the payload).
+    $page->assertDontSeeIn('@trends-type', 'Cancelled');
+
+    // The period selector still reloads the trends only: the pie is a
+    // current snapshot and survives the switch — sectors and all.
+    $page->click('@trends-period')
+        ->click('[role="option"]:has-text("Last 90 days")')
+        ->wait(1)
+        ->assertSeeIn('@trends-period', 'Last 90 days')
+        ->assertVisible('@trends-type-chart')
+        ->assertCount('[data-test="trends-type-chart"] .recharts-pie-sector', 3);
 
     $page->assertNoSmoke();
 });

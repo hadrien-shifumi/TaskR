@@ -164,7 +164,7 @@ export default function Members() {
     };
 
     return (
-        <AppLayout title={t('settings.pageTitle')} subtitle={workspace?.name} narrow>
+        <AppLayout title={t('settings.pageTitle')} subtitle={workspace?.name}>
             <SettingsShell
                 title={t('membersPage.title')}
                 description={t('membersPage.description')}

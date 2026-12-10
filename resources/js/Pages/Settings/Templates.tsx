@@ -159,7 +159,7 @@ export default function Templates() {
     );
 
     return (
-        <AppLayout title={t('settings.pageTitle')} subtitle={workspace?.name} narrow>
+        <AppLayout title={t('settings.pageTitle')} subtitle={workspace?.name}>
             <SettingsShell
                 title={t('settings.sections.templates')}
                 description={t('templatesPage.description')}

@@ -349,8 +349,14 @@ export default function Health() {
                                 </CardContent>
                             </Card>
 
-                            {/* Daily trend chart (opened / closed / moved) */}
-                            {trends ? <ProjectTrends projectId={project.id} trends={trends} /> : null}
+                            {/* Daily trend chart (opened / closed / moved) + issues-by-type pie */}
+                            {trends ? (
+                                <ProjectTrends
+                                    projectId={project.id}
+                                    trends={trends}
+                                    categories={health.issuesByCategory}
+                                />
+                            ) : null}
 
                             {/* Team workload table */}
                             {teamWorkload && teamWorkload.length > 0 ? (
