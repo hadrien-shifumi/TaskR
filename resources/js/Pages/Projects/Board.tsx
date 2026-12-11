@@ -27,7 +27,8 @@ import {
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Archive, ArrowLeft, ChevronDown, ChevronRight, CornerLeftUp, ListTree, MoveRight, Play, Plus, Rows3, Square, User } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
 import { CascadeMoveDialog, pendingDescendantsCount } from '@/components/cascade-move-dialog';
 import type { DescendantsSummary, HealthData, LabelRef, MilestoneOption, TimerState, UserRef } from '@/types';
@@ -109,6 +110,20 @@ const BoardCard = memo(function BoardCard({
     const isTiming = timedIssueIds.includes(issue.id);
     const progress = issue.childrenProgress;
     const isParent = progress.total > 0;
+    const titleRef = useRef<HTMLAnchorElement>(null);
+    const [titleClipped, setTitleClipped] = useState(false);
+
+    // The title is clamped to two lines: track whether it actually overflows
+    // (column width changes included) to enable the full-title tooltip.
+    useLayoutEffect(() => {
+        const element = titleRef.current;
+        if (!element) return;
+        const measure = () => setTitleClipped(element.scrollHeight > element.clientHeight + 1);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [issue.title]);
 
     return (
         <article
@@ -139,16 +154,27 @@ const BoardCard = memo(function BoardCard({
                 </Link>
             ) : null}
             <div className="flex items-start gap-2">
-                <Link
-                    href={buildIssueHref(issue.id)}
-                    className={`min-w-0 flex-1 text-[13.5px] leading-snug font-medium hover:text-primary ${
-                        column.category === 'cancelled'
-                            ? 'font-normal text-muted-foreground line-through'
-                            : ''
-                    }`}
-                >
-                    {issue.title}
-                </Link>
+                <Tooltip>
+                    <TooltipTrigger
+                        // Only clipped titles get the tooltip: a fitting one
+                        // would just echo what is already readable.
+                        disabled={!titleClipped}
+                        render={
+                            <Link
+                                ref={titleRef}
+                                href={buildIssueHref(issue.id)}
+                                className={`line-clamp-2 min-w-0 flex-1 text-[13.5px] leading-snug font-medium break-words hover:text-primary ${
+                                    column.category === 'cancelled'
+                                        ? 'font-normal text-muted-foreground line-through'
+                                        : ''
+                                }`}
+                            >
+                                {issue.title}
+                            </Link>
+                        }
+                    />
+                    <TooltipContent className="max-w-sm">{issue.title}</TooltipContent>
+                </Tooltip>
                 <button
                     type="button"
                     data-test={`board-card-timer-${issue.id}`}
@@ -469,7 +495,12 @@ export default function Board() {
         setDraggingId(null);
     };
 
-    const gridColumnsStyle = { gridTemplateColumns: `repeat(${columns.length}, minmax(232px, 1fr))` };
+    // Columns share the board width, between 232px and 320px each; the
+    // explicit min-width keeps long titles from stretching a column.
+    const gridColumnsStyle = {
+        gridTemplateColumns: `repeat(${columns.length}, minmax(232px, 320px))`,
+        minWidth: `calc(${columns.length} * 232px + ${Math.max(columns.length - 1, 0)} * 0.875rem)`,
+    };
 
     /** Drop target wiring; `dropKey` tells the outlined zone apart when a
      *  column is split across swimlanes. */
@@ -681,7 +712,7 @@ export default function Board() {
 
             <div className="flex min-h-[calc(100dvh-15rem)] flex-col overflow-x-auto pb-3">
                 {groupByParent ? (
-                    <div className="grid min-w-max flex-1 content-start gap-3.5" data-test="board-lanes">
+                    <div className="grid w-full flex-1 content-start gap-3.5" data-test="board-lanes">
                         <div className="grid items-start gap-3.5" style={gridColumnsStyle}>
                             {columns.map((column) => (
                                 <section
@@ -746,7 +777,7 @@ export default function Board() {
                         ) : null}
                     </div>
                 ) : (
-                    <div className="grid min-w-max flex-1 items-stretch gap-3.5" style={gridColumnsStyle}>
+                    <div className="grid w-full flex-1 items-stretch gap-3.5" style={gridColumnsStyle}>
                         {columns.map((column) => (
                             <section
                                 key={column.id}
