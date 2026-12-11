@@ -28,6 +28,8 @@ const en = {
         issues: "Issues",
         mentions: "Mentions",
         myTime: "My time",
+        myTimePersonal: "My time",
+        myTimeProject: "Project",
         knowledge: "Knowledge",
         settings: "Settings",
         mainNav: "Main",
@@ -404,6 +406,14 @@ const en = {
         workedDate: "Date",
         note: "Note",
         today: "Today",
+        projectTitle: "Team time — {{project}}",
+        projectSubtitle: "The hours your team logged on the project",
+        projectLabel: "Project",
+        collaboratorLabel: "Collaborator",
+        allCollaborators: "Everyone",
+        projectGridHint: "Hours aggregated per ticket for the whole team — read-only.",
+        projectGridEmpty: "No time logged on this project this week.",
+        byAuthor: "by {{name}}",
     },
 
     timer: {

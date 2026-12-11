@@ -413,16 +413,20 @@ class SearchKnowledgeTest extends TestCase
     public function test_knowledge_ui_search_shows_lexical_results_when_semantic_is_unreachable(): void
     {
         // A dead provider: the web search degrades to keywords instead of
-        // an empty "unavailable" state.
+        // an empty "unavailable" state. Only the provider's URL is
+        // intercepted: a global closure fake would also swallow Inertia's
+        // server-side rendering request (it answers it with this 500
+        // body, which breaks the page render) whenever a dev build or a
+        // hot server is around.
         config()->set('knowledge.embeddings', [
             'base_url' => 'https://embeddings.test/v1',
             'api_key' => 'test-key',
             'model' => 'text-embedding-3-small',
             'dimensions' => 2,
         ]);
-        Http::fake(function (Request $request) {
-            return Http::response(['error' => ['message' => 'down']], 500);
-        });
+        Http::fake([
+            'https://embeddings.test/v1/*' => Http::response(['error' => ['message' => 'down']], 500),
+        ]);
 
         [$owner, $workspace] = $this->setupWorkspace();
 

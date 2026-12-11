@@ -262,9 +262,11 @@ function WorkspaceSwitcher() {
 /** Navigation entries grouped by families. `onNavigate` lets the mobile
  *  drawer close itself after a link tap; the desktop sidebar omits it. */
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
-    const { unreadMentions, features, navProjects } = usePage<PageSharedProps>().props;
+    const { unreadMentions, features, navProjects, navManagedProjects } = usePage<PageSharedProps>().props;
     const { url } = usePage();
     const { t } = useTranslation();
+
+    const managedProjects = navManagedProjects ?? [];
 
     const isActive = (item: NavItem) => {
         if (item.prefix === "/") return url === "/";
@@ -272,6 +274,11 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
         // which has its own nav entry.
         if (item.route === "knowledge.index") {
             return url.startsWith("/knowledge") && !url.startsWith("/knowledge/trash");
+        }
+        // "My time" stays active on its own page only: the team view has
+        // its own "Project" sub-entry, so the family never lights twice.
+        if (item.route === "my-time.show") {
+            return url.startsWith("/my-time") && !url.startsWith("/my-time/project");
         }
         return url.startsWith(item.prefix);
     };
@@ -319,6 +326,46 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                             ) : null}
                         </Link>
                     );
+
+                    // The "My time" entry grows a sub-menu for managers
+                    // (the shared `navManagedProjects` prop): the parent
+                    // link stays the personal page, a "My time" sub-entry
+                    // mirrors it and a "Project" sub-entry opens the team
+                    // view on the first managed project. Sub-entries
+                    // indent with `ml-5` and stack with the nav-list gap.
+                    if (item.route === "my-time.show" && managedProjects.length > 0) {
+                        return (
+                            <Fragment key={item.label}>
+                                {link}
+                                <div className="flex flex-col gap-1.5" data-test="nav-my-time-sublist">
+                                    <Link
+                                        href={route("my-time.show")}
+                                        onClick={onNavigate}
+                                        prefetch="hover"
+                                        aria-current={
+                                            isActive(item) ? "page" : undefined
+                                        }
+                                        className="ml-5 truncate rounded-md py-1 pr-2.5 pl-2 text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+                                        data-test="nav-my-time-personal"
+                                    >
+                                        {t("nav.myTimePersonal")}
+                                    </Link>
+                                    <Link
+                                        href={route("my-time.project", managedProjects[0].id)}
+                                        onClick={onNavigate}
+                                        prefetch="hover"
+                                        aria-current={
+                                            url.startsWith("/my-time/project") ? "page" : undefined
+                                        }
+                                        className="ml-5 truncate rounded-md py-1 pr-2.5 pl-2 text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+                                        data-test="nav-my-time-project"
+                                    >
+                                        {t("nav.myTimeProject")}
+                                    </Link>
+                                </div>
+                            </Fragment>
+                        );
+                    }
 
                     // The Projects entry grows a sub-list of the workspace's
                     // projects (the shared `navProjects` prop): the link

@@ -61,6 +61,13 @@ export interface PageSharedProps {
      * Lazy shared prop: rehydrated on every navigation.
      */
     navProjects: NavProject[];
+    /**
+     * Active projects the account manages (project owner/manager, or
+     * workspace owner), feeding the sub-menu under the "My time" nav
+     * entry. Lazy shared prop: rehydrated on every navigation. Empty for
+     * a plain member or a guest: the sub-menu never renders without it.
+     */
+    navManagedProjects?: NavProject[];
 }
 
 /** Minimal project reference for the sidebar sub-list. */

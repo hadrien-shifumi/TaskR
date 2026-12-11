@@ -16,15 +16,19 @@ type EntriesListProps = {
     activeIssueId?: string | null;
     /** Clears the active filter, back to the full entries list. */
     onClearFilter?: () => void;
+    /** Manager's team view: nobody edits or deletes here, not even their
+     *  own entries — and each entry names its author. */
+    readOnly?: boolean;
 };
 
 /**
  * The week's raw entries with author-only edit / delete — the existing
  * issue endpoints, so a mutation from "My time" lands back here with the
  * standard confirmation flash. When an issue is filtered through the
- * weekly grid, only its entries are shown, with a clear control.
+ * weekly grid, only its entries are shown, with a clear control. In the
+ * manager's read-only team view the mutation controls never render.
  */
-export function EntriesList({ entries, activeIssueId, onClearFilter }: EntriesListProps) {
+export function EntriesList({ entries, activeIssueId, onClearFilter, readOnly = false }: EntriesListProps) {
     const { auth } = usePage<{ auth: { user: { id: number } | null } }>().props;
     const { t } = useTranslation();
     const [editingId, setEditingId] = useState<string | null>(null);
@@ -93,6 +97,11 @@ export function EntriesList({ entries, activeIssueId, onClearFilter }: EntriesLi
                                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
                                     {formatDuration(entry.hours)} · {formatDate(entry.workedAt)}
                                 </span>
+                                {readOnly ? (
+                                    <span className="text-xs text-muted-foreground" data-test="entry-author">
+                                        {t('myTime.byAuthor', { name: entry.authorName ?? '' })}
+                                    </span>
+                                ) : null}
                             </div>
                             {editingId === entry.id ? (
                                 <form onSubmit={(e) => submitEdit(e, entry)} className="mt-2 grid gap-2">
@@ -144,7 +153,7 @@ export function EntriesList({ entries, activeIssueId, onClearFilter }: EntriesLi
                                 </p>
                             ) : null}
                         </div>
-                        {auth.user && auth.user.id === entry.authorId ? (
+                        {!readOnly && auth.user && auth.user.id === entry.authorId ? (
                             <span className="flex shrink-0 gap-0.5 self-start max-lg:opacity-100 lg:opacity-0 lg:transition-opacity lg:group-hover:opacity-100 lg:focus-within:opacity-100">
                                 <Button
                                     variant="ghost"

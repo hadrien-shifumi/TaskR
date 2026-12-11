@@ -174,6 +174,23 @@ class Project extends BaseModel
         return $query->whereNotNull('archived_at');
     }
 
+    /**
+     * Projects whose roster carries a management line (owner or manager)
+     * for the user — the perimeter of the manager-only navigation. The
+     * workspace owner is deliberately not matched here: they manage every
+     * project without a roster row, so callers combine this scope with
+     * the workspace role.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeManagedBy(Builder $query, User $user): Builder
+    {
+        return $query->whereHas('projectMembers', fn (Builder $members) => $members
+            ->where('user_id', $user->getKey())
+            ->whereIn('role', [ProjectRole::Owner->value, ProjectRole::Manager->value]));
+    }
+
     public function isArchived(): bool
     {
         return $this->archived_at !== null;

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\Auth\RegisterUser;
 use App\Actions\TimeTracking\ShowActiveTimers;
+use App\Enums\WorkspaceRole;
 use App\Models\ActiveTimer;
 use App\Models\CommentMention;
 use App\Models\Project;
@@ -129,6 +130,13 @@ class HandleInertiaRequests
             'navProjects' => fn (): array => $user !== null && $workspace !== null
                 ? $this->navProjects($workspace, $user)
                 : [],
+            // Lazy: the active projects the account manages, feeding the
+            // sub-menu under the "My time" nav entry. Empty for a plain
+            // member or a guest: the sub-menu never renders without it.
+            // Resolved when the response renders, like navProjects.
+            'navManagedProjects' => fn (): array => $user !== null && $workspace !== null
+                ? $this->navManagedProjects($workspace, $user)
+                : [],
         ];
     }
 
@@ -146,6 +154,29 @@ class HandleInertiaRequests
         return $workspace->projects()
             ->active()
             ->when($scope !== null, fn ($query) => $query->whereIn('id', $scope))
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Project $project) => ['id' => $project->id, 'name' => $project->name])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Sub-menu payload under the "My time" nav entry: the workspace's
+     * active projects the account manages (project owner/manager), or
+     * every active project for the workspace owner — who manages them
+     * all without a roster row. Ordered by name like the projects
+     * sub-list; archived projects never travel here.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    private function navManagedProjects(Workspace $workspace, User $user): array
+    {
+        $isOwner = $workspace->roleOf($user) === WorkspaceRole::Owner;
+
+        return $workspace->projects()
+            ->active()
+            ->when(! $isOwner, fn ($query) => $query->managedBy($user))
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (Project $project) => ['id' => $project->id, 'name' => $project->name])

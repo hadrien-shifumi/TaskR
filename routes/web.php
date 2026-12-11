@@ -117,6 +117,7 @@ use App\Actions\TimeTracking\ExportTimeEntries;
 use App\Actions\TimeTracking\SetIssueEstimate;
 use App\Actions\TimeTracking\ShowActiveTimers;
 use App\Actions\TimeTracking\ShowMyTimePage;
+use App\Actions\TimeTracking\ShowProjectTeamTime;
 use App\Actions\TimeTracking\ShowWeekTimesheet;
 use App\Actions\TimeTracking\StartTimer;
 use App\Actions\TimeTracking\StopTimer;
@@ -316,6 +317,12 @@ Route::middleware(['auth', 'workspace'])->group(function (): void {
     // Personal weekly timesheet page: the same grid, rendered as a page and
     // shareable through the ?week= parameter.
     Route::get('/my-time', ShowMyTimePage::class)->name('my-time.show');
+
+    // Manager's team view of a project's week: the same grid covering
+    // every author, read-only, behind the same canManage rule as the
+    // member activity view. The project rides the path, the week and the
+    // collaborator filter ride the query string — shareable URLs.
+    Route::get('/my-time/project/{project}', ShowProjectTeamTime::class)->name('my-time.project');
 
     Route::post('/issues/{issue}/timer/start', StartTimer::class)->name('issues.timer.start');
     Route::post('/timer/stop', StopTimer::class)->name('timer.stop');
