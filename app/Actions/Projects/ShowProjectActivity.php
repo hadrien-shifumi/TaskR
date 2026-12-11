@@ -11,6 +11,7 @@ use App\Presenters\Audit\AuditEventPresenter;
 use App\Presenters\Projects\ProjectMemberPresenter;
 use App\Presenters\Projects\ProjectPresenter;
 use App\Responders\Projects\ProjectActivityResponder;
+use App\Support\PageNumber;
 use App\Support\WorkspaceContext;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -80,12 +81,7 @@ class ShowProjectActivity
 
         // Clamp to the last page: an out-of-range page returns the last
         // slice and reports its real number.
-        $lastPage = max(1, (int) ceil($total / self::PER_PAGE));
-        $page = max(1, $page);
-
-        if ($page > $lastPage) {
-            $page = $lastPage;
-        }
+        $page = PageNumber::clamp($page, $total, self::PER_PAGE);
 
         $events = $eventsQuery
             ->orderByDesc('created_at')
@@ -102,14 +98,7 @@ class ShowProjectActivity
             // Feeds the project menu's disabled delete entry.
             'issuesCount' => $project->issues()->count(),
             'events' => $events,
-            'pagination' => [
-                'currentPage' => $page,
-                'lastPage' => $lastPage,
-                'perPage' => self::PER_PAGE,
-                'total' => $total,
-                'from' => $total === 0 ? null : ($page - 1) * self::PER_PAGE + 1,
-                'to' => $total === 0 ? null : min($page * self::PER_PAGE, $total),
-            ],
+            'pagination' => PageNumber::meta($page, $total, self::PER_PAGE),
             'actors' => $workspace->members()
                 ->orderBy('name')
                 ->get()
@@ -129,24 +118,10 @@ class ShowProjectActivity
             isset($data['actor_id']) ? (int) $data['actor_id'] : null,
             $data['type'] ?? null,
             $request->user(),
-            $this->sanitizePage($request->query('page')),
+            PageNumber::fromQuery($request->query('page')),
         );
 
         return $responder->toResponse($request, $payload);
-    }
-
-    /**
-     * Normalize the page number read from the query string. Anything that is
-     * not a positive integer falls back to the first page — a shared URL
-     * must never 422 on the page param.
-     */
-    private function sanitizePage(mixed $value): int
-    {
-        if (! is_string($value) || preg_match('/^\d+$/', trim($value)) !== 1) {
-            return 1;
-        }
-
-        return max(1, (int) trim($value));
     }
 
     /**

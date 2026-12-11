@@ -87,7 +87,7 @@ function LogTimeForm({
             timeEntryForm.setError('hours', t('issueShow.hoursInvalid'));
             return;
         }
-        timeEntryForm.setData('hours', String(parsed));
+        timeEntryForm.transform((data) => ({ ...data, hours: String(parsed) }));
         timeEntryForm.post(route('issues.time-entries.store', issueId), {
             onSuccess: () => {
                 onClose();

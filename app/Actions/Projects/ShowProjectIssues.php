@@ -10,6 +10,7 @@ use App\Models\Workspace;
 use App\Presenters\Projects\ProjectPresenter;
 use App\Responders\Projects\ProjectIssuesResponder;
 use App\Support\IssueFilterSanitizer;
+use App\Support\PageNumber;
 use App\Support\WorkspaceContext;
 use Illuminate\Http\Request;
 use Lorisleiva\Actions\Concerns\AsController;
@@ -47,7 +48,7 @@ class ShowProjectIssues
         $page = max(1, $page);
         $result = $this->listPage($workspace, $project, $filters, $user, $page);
 
-        $lastPage = max(1, (int) ceil($result['total'] / self::PER_PAGE));
+        $lastPage = PageNumber::lastPage($result['total'], self::PER_PAGE);
 
         if ($page > $lastPage) {
             $page = $lastPage;
@@ -90,22 +91,9 @@ class ShowProjectIssues
             $project,
             ['q' => IssueFilterSanitizer::search($request->query('q'))],
             $request->user(),
-            $this->sanitizePage($request->query('page')),
+            PageNumber::fromQuery($request->query('page')),
         );
 
         return $responder->toResponse($request, $data);
-    }
-
-    /**
-     * Normalize the page number read from the query string. Anything that is
-     * not a positive integer falls back to the first page.
-     */
-    private function sanitizePage(mixed $value): int
-    {
-        if (! is_string($value) || preg_match('/^\d+$/', trim($value)) !== 1) {
-            return 1;
-        }
-
-        return max(1, (int) trim($value));
     }
 }

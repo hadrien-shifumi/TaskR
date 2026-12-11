@@ -130,7 +130,7 @@ class GetProjectHealth
                 ->join('statuses', 'statuses.id', '=', 'issues.status_id')
                 ->whereNotNull('issues.due_date')
                 ->where('issues.due_date', '<', now()->toDateString())
-                ->whereNotIn('statuses.category', [StatusCategory::Done->value, StatusCategory::Cancelled->value])
+                ->whereNotIn('statuses.category', StatusCategory::closedValues())
                 ->orderBy('issues.due_date')
                 ->get(['issues.id', 'issues.title', 'issues.priority', 'issues.due_date', 'statuses.name as statusName', 'statuses.category as statusCategory'])
                 ->map(fn ($issue) => IssuePresenter::lateIssue($issue))
@@ -156,17 +156,17 @@ class GetProjectHealth
         $totalIssues = (clone $baseQuery)->count();
 
         $openIssues = (clone $baseQuery)
-            ->whereIn('statuses.category', [StatusCategory::Backlog->value, StatusCategory::InProgress->value])
+            ->whereIn('statuses.category', StatusCategory::openValues())
             ->count();
 
         $overdueIssues = (clone $baseQuery)
-            ->whereIn('statuses.category', [StatusCategory::Backlog->value, StatusCategory::InProgress->value])
+            ->whereIn('statuses.category', StatusCategory::openValues())
             ->whereNotNull('issues.due_date')
             ->where('issues.due_date', '<', now()->toDateString())
             ->count();
 
         $estimatedHours = (float) (clone $baseQuery)
-            ->whereIn('statuses.category', [StatusCategory::Backlog->value, StatusCategory::InProgress->value])
+            ->whereIn('statuses.category', StatusCategory::openValues())
             ->sum('issues.estimated_hours');
 
         $loggedHours = (float) \DB::table('time_entries')
@@ -177,7 +177,7 @@ class GetProjectHealth
             ->where('issues.project_id', $project->id)
             ->whereNull('issues.archived_at')
             ->where('issue_assignees.user_id', $user->id)
-            ->whereIn('statuses.category', [StatusCategory::Backlog->value, StatusCategory::InProgress->value])
+            ->whereIn('statuses.category', StatusCategory::openValues())
             ->sum('time_entries.hours');
 
         return new PersonWorkload(
@@ -207,7 +207,7 @@ class GetProjectHealth
             ->orderBy('created_at')
             ->get();
 
-        $openCategories = [StatusCategory::Backlog->value, StatusCategory::InProgress->value];
+        $openCategories = StatusCategory::openValues();
 
         // Issue counts and estimates per assignee (open work only for the
         // estimate, matching computeWorkloadFor).
@@ -296,7 +296,7 @@ class GetProjectHealth
         // Sum estimated hours over open issues (backlog + in_progress) per project.
         // Estimates of done/cancelled issues are no longer objectives to consume.
         $estimates = $this->excludeContainerParents($this->issuesBaseQuery($projectIds, $workspaceId), $excludeContainers)
-            ->whereIn('statuses.category', [StatusCategory::Backlog->value, StatusCategory::InProgress->value])
+            ->whereIn('statuses.category', StatusCategory::openValues())
             ->selectRaw('project_id, COALESCE(SUM(estimated_hours), 0) AS estimated_hours')
             ->groupBy('project_id')
             ->get()
@@ -309,7 +309,7 @@ class GetProjectHealth
             ->whereNull('issues.archived_at')
             ->where('time_entries.workspace_id', $workspaceId)
             ->whereIn('issues.project_id', $projectIds)
-            ->whereIn('statuses.category', [StatusCategory::Backlog->value, StatusCategory::InProgress->value])
+            ->whereIn('statuses.category', StatusCategory::openValues())
             ->selectRaw('issues.project_id, COALESCE(SUM(time_entries.hours), 0) AS logged_hours')
             ->groupBy('issues.project_id')
             ->get()

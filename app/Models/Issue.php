@@ -222,6 +222,25 @@ class Issue extends BaseModel
         return $query->whereNotNull('archived_at');
     }
 
+    /**
+     * Order along the priority enum (none < low < high < urgent) through a
+     * portable CASE expression.
+     *
+     * @param  Builder<static>  $query
+     * @param  'asc'|'desc'  $direction
+     * @return Builder<static>
+     */
+    public function scopeOrderByPriority(Builder $query, string $direction = 'asc'): Builder
+    {
+        $cases = collect(Priority::cases())
+            ->map(fn (Priority $priority, int $index) => "when '{$priority->value}' then {$index}")
+            ->implode(' ');
+
+        $direction = $direction === 'desc' ? 'desc' : 'asc';
+
+        return $query->orderByRaw("case issues.priority {$cases} else 0 end {$direction}");
+    }
+
     public function isArchived(): bool
     {
         return $this->archived_at !== null;

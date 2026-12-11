@@ -68,6 +68,7 @@ function EntryDetailContent({ entry, onClose, readOnly }: { entry: TimeEntryRow;
             editForm.setError('hours', t('issueShow.hoursInvalid'));
             return;
         }
+        editForm.transform((data) => ({ ...data, hours: String(parsed) }));
         editForm.patch(route('issues.time-entries.update', [entry.issueId, entry.id]), {
             onSuccess: () => onClose(),
         });

@@ -3,7 +3,6 @@
 namespace App\Actions\Projects;
 
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
-use App\Enums\Priority;
 use App\Enums\StatusCategory;
 use App\Models\AuditEvent;
 use App\Models\Issue;
@@ -15,6 +14,7 @@ use App\Presenters\Issues\IssuePresenter;
 use App\Presenters\Projects\ProjectMemberPresenter;
 use App\Presenters\Projects\ProjectPresenter;
 use App\Responders\Projects\ProjectMemberActivityResponder;
+use App\Support\PageNumber;
 use App\Support\WorkspaceContext;
 use Illuminate\Database\Eloquent\Builder;
 use Lorisleiva\Actions\ActionRequest;
@@ -91,11 +91,7 @@ class ShowProjectMemberActivity
 
         // Clamp to the last page: a stale or shared URL never errors, it
         // lands on the last slice of the filtered journal.
-        $lastPage = max(1, (int) ceil($total / self::PER_PAGE));
-        $page = max(1, $page);
-        if ($page > $lastPage) {
-            $page = $lastPage;
-        }
+        $page = PageNumber::clamp($page, $total, self::PER_PAGE);
 
         $events = (clone $eventsQuery)
             ->orderByDesc('created_at')
@@ -112,14 +108,7 @@ class ShowProjectMemberActivity
             'member' => ProjectMemberPresenter::person($member),
             'assignedIssues' => $this->assignedOpenIssues($project, $member),
             'events' => $events,
-            'pagination' => [
-                'currentPage' => $page,
-                'lastPage' => $lastPage,
-                'perPage' => self::PER_PAGE,
-                'total' => $total,
-                'from' => $total === 0 ? null : ($page - 1) * self::PER_PAGE + 1,
-                'to' => $total === 0 ? null : min($page * self::PER_PAGE, $total),
-            ],
+            'pagination' => PageNumber::meta($page, $total, self::PER_PAGE),
         ];
     }
 
@@ -129,22 +118,8 @@ class ShowProjectMemberActivity
             $project,
             $member,
             $request->user(),
-            $this->sanitizePage($request->query('page')),
+            PageNumber::fromQuery($request->query('page')),
         ));
-    }
-
-    /**
-     * Normalize the page number read from the query string. Anything that is
-     * not a positive integer falls back to the first page — a shared URL
-     * must never 422 on the page param.
-     */
-    private function sanitizePage(mixed $value): int
-    {
-        if (! is_string($value) || preg_match('/^\d+$/', trim($value)) !== 1) {
-            return 1;
-        }
-
-        return max(1, (int) trim($value));
     }
 
     /**
@@ -160,7 +135,7 @@ class ShowProjectMemberActivity
         $workspaceId = app(WorkspaceContext::class)->id();
 
         $openStatusIds = Status::query()
-            ->whereIn('category', [StatusCategory::Backlog->value, StatusCategory::InProgress->value])
+            ->whereIn('category', StatusCategory::openValues())
             ->pluck('id');
 
         return Issue::query()
@@ -170,26 +145,12 @@ class ShowProjectMemberActivity
             ->whereIn('status_id', $openStatusIds)
             ->whereHas('assignees', fn (Builder $query) => $query->where('users.id', $member->id))
             ->with('status')
-            ->orderByRaw($this->priorityOrderExpression().' desc')
+            ->orderByPriority('desc')
             ->orderByDesc('issues.updated_at')
             ->orderBy('issues.id')
             ->get()
             ->map(fn (Issue $issue) => IssuePresenter::assignedIssue($issue))
             ->values()
             ->all();
-    }
-
-    /**
-     * Portable CASE expression mapping the priority enum onto its case
-     * order (none < low < high < urgent), descending — the member's current
-     * work lists the most urgent ticket first.
-     */
-    private function priorityOrderExpression(): string
-    {
-        $cases = collect(Priority::cases())
-            ->map(fn (Priority $priority, int $index) => "when '{$priority->value}' then {$index}")
-            ->implode(' ');
-
-        return "case issues.priority {$cases} else 0 end";
     }
 }

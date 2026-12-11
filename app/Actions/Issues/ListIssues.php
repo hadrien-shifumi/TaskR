@@ -152,7 +152,7 @@ class ListIssues
             $query->leftJoin('projects', 'projects.id', '=', 'issues.project_id')
                 ->orderBy('projects.name', $direction);
         } elseif ($key === 'priority') {
-            $query->orderByRaw($this->priorityOrderExpression().' '.$direction);
+            $query->orderByPriority($direction);
         } elseif ($key === 'due_date') {
             $query->orderByRaw('issues.due_date is null')
                 ->orderBy('issues.due_date', $direction);
@@ -165,19 +165,6 @@ class ListIssues
         }
 
         $query->orderBy('issues.id');
-    }
-
-    /**
-     * Portable CASE expression mapping the priority enum onto its case
-     * order (none < low < high < urgent).
-     */
-    private function priorityOrderExpression(): string
-    {
-        $cases = collect(Priority::cases())
-            ->map(fn (Priority $priority, int $index) => "when '{$priority->value}' then {$index}")
-            ->implode(' ');
-
-        return "case issues.priority {$cases} else 0 end";
     }
 
     /**

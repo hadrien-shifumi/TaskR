@@ -43,7 +43,7 @@ export function TimeEntriesSection({ issue, timeEntries }: TimeEntriesSectionPro
             timeEntryEditForm.setError('hours', t('issueShow.hoursInvalid'));
             return;
         }
-        timeEntryEditForm.setData('hours', String(parsed));
+        timeEntryEditForm.transform((data) => ({ ...data, hours: String(parsed) }));
         timeEntryEditForm.patch(route('issues.time-entries.update', [issue.id, entryId]), {
             onSuccess: () => setEditingTimeEntry(null),
         });

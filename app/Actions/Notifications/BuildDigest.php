@@ -290,7 +290,7 @@ class BuildDigest
     private function openStatusIds(): array
     {
         return Status::query()
-            ->whereIn('category', [StatusCategory::Backlog->value, StatusCategory::InProgress->value])
+            ->whereIn('category', StatusCategory::openValues())
             ->pluck('id')
             ->all();
     }
