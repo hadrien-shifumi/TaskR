@@ -97,8 +97,9 @@ it('edits a time entry from My time with a duration string like 1:30', function 
     $page = visit('/my-time');
 
     // The edit form understands duration strings, same as the issue fiche:
-    // 1:30 → 1h30.
-    $page->click('@entry-edit')
+    // 1:30 → 1h30. The edit controls live in the entry dialog a card opens.
+    $page->click('@entry-card')
+        ->click('@entry-edit')
         ->fill('@entry-edit-hours', '1:30')
         ->click('@entry-edit-save');
 
@@ -108,7 +109,8 @@ it('edits a time entry from My time with a duration string like 1:30', function 
     expect((float) $issue->timeEntries()->sole()->hours)->toBe(1.5);
 
     // Garbage is refused client-side with the hint, nothing is stored.
-    $page->click('@entry-edit')
+    $page->click('@entry-card')
+        ->click('@entry-edit')
         ->fill('@entry-edit-hours', 'abc')
         ->click('@entry-edit-save');
 

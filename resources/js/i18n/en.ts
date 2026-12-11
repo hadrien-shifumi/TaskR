@@ -402,6 +402,7 @@ const en = {
         removeLine: "Remove this line",
         editEntry: "Edit",
         deleteEntry: "Delete",
+        openTicket: "Open the ticket",
         hours: "Hours",
         workedDate: "Date",
         note: "Note",

@@ -163,10 +163,16 @@ it('fills, saves and edits a weekly timesheet line through the grid', function (
         ->click('@save-week');
 
     $page->assertSeeIn('@week-total', '5h30')
-        ->assertVisible('@entry-row')
+        ->assertVisible('@entry-card');
+
+    // The cards carry the ticket and its duration · date only — the note
+    // lives in the entry dialog a card click opens.
+    $page->assertDontSee('grille de la semaine');
+
+    $page->click('@entry-card')
         ->assertSee('grille de la semaine');
 
-    // Editing the first raw entry re-computes the week total.
+    // Editing the entry from the dialog re-computes the week total.
     $page->click('@entry-edit')
         ->fill('@entry-edit-hours', '2')
         ->click('@entry-edit-save');
@@ -175,8 +181,10 @@ it('fills, saves and edits a weekly timesheet line through the grid', function (
 
     // Deleting both raw entries empties the sheet again.
     $page->script('window.confirm = () => true');
-    $page->click('@entry-delete');
-    $page->click('@entry-delete');
+    $page->click('@entry-card')
+        ->click('@entry-delete');
+    $page->click('@entry-card')
+        ->click('@entry-delete');
 
     $page->assertSeeIn('@week-total', '0h');
 });
@@ -191,21 +199,21 @@ it('filters the weekly entries list by clicking a grid row of the timesheet', fu
     $this->actingAs($owner);
     $page = visit('/my-time');
 
-    // Both logged issues are listed in the entries of the week.
-    $page->assertSeeIn('@entries-list', 'alpha note')
-        ->assertSeeIn('@entries-list', 'beta note');
+    // Both logged issues are listed as cards in the entries of the week.
+    $page->assertSeeIn('@entries-list', 'Ticket alpha')
+        ->assertSeeIn('@entries-list', 'Ticket beta');
 
     // Clicking the alpha row of the grid filters the entries list to alpha.
     // Statement-level assertions are auto-retried by the plugin; the one
     // that flips on the stale page comes first.
     $page->click("[data-test=\"grid-row-toggle-{$alpha->id}\"]");
-    $page->assertDontSeeIn('@entries-list', 'beta note');
-    $page->assertSeeIn('@entries-list', 'alpha note');
+    $page->assertDontSeeIn('@entries-list', 'Ticket beta');
+    $page->assertSeeIn('@entries-list', 'Ticket alpha');
 
     // Clicking the same row again clears the filter.
     $page->click("[data-test=\"grid-row-toggle-{$alpha->id}\"]");
-    $page->assertSeeIn('@entries-list', 'beta note');
-    $page->assertSeeIn('@entries-list', 'alpha note');
+    $page->assertSeeIn('@entries-list', 'Ticket beta');
+    $page->assertSeeIn('@entries-list', 'Ticket alpha');
 });
 
 it('switches the weekly entries filter when clicking another grid row and clears it', function () {
@@ -220,18 +228,18 @@ it('switches the weekly entries filter when clicking another grid row and clears
 
     // Filtering on the alpha row…
     $page->click("[data-test=\"grid-row-toggle-{$alpha->id}\"]");
-    $page->assertDontSeeIn('@entries-list', 'beta note');
-    $page->assertSeeIn('@entries-list', 'alpha note');
+    $page->assertDontSeeIn('@entries-list', 'Ticket beta');
+    $page->assertSeeIn('@entries-list', 'Ticket alpha');
 
     // …then switching the filter to the beta row re-targets the entries list.
     $page->click("[data-test=\"grid-row-toggle-{$beta->id}\"]");
-    $page->assertDontSeeIn('@entries-list', 'alpha note');
-    $page->assertSeeIn('@entries-list', 'beta note');
+    $page->assertDontSeeIn('@entries-list', 'Ticket alpha');
+    $page->assertSeeIn('@entries-list', 'Ticket beta');
 
     // A visible clear-filter control comes back to the full list.
     $page->click('@entries-filter-clear');
-    $page->assertSeeIn('@entries-list', 'alpha note');
-    $page->assertSeeIn('@entries-list', 'beta note');
+    $page->assertSeeIn('@entries-list', 'Ticket alpha');
+    $page->assertSeeIn('@entries-list', 'Ticket beta');
 });
 
 it('resets the weekly entries filter when navigating to another week', function () {
@@ -245,8 +253,8 @@ it('resets the weekly entries filter when navigating to another week', function 
     $page = visit('/my-time');
 
     $page->click("[data-test=\"grid-row-toggle-{$beta->id}\"]");
-    $page->assertDontSeeIn('@entries-list', 'alpha note');
-    $page->assertSeeIn('@entries-list', 'beta note');
+    $page->assertDontSeeIn('@entries-list', 'Ticket alpha');
+    $page->assertSeeIn('@entries-list', 'Ticket beta');
 
     // Moving to another week clears the filter…
     $page->click('@week-previous');
@@ -254,8 +262,8 @@ it('resets the weekly entries filter when navigating to another week', function 
 
     // …and the full list is back on the way home.
     $page->click('@week-next');
-    $page->assertSeeIn('@entries-list', 'alpha note');
-    $page->assertSeeIn('@entries-list', 'beta note');
+    $page->assertSeeIn('@entries-list', 'Ticket alpha');
+    $page->assertSeeIn('@entries-list', 'Ticket beta');
 });
 
 it('warns and still validates a timer left running for more than 24 hours', function () {
@@ -315,9 +323,11 @@ it('hides the edit and delete actions of another member entry', function () {
 
     // The owner's own sheet stays empty: the entry belongs to the member.
     $page = visit('/my-time');
-    $page->assertDontSee('note de Bob');
+    $page->assertPresent('@entries-empty');
 
+    // The member sees their entry — the note lives in its dialog.
     $this->actingAs($member);
     $page = visit('/my-time');
-    $page->assertSee('note de Bob');
+    $page->click('@entry-card')
+        ->assertSee('note de Bob');
 });

@@ -160,7 +160,8 @@ class ShowProjectTeamTime
             ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name]);
 
         return $roster
-            ->merge($extra)
+            ->toBase()
+            ->merge($extra->toBase())
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
             ->values()
             ->all();

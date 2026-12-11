@@ -403,6 +403,7 @@ const fr: typeof en = {
         removeLine: "Retirer cette ligne",
         editEntry: "Modifier",
         deleteEntry: "Supprimer",
+        openTicket: "Ouvrir le ticket",
         hours: "Heures",
         workedDate: "Date",
         note: "Note",
