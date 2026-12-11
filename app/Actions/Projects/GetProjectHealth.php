@@ -14,6 +14,7 @@ use App\Support\ProjectHealth;
 use App\Support\WorkspaceContext;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Lorisleiva\Actions\ActionRequest;
 use Lorisleiva\Actions\Concerns\AsController;
@@ -143,52 +144,9 @@ class GetProjectHealth
      */
     public function computeWorkloadFor(Project $project, User $user): PersonWorkload
     {
-        $workspaceId = app(WorkspaceContext::class)->id();
+        [$issueAggregates, $loggedAggregates] = $this->workloadAggregates($project, [$user->id]);
 
-        $baseQuery = \DB::table('issues')
-            ->join('statuses', 'statuses.id', '=', 'issues.status_id')
-            ->join('issue_assignees', 'issue_assignees.issue_id', '=', 'issues.id')
-            ->where('issues.workspace_id', $workspaceId)
-            ->where('issues.project_id', $project->id)
-            ->whereNull('issues.archived_at')
-            ->where('issue_assignees.user_id', $user->id);
-
-        $totalIssues = (clone $baseQuery)->count();
-
-        $openIssues = (clone $baseQuery)
-            ->whereIn('statuses.category', StatusCategory::openValues())
-            ->count();
-
-        $overdueIssues = (clone $baseQuery)
-            ->whereIn('statuses.category', StatusCategory::openValues())
-            ->whereNotNull('issues.due_date')
-            ->where('issues.due_date', '<', now()->toDateString())
-            ->count();
-
-        $estimatedHours = (float) (clone $baseQuery)
-            ->whereIn('statuses.category', StatusCategory::openValues())
-            ->sum('issues.estimated_hours');
-
-        $loggedHours = (float) \DB::table('time_entries')
-            ->join('issues', 'issues.id', '=', 'time_entries.issue_id')
-            ->join('issue_assignees', 'issue_assignees.issue_id', '=', 'issues.id')
-            ->join('statuses', 'statuses.id', '=', 'issues.status_id')
-            ->where('issues.workspace_id', $workspaceId)
-            ->where('issues.project_id', $project->id)
-            ->whereNull('issues.archived_at')
-            ->where('issue_assignees.user_id', $user->id)
-            ->whereIn('statuses.category', StatusCategory::openValues())
-            ->sum('time_entries.hours');
-
-        return new PersonWorkload(
-            userId: $user->id,
-            userName: $user->name,
-            openIssues: $openIssues,
-            totalIssues: $totalIssues,
-            overdueIssues: $overdueIssues,
-            estimatedHours: $estimatedHours,
-            loggedHours: $loggedHours,
-        );
+        return $this->buildWorkload($user, $issueAggregates, $loggedAggregates);
     }
 
     /**
@@ -200,23 +158,39 @@ class GetProjectHealth
      */
     private function computeTeamWorkload(Project $project): array
     {
-        $workspaceId = app(WorkspaceContext::class)->id();
-
         $roster = $project->projectMembers()
             ->with('user')
             ->orderBy('created_at')
             ->get();
 
+        [$issueAggregates, $loggedAggregates] = $this->workloadAggregates($project);
+
+        return $roster
+            ->map(fn ($membership) => $this->buildWorkload($membership->user, $issueAggregates, $loggedAggregates))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Per-assignee workload aggregates of a project, in two grouped
+     * queries: issue counts and open estimates, then logged hours on open
+     * work. Restricted to the given users when provided.
+     *
+     * @param  array<int, int>|null  $userIds
+     * @return array{0: Collection<array-key, \stdClass>, 1: Collection<array-key, \stdClass>}
+     */
+    private function workloadAggregates(Project $project, ?array $userIds = null): array
+    {
+        $workspaceId = app(WorkspaceContext::class)->id();
         $openCategories = StatusCategory::openValues();
 
-        // Issue counts and estimates per assignee (open work only for the
-        // estimate, matching computeWorkloadFor).
         $issueAggregates = \DB::table('issues')
             ->join('statuses', 'statuses.id', '=', 'issues.status_id')
             ->join('issue_assignees', 'issue_assignees.issue_id', '=', 'issues.id')
             ->where('issues.workspace_id', $workspaceId)
             ->where('issues.project_id', $project->id)
             ->whereNull('issues.archived_at')
+            ->when($userIds !== null, fn (Builder $query) => $query->whereIn('issue_assignees.user_id', $userIds))
             ->groupBy('issue_assignees.user_id')
             ->selectRaw('issue_assignees.user_id as user_id')
             ->selectRaw('COUNT(*) as total_issues')
@@ -229,8 +203,6 @@ class GetProjectHealth
             ->get()
             ->keyBy('user_id');
 
-        // Logged hours per assignee, open work only (same perimeter as
-        // computeWorkloadFor's logged query).
         $loggedAggregates = \DB::table('time_entries')
             ->join('issues', 'issues.id', '=', 'time_entries.issue_id')
             ->join('issue_assignees', 'issue_assignees.issue_id', '=', 'issues.id')
@@ -239,24 +211,34 @@ class GetProjectHealth
             ->where('issues.project_id', $project->id)
             ->whereNull('issues.archived_at')
             ->whereIn('statuses.category', $openCategories)
+            ->when($userIds !== null, fn (Builder $query) => $query->whereIn('issue_assignees.user_id', $userIds))
             ->groupBy('issue_assignees.user_id')
             ->selectRaw('issue_assignees.user_id as user_id')
             ->selectRaw('SUM(time_entries.hours) as logged_hours')
             ->get()
             ->keyBy('user_id');
 
-        return $roster
-            ->map(fn ($membership) => new PersonWorkload(
-                userId: $membership->user->id,
-                userName: $membership->user->name,
-                openIssues: (int) ($issueAggregates[$membership->user_id]->open_issues ?? 0),
-                totalIssues: (int) ($issueAggregates[$membership->user_id]->total_issues ?? 0),
-                overdueIssues: (int) ($issueAggregates[$membership->user_id]->overdue_issues ?? 0),
-                estimatedHours: (float) ($issueAggregates[$membership->user_id]->estimated_hours ?? 0),
-                loggedHours: (float) ($loggedAggregates[$membership->user_id]->logged_hours ?? 0),
-            ))
-            ->values()
-            ->all();
+        return [$issueAggregates, $loggedAggregates];
+    }
+
+    /**
+     * @param  Collection<array-key, \stdClass>  $issueAggregates
+     * @param  Collection<array-key, \stdClass>  $loggedAggregates
+     */
+    private function buildWorkload(User $user, Collection $issueAggregates, Collection $loggedAggregates): PersonWorkload
+    {
+        $issues = $issueAggregates->get($user->id);
+        $logged = $loggedAggregates->get($user->id);
+
+        return new PersonWorkload(
+            userId: $user->id,
+            userName: $user->name,
+            openIssues: (int) ($issues->open_issues ?? 0),
+            totalIssues: (int) ($issues->total_issues ?? 0),
+            overdueIssues: (int) ($issues->overdue_issues ?? 0),
+            estimatedHours: (float) ($issues->estimated_hours ?? 0),
+            loggedHours: (float) ($logged->logged_hours ?? 0),
+        );
     }
 
     /**
@@ -276,9 +258,19 @@ class GetProjectHealth
         // completion and time entries stay untouched.
         $excludeContainers = (bool) app(WorkspaceContext::class)->get()?->parents_as_containers;
 
-        // Count issues per status category, plus overdue count.
-        $issueCounts = $this->issuesBaseQuery($projectIds, $workspaceId)
-            ->selectRaw('project_id')
+        // Parents owning at least one estimated, non-archived child.
+        $containerExclusion = $excludeContainers
+            ? ' AND NOT EXISTS (SELECT 1 FROM issues children WHERE children.parent_id = issues.id AND children.archived_at IS NULL AND children.estimated_hours IS NOT NULL)'
+            : '';
+
+        // Leaf issues: no non-archived child. Archived children are ignored
+        // in the detection — a parent whose children are all archived stays
+        // a leaf (a container, not a unit of progress).
+        $isLeaf = 'NOT EXISTS (SELECT 1 FROM issues children WHERE children.parent_id = issues.id AND children.archived_at IS NULL)';
+
+        // Every issue aggregate in a single grouped pass.
+        $issueAggregates = $this->issuesBaseQuery($projectIds, $workspaceId)
+            ->selectRaw('issues.project_id')
             ->selectRaw('SUM(CASE WHEN statuses.category = ? THEN 1 ELSE 0 END) AS cnt_backlog', [StatusCategory::Backlog->value])
             ->selectRaw('SUM(CASE WHEN statuses.category = ? THEN 1 ELSE 0 END) AS cnt_in_progress', [StatusCategory::InProgress->value])
             ->selectRaw('SUM(CASE WHEN statuses.category = ? THEN 1 ELSE 0 END) AS cnt_done', [StatusCategory::Done->value])
@@ -286,19 +278,18 @@ class GetProjectHealth
             ->selectRaw('COUNT(*) AS total_issues')
             ->selectRaw('SUM(CASE WHEN issues.due_date IS NOT NULL AND issues.due_date < ? AND statuses.category NOT IN (?, ?) THEN 1 ELSE 0 END) AS overdue_issues', [
                 now()->toDateString(),
-                StatusCategory::Done->value,
-                StatusCategory::Cancelled->value,
+                ...StatusCategory::closedValues(),
             ])
-            ->groupBy('project_id')
-            ->get()
-            ->keyBy('project_id');
-
-        // Sum estimated hours over open issues (backlog + in_progress) per project.
-        // Estimates of done/cancelled issues are no longer objectives to consume.
-        $estimates = $this->excludeContainerParents($this->issuesBaseQuery($projectIds, $workspaceId), $excludeContainers)
-            ->whereIn('statuses.category', StatusCategory::openValues())
-            ->selectRaw('project_id, COALESCE(SUM(estimated_hours), 0) AS estimated_hours')
-            ->groupBy('project_id')
+            // Estimated hours over open issues (backlog + in_progress):
+            // estimates of done/cancelled issues are no longer objectives.
+            ->selectRaw("COALESCE(SUM(CASE WHEN statuses.category IN (?, ?){$containerExclusion} THEN issues.estimated_hours END), 0) AS estimated_hours", StatusCategory::openValues())
+            // Weighted completion: estimated hours over ALL estimated issues
+            // (done included — an issue estimated then finished still weighs).
+            ->selectRaw("COALESCE(SUM(CASE WHEN issues.estimated_hours IS NOT NULL{$containerExclusion} THEN issues.estimated_hours END), 0) AS estimated_hours_all")
+            ->selectRaw("COALESCE(SUM(CASE WHEN statuses.category = ?{$containerExclusion} THEN issues.estimated_hours END), 0) AS estimated_hours_done", [StatusCategory::Done->value])
+            ->selectRaw("SUM(CASE WHEN {$isLeaf} THEN 1 ELSE 0 END) AS leaf_total_issues")
+            ->selectRaw("SUM(CASE WHEN statuses.category = ? AND {$isLeaf} THEN 1 ELSE 0 END) AS leaf_done_issues", [StatusCategory::Done->value])
+            ->groupBy('issues.project_id')
             ->get()
             ->keyBy('project_id');
 
@@ -315,43 +306,10 @@ class GetProjectHealth
             ->get()
             ->keyBy('project_id');
 
-        // Weighted completion: estimated hours over ALL estimated issues
-        // (done included — an issue estimated then finished still weighs).
-        // Archived issues stay excluded via the base query.
-        $weighted = $this->excludeContainerParents($this->issuesBaseQuery($projectIds, $workspaceId), $excludeContainers)
-            ->whereNotNull('issues.estimated_hours')
-            ->selectRaw('issues.project_id, COALESCE(SUM(issues.estimated_hours), 0) AS estimated_hours_all')
-            ->selectRaw('COALESCE(SUM(CASE WHEN statuses.category = ? THEN issues.estimated_hours END), 0) AS estimated_hours_done', [StatusCategory::Done->value])
-            ->groupBy('issues.project_id')
-            ->get()
-            ->keyBy('project_id');
-
-        // Leaf issues: no non-archived child. Archived children are ignored
-        // in the detection — a parent whose children are all archived stays
-        // a leaf (a container, not a unit of progress).
-        $leaves = $this->issuesBaseQuery($projectIds, $workspaceId)
-            ->selectRaw('issues.project_id')
-            ->selectRaw('SUM(CASE WHEN NOT EXISTS (
-                SELECT 1 FROM issues children
-                WHERE children.parent_id = issues.id
-                  AND children.archived_at IS NULL
-            ) THEN 1 ELSE 0 END) AS leaf_total_issues')
-            ->selectRaw('SUM(CASE WHEN statuses.category = ? AND NOT EXISTS (
-                SELECT 1 FROM issues children
-                WHERE children.parent_id = issues.id
-                  AND children.archived_at IS NULL
-            ) THEN 1 ELSE 0 END) AS leaf_done_issues', [StatusCategory::Done->value])
-            ->groupBy('issues.project_id')
-            ->get()
-            ->keyBy('project_id');
-
         $result = [];
         foreach ($projectIds as $projectId) {
-            $counts = $issueCounts->get($projectId);
-            $est = $estimates->get($projectId);
+            $counts = $issueAggregates->get($projectId);
             $log = $logged->get($projectId);
-            $weights = $weighted->get($projectId);
-            $leaf = $leaves->get($projectId);
 
             $result[$projectId] = [
                 'backlog' => (int) ($counts->cnt_backlog ?? 0),
@@ -360,36 +318,16 @@ class GetProjectHealth
                 'cancelled' => (int) ($counts->cnt_cancelled ?? 0),
                 'total_issues' => (int) ($counts->total_issues ?? 0),
                 'overdue_issues' => (int) ($counts->overdue_issues ?? 0),
-                'estimated_hours' => (float) ($est->estimated_hours ?? 0),
+                'estimated_hours' => (float) ($counts->estimated_hours ?? 0),
                 'logged_hours' => (float) ($log->logged_hours ?? 0),
-                'estimated_hours_all' => (float) ($weights->estimated_hours_all ?? 0),
-                'estimated_hours_done' => (float) ($weights->estimated_hours_done ?? 0),
-                'leaf_total_issues' => (int) ($leaf->leaf_total_issues ?? 0),
-                'leaf_done_issues' => (int) ($leaf->leaf_done_issues ?? 0),
+                'estimated_hours_all' => (float) ($counts->estimated_hours_all ?? 0),
+                'estimated_hours_done' => (float) ($counts->estimated_hours_done ?? 0),
+                'leaf_total_issues' => (int) ($counts->leaf_total_issues ?? 0),
+                'leaf_done_issues' => (int) ($counts->leaf_done_issues ?? 0),
             ];
         }
 
         return $result;
-    }
-
-    /**
-     * Apply the "parents as containers" exclusion to an estimates query:
-     * parents owning at least one estimated, non-archived child leave the
-     * sum when the workspace setting is enabled.
-     */
-    private function excludeContainerParents(Builder $query, bool $exclude): Builder
-    {
-        if (! $exclude) {
-            return $query;
-        }
-
-        return $query->whereNotExists(function ($q): void {
-            $q->selectRaw('1')
-                ->from('issues as children')
-                ->whereColumn('children.parent_id', 'issues.id')
-                ->whereNull('children.archived_at')
-                ->whereNotNull('children.estimated_hours');
-        });
     }
 
     /**

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Actions\Issues\CreateIssue;
 use App\Actions\Issues\SetAssignees;
 use App\Actions\Projects\CreateProject;
+use App\Actions\Projects\GetProjectHealth;
 use App\Actions\TimeTracking\CreateTimeEntry;
 use App\Actions\TimeTracking\SetIssueEstimate;
 use App\Actions\Workspaces\CreateWorkspace;
@@ -490,5 +491,29 @@ class ProjectHealthWorkloadTest extends TestCase
         $biggerRun = count(DB::getQueryLog());
 
         $this->assertSame($smallRun, $biggerRun);
+    }
+
+    public function test_project_health_aggregates_in_two_queries(): void
+    {
+        [$owner, , $project, $statuses] = $this->setupWorkspaceWithProject();
+        $this->createIssue($project, $statuses, 'in_progress', 'A', $owner);
+
+        DB::enableQueryLog();
+        app(GetProjectHealth::class)->handle($project);
+
+        // One pass over the issues, one over the time entries.
+        $this->assertCount(2, DB::getQueryLog());
+    }
+
+    public function test_member_workload_aggregates_in_two_queries(): void
+    {
+        [$owner, , $project, $statuses] = $this->setupWorkspaceWithProject();
+        $this->createIssue($project, $statuses, 'in_progress', 'A', $owner);
+
+        DB::enableQueryLog();
+        $workload = app(GetProjectHealth::class)->computeWorkloadFor($project, $owner);
+
+        $this->assertCount(2, DB::getQueryLog());
+        $this->assertSame(1, $workload->openIssues);
     }
 }
