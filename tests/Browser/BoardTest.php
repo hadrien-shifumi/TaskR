@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Issues\CreateIssue;
+use App\Actions\Issues\SetIssueParent;
 use App\Models\Issue;
 use App\Models\Status;
 use App\Support\WorkspaceContext;
@@ -125,6 +126,34 @@ it('creates an issue with an estimate from the board dialog', function () {
             Status::withoutWorkspaceScope()->where('workspace_id', $workspace->id)->where('name', 'Backlog')->first()->id
         )
         ->and((float) $issue->estimated_hours)->toBe(6.5);
+
+    $page->assertNoSmoke();
+});
+
+it('groups the board into swimlanes by parent and shows the hierarchy on cards', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    app(WorkspaceContext::class)->set($workspace);
+    $backlog = $workspace->statuses()->where('name', 'Backlog')->firstOrFail();
+    $epic = CreateIssue::run($workspace, ['project_id' => $project->id, 'title' => 'Checkout epic', 'status_id' => $backlog->id]);
+    $child = CreateIssue::run($workspace, ['project_id' => $project->id, 'title' => 'Payment form', 'status_id' => $backlog->id]);
+    SetIssueParent::run($child, $epic->id);
+    CreateIssue::run($workspace, ['project_id' => $project->id, 'title' => 'Lonely task', 'status_id' => $backlog->id]);
+    $this->actingAs($owner);
+
+    $page = visit("/projects/{$project->id}/board");
+
+    // Flat board: the parent shows its children progress, the child names its parent.
+    $page->assertSeeIn("[data-test=\"board-card-progress-{$epic->id}\"]", '0/1');
+    $page->assertSeeIn("[data-test=\"board-card-parent-{$child->id}\"]", 'Checkout epic');
+    $page->assertDontSee('Parents only');
+
+    // Group by parent: one lane per root, the rest in "No parent".
+    $page->click('[data-test="board-group-by"]');
+    $page->click('[data-test="board-group-parent"]');
+
+    $page->waitForText('No parent');
+    $page->assertSeeIn("[data-test=\"board-lane-{$epic->id}\"]", 'Payment form');
+    $page->assertSeeIn('[data-test="board-lane-__none__"]', 'Lonely task');
 
     $page->assertNoSmoke();
 });

@@ -71,12 +71,16 @@ class IssuePresenter
 
     /**
      * Card of a project board column. The knowledge badge rides the loaded
-     * knowledgePages relation, like card().
+     * knowledgePages relation, like card(). The lineage (direct parent and
+     * top-level ancestor) feeds the board's parent mention and swimlanes;
+     * the children progress reads the `children_total_count` /
+     * `children_done_count` aggregates when the query loaded them.
      *
      * @param  Collection<int, Issue>|null  $activeDescendants
-     * @return array{id: string, title: string, priority: string, dueDate: string|null, overdue: bool, blocked: bool, unblockable: bool, assignees: array<int, array{id: int, name: string}>, knowledgePagesCount: int, knowledgePageTitles: array<int, string>}
+     * @param  array{parent: array{id: string, title: string}|null, root: array{id: string, title: string}|null}|null  $lineage
+     * @return array{id: string, title: string, priority: string, dueDate: string|null, overdue: bool, blocked: bool, unblockable: bool, assignees: array<int, array{id: int, name: string}>, knowledgePagesCount: int, knowledgePageTitles: array<int, string>, parent: array{id: string, title: string}|null, root: array{id: string, title: string}|null, childrenProgress: array{done: int, total: int}}
      */
-    public static function boardCard(Issue $issue, ?Collection $activeDescendants = null): array
+    public static function boardCard(Issue $issue, ?Collection $activeDescendants = null, ?array $lineage = null): array
     {
         return [
             'id' => $issue->id,
@@ -91,6 +95,12 @@ class IssuePresenter
             'assignees' => self::assignees($issue),
             'knowledgePagesCount' => $issue->knowledgePages->count(),
             'knowledgePageTitles' => self::knowledgePageTitles($issue),
+            'parent' => $lineage['parent'] ?? null,
+            'root' => $lineage['root'] ?? null,
+            'childrenProgress' => [
+                'done' => (int) ($issue->getAttribute('children_done_count') ?? 0),
+                'total' => (int) ($issue->getAttribute('children_total_count') ?? 0),
+            ],
         ];
     }
 

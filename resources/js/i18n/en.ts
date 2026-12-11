@@ -464,7 +464,13 @@ const en = {
         backToProjects: "Back to projects",
         issuesTarget: "{{count}} issues · target: {{date}}",
         overdueSuffix: " · overdue",
-        parentsOnly: "Parents only",
+        groupBy: "Group issues",
+        groupNone: "No grouping",
+        groupParent: "By parent",
+        noParentLane: "No parent",
+        noLanes: "No issue matches.",
+        parentOf: "Parent: {{title}}",
+        childrenProgress: "{{done}} of {{total}} sub-issues done",
         archiveCompleted: "Archive completed",
         archiveCompletedTitle: "Archive completed issues",
         archiveCompletedDescription:
@@ -473,8 +479,6 @@ const en = {
         archiveCompletedConfirm: "Archive",
         archiveCompletedCancel: "Cancel",
         headTitle: "Board — {{name}}",
-        macroIntro:
-            "Macro view — subtasks are hidden. Columns follow the workspace statuses: drag a card to change its status, transitions are always free.",
         intro:
             "Columns follow the workspace statuses, in their order. Drag a card to change its status — transitions are always free.",
         moveRefused: "The move was refused.",
@@ -482,8 +486,6 @@ const en = {
         moveTo: "Move to",
         moveToAria: 'Move "{{title}}" to another status',
         emptyColumn: "No issue — drop a card here",
-        orderNote:
-            "Card order within a column is not an identifier — issues are keyed by their opaque ULID.",
         boardDialogDescription: "Only the title is required — everything else is optional.",
         boardTemplateHint: "Pre-fills without constraining — no persistent link.",
         estimateHours: "Estimate (hours)",

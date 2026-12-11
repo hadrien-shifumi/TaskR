@@ -7,6 +7,7 @@ use App\Actions\Issues\SetIssueParent;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Projects\GetProjectHealth;
 use App\Actions\Workspaces\CreateWorkspace;
+use App\Models\Issue;
 use App\Models\Membership;
 use App\Models\Project;
 use App\Models\ProjectMember;
@@ -247,52 +248,107 @@ class ProjectBoardTest extends TestCase
         );
     }
 
-    public function test_board_can_show_parent_issues_only(): void
+    private function createIssueIn(Project $project, Status $status, string $title, ?Issue $parent = null): Issue
+    {
+        $issue = CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [
+            'project_id' => $project->id,
+            'title' => $title,
+            'status_id' => $status->id,
+        ]);
+
+        if ($parent !== null) {
+            SetIssueParent::run($issue, $parent->id);
+        }
+
+        return $issue;
+    }
+
+    /**
+     * Every board card of the page, keyed by id.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function boardCards(AssertableInertia $page): array
+    {
+        return collect(asArray(asArray($page->toArray()['props'])['columns']))
+            ->flatMap(fn (array $column): array => asArray($column['issues']))
+            ->keyBy('id')
+            ->all();
+    }
+
+    public function test_board_cards_carry_their_parent_and_root_ancestor(): void
     {
         [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
 
-        $parent = CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [
-            'project_id' => $project->id,
-            'title' => 'Epic',
-            'status_id' => $statuses['backlog']->id,
-        ]);
-        $child = CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [
-            'project_id' => $project->id,
-            'title' => 'Subtask',
-            'status_id' => $statuses['backlog']->id,
-        ]);
-        SetIssueParent::run($child, $parent->id);
+        $epic = $this->createIssueIn($project, $statuses['backlog'], 'Epic');
+        $story = $this->createIssueIn($project, $statuses['backlog'], 'Story', $epic);
+        $task = $this->createIssueIn($project, $statuses['in_progress'], 'Task', $story);
+
+        $this->actingAs($owner)
+            ->get(route('projects.board', $project->id))
+            ->assertOk()
+            ->assertInertia(function (AssertableInertia $page) use ($epic, $story, $task) {
+                $cards = $this->boardCards($page);
+
+                expect($cards[$epic->id]['parent'])->toBeNull()
+                    ->and($cards[$epic->id]['root'])->toBeNull()
+                    ->and($cards[$story->id]['parent'])->toBe(['id' => $epic->id, 'title' => 'Epic'])
+                    ->and($cards[$story->id]['root'])->toBe(['id' => $epic->id, 'title' => 'Epic'])
+                    ->and($cards[$task->id]['parent'])->toBe(['id' => $story->id, 'title' => 'Story'])
+                    ->and($cards[$task->id]['root'])->toBe(['id' => $epic->id, 'title' => 'Epic']);
+            });
+    }
+
+    public function test_board_parent_cards_carry_their_children_progress(): void
+    {
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+
+        $epic = $this->createIssueIn($project, $statuses['backlog'], 'Epic');
+        $this->createIssueIn($project, $statuses['done'], 'Done child', $epic);
+        $this->createIssueIn($project, $statuses['backlog'], 'Open child', $epic);
+        $this->createIssueIn($project, $statuses['cancelled'], 'Cancelled child', $epic);
+        $archived = $this->createIssueIn($project, $statuses['done'], 'Archived child', $epic);
+        $archived->forceFill(['archived_at' => now()])->save();
+        $leaf = $this->createIssueIn($project, $statuses['backlog'], 'Leaf');
+
+        $this->actingAs($owner)
+            ->get(route('projects.board', $project->id))
+            ->assertOk()
+            ->assertInertia(function (AssertableInertia $page) use ($epic, $leaf) {
+                $cards = $this->boardCards($page);
+
+                expect($cards[$epic->id]['childrenProgress'])->toBe(['done' => 1, 'total' => 2])
+                    ->and($cards[$leaf->id]['childrenProgress'])->toBe(['done' => 0, 'total' => 0]);
+            });
+    }
+
+    public function test_board_group_mode_rides_the_filters(): void
+    {
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+
+        $this->actingAs($owner)
+            ->get(route('projects.board', [$project->id, 'group' => 'parent']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('filters.group', 'parent'));
+
+        $this->actingAs($owner)
+            ->get(route('projects.board', [$project->id, 'group' => 'bogus']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('filters', []));
+    }
+
+    public function test_board_shows_children_even_with_the_legacy_parents_param(): void
+    {
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+
+        $epic = $this->createIssueIn($project, $statuses['backlog'], 'Epic');
+        $this->createIssueIn($project, $statuses['backlog'], 'Subtask', $epic);
 
         $this->actingAs($owner)
             ->get(route('projects.board', [$project->id, 'parents' => '1']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('parentsOnly', true)
-                ->has('columns.0.issues', 1)
-                ->where('columns.0.issues.0.title', 'Epic'));
-    }
-
-    public function test_board_shows_all_issues_by_default(): void
-    {
-        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
-
-        $parent = CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [
-            'project_id' => $project->id,
-            'title' => 'Epic',
-            'status_id' => $statuses['backlog']->id,
-        ]);
-        $child = CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [
-            'project_id' => $project->id,
-            'title' => 'Subtask',
-            'status_id' => $statuses['backlog']->id,
-        ]);
-        SetIssueParent::run($child, $parent->id);
-
-        $this->actingAs($owner)
-            ->get(route('projects.board', $project->id))
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('parentsOnly', false)
+                ->missing('parentsOnly')
                 ->has('columns.0.issues', 2));
     }
 

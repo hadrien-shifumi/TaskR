@@ -179,4 +179,31 @@
   html {
     @apply font-sans;
     }
+
+  /* Thin, rounded scrollbars tinted with the primary color. */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+    }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+    }
+  ::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklch, var(--primary) 45%, transparent);
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+    }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklch, var(--primary) 75%, transparent);
+    }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+    }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklch, var(--primary) 45%, transparent) transparent;
+      }
+    }
 }

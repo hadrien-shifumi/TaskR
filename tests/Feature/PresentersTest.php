@@ -134,7 +134,7 @@ class PresentersTest extends TestCase
         $board = IssuePresenter::boardCard($issue->load('assignees'));
 
         $this->assertSame(
-            ['id', 'title', 'priority', 'dueDate', 'overdue', 'blocked', 'unblockable', 'hasOpenChild', 'descendants', 'assignees', 'knowledgePagesCount', 'knowledgePageTitles'],
+            ['id', 'title', 'priority', 'dueDate', 'overdue', 'blocked', 'unblockable', 'hasOpenChild', 'descendants', 'assignees', 'knowledgePagesCount', 'knowledgePageTitles', 'parent', 'root', 'childrenProgress'],
             array_keys($board),
         );
         $this->assertSame('2026-12-01', $board['dueDate']);

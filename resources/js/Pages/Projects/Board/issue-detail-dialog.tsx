@@ -34,13 +34,9 @@ export type IssueDetailPayload = {
 export function boardIssueUrl(
     projectId: string,
     filters: Record<string, string>,
-    parentsOnly: boolean,
     issueId?: string,
 ): string {
     const params: Record<string, string> = { ...filters };
-    if (parentsOnly) {
-        params.parents = '1';
-    }
     if (issueId !== undefined) {
         params.issue = issueId;
     }
@@ -55,7 +51,6 @@ export function boardIssueUrl(
 type IssueDetailDialogProps = {
     projectId: string;
     filters: Record<string, string>;
-    parentsOnly: boolean;
     detail: IssueDetailPayload;
 };
 
@@ -65,8 +60,8 @@ type IssueDetailDialogProps = {
  * board URL, and parent/child links swap the modal content by swapping
  * the `issue` param.
  */
-export function IssueDetailDialog({ projectId, filters, parentsOnly, detail }: IssueDetailDialogProps) {
-    const closeUrl = boardIssueUrl(projectId, filters, parentsOnly);
+export function IssueDetailDialog({ projectId, filters, detail }: IssueDetailDialogProps) {
+    const closeUrl = boardIssueUrl(projectId, filters);
 
     return (
         <Dialog
@@ -114,7 +109,7 @@ export function IssueDetailDialog({ projectId, filters, parentsOnly, detail }: I
                         canContribute={detail.canContribute}
                         projects={detail.projects}
                         sidebarSticky={false}
-                        buildIssueHref={(issueId) => boardIssueUrl(projectId, filters, parentsOnly, issueId)}
+                        buildIssueHref={(issueId) => boardIssueUrl(projectId, filters, issueId)}
                     />
                 </div>
             </DialogContent>

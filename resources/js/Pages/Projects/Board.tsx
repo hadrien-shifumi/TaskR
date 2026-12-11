@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Archive, ArrowLeft, MoveRight, Play, Plus, Square, User } from 'lucide-react';
+import { Archive, ArrowLeft, ChevronDown, ChevronRight, CornerLeftUp, ListTree, MoveRight, Play, Plus, Rows3, Square, User } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CascadeMoveDialog, pendingDescendantsCount } from '@/components/cascade-move-dialog';
@@ -34,6 +34,7 @@ import type { DescendantsSummary, HealthData, LabelRef, MilestoneOption, TimerSt
 import type { TemplateOption } from '@/Pages/Issues/Index/types';
 import { formatShortDate, formatDate } from '@/lib/format-date';
 import { BoardCreateIssueDialog } from './Board/create-issue-dialog';
+import { groupIntoLanes, NO_PARENT_LANE } from './Board/board-lanes';
 import { ArchiveCompletedDialog } from './Board/archive-completed-dialog';
 import { boardIssueUrl, IssueDetailDialog, type IssueDetailPayload } from './Board/issue-detail-dialog';
 
@@ -50,6 +51,9 @@ interface BoardIssue {
     assignees: { id: number; name: string }[];
     knowledgePagesCount: number;
     knowledgePageTitles: string[];
+    parent: { id: string; title: string } | null;
+    root: { id: string; title: string } | null;
+    childrenProgress: { done: number; total: number };
 }
 
 interface BoardColumn {
@@ -74,6 +78,10 @@ type BoardCardProps = {
     onToggleTimer: (issue: BoardIssue) => void;
     /** False for a project Guest: the card never leaves its column. */
     canDrag: boolean;
+    /** A child of the hovered parent card. */
+    highlighted: boolean;
+    /** Reports the hovered parent (null on leave) to highlight its children. */
+    onHoverParent: (issueId: string | null) => void;
 };
 
 /**
@@ -94,34 +102,89 @@ const BoardCard = memo(function BoardCard({
     onRequestMove,
     onToggleTimer,
     canDrag,
+    highlighted,
+    onHoverParent,
 }: BoardCardProps) {
     const { t } = useTranslation();
     const isTiming = timedIssueIds.includes(issue.id);
+    const progress = issue.childrenProgress;
+    const isParent = progress.total > 0;
 
     return (
         <article
             draggable={canDrag}
             data-test={`board-card-${issue.id}`}
+            data-highlighted={highlighted ? 'true' : undefined}
             onDragStart={(e) => {
                 if (!canDrag) return;
                 e.dataTransfer.setData('text/plain', issue.id);
                 onDragStart(issue.id);
             }}
             onDragEnd={onDragEnd}
-            className={`flex ${canDrag ? 'cursor-grab' : ''} flex-col gap-2 rounded-lg border bg-card px-3 py-2.75 shadow-xs hover:border-primary/40 ${
+            onMouseEnter={isParent ? () => onHoverParent(issue.id) : undefined}
+            onMouseLeave={isParent ? () => onHoverParent(null) : undefined}
+            className={`flex ${canDrag ? 'cursor-grab' : ''} flex-col gap-2 rounded-lg border bg-card px-3 py-2.75 shadow-xs transition-shadow hover:border-primary/40 ${
                 isDragging ? 'opacity-35' : ''
-            }`}
+            } ${highlighted ? 'border-primary/60 ring-2 ring-primary/25' : ''}`}
         >
-            <Link
-                href={buildIssueHref(issue.id)}
-                className={`text-[13.5px] leading-snug font-medium hover:text-primary ${
-                    column.category === 'cancelled'
-                        ? 'font-normal text-muted-foreground line-through'
-                        : ''
-                }`}
-            >
-                {issue.title}
-            </Link>
+            {issue.parent ? (
+                <Link
+                    href={buildIssueHref(issue.parent.id)}
+                    data-test={`board-card-parent-${issue.id}`}
+                    title={t('projectBoard.parentOf', { title: issue.parent.title })}
+                    className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground hover:text-primary"
+                >
+                    <CornerLeftUp className="size-3 shrink-0" aria-hidden />
+                    <span className="truncate">{issue.parent.title}</span>
+                </Link>
+            ) : null}
+            <div className="flex items-start gap-2">
+                <Link
+                    href={buildIssueHref(issue.id)}
+                    className={`min-w-0 flex-1 text-[13.5px] leading-snug font-medium hover:text-primary ${
+                        column.category === 'cancelled'
+                            ? 'font-normal text-muted-foreground line-through'
+                            : ''
+                    }`}
+                >
+                    {issue.title}
+                </Link>
+                <button
+                    type="button"
+                    data-test={`board-card-timer-${issue.id}`}
+                    aria-label={isTiming ? t('timer.stop') : t('timer.start')}
+                    title={isTiming ? t('timer.stop') : t('timer.start')}
+                    draggable={false}
+                    onDragStart={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleTimer(issue);
+                    }}
+                    className={`-mt-0.5 -mr-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-accent ${
+                        isTiming ? 'bg-primary/15 text-primary' : 'text-muted-foreground'
+                    }`}
+                >
+                    {isTiming ? <Square className="size-3" /> : <Play className="size-3" />}
+                </button>
+            </div>
+            {isParent ? (
+                <div
+                    data-test={`board-card-progress-${issue.id}`}
+                    className="flex items-center gap-2"
+                    title={t('projectBoard.childrenProgress', { done: progress.done, total: progress.total })}
+                >
+                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                        <div
+                            className="h-full rounded-full bg-success"
+                            style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }}
+                        />
+                    </div>
+                    <span className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+                        <ListTree className="size-3" aria-hidden />
+                        {progress.done}/{progress.total}
+                    </span>
+                </div>
+            ) : null}
             <div
                 className="flex min-h-5.5 flex-wrap items-center gap-2"
                 onDragStart={(e) => e.stopPropagation()}
@@ -131,22 +194,11 @@ const BoardCard = memo(function BoardCard({
                 <OpenChildBadge hasOpenChild={issue.hasOpenChild} statusCategory={column.category} />
                 <KnowledgeBadge count={issue.knowledgePagesCount} titles={issue.knowledgePageTitles} />
                 <PriorityBadge priority={issue.priority} />
-                <button
-                    type="button"
-                    data-test={`board-card-timer-${issue.id}`}
-                    aria-label={isTiming ? t('timer.stop') : t('timer.start')}
-                    title={isTiming ? t('timer.stop') : t('timer.start')}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleTimer(issue);
-                    }}
-                    className={`inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-accent ${
-                        isTiming ? 'bg-primary/15 text-primary' : 'text-muted-foreground'
-                    }`}
-                >
-                    {isTiming ? <Square className="size-3" /> : <Play className="size-3" />}
-                </button>
-                <div className="ml-auto" />
+            </div>
+            <div
+                className="mt-1 flex min-h-6 items-center gap-2"
+                onDragStart={(e) => e.stopPropagation()}
+            >
                 {issue.dueDate ? (
                     <span
                         className={`font-mono text-[11px] tabular-nums ${
@@ -203,7 +255,6 @@ type PageProps = {
     };
     health: HealthData;
     columns: BoardColumn[];
-    parentsOnly: boolean;
     filters: Record<string, string>;
     /** Project total before any filter — the "visible / total" counter. */
     totalUnfiltered: number;
@@ -233,7 +284,6 @@ export default function Board() {
         project,
         health,
         columns,
-        parentsOnly,
         filters,
         totalUnfiltered,
         projectPeople,
@@ -290,24 +340,30 @@ export default function Board() {
      *  filters refetch. */
     const boardOnly = ['columns', 'filters', 'health', 'totalUnfiltered'];
 
-    /** Sets one URL filter (assignee, search); an empty value removes the
-     *  param so filtered URLs stay clean and shareable. The parentsOnly
-     *  flag rides along so the filters always compose. */
+    /** Sets one URL filter (assignee, search, group); an empty value
+     *  removes the param so filtered URLs stay clean and shareable. */
     const setBoardFilter = (key: string, value: string) => {
         const params: Record<string, string> = { ...filters };
-        if (value === '' || value === 'all') {
+        if (value === '' || value === 'all' || value === 'none') {
             delete params[key];
         } else {
             params[key] = value;
-        }
-        if (parentsOnly) {
-            params.parents = '1';
         }
         router.get(route('projects.board', project.id), params, {
             preserveState: true,
             only: boardOnly,
         });
     };
+
+    const groupByParent = filters.group === 'parent';
+    const lanes = useMemo(() => (groupByParent ? groupIntoLanes(columns) : []), [groupByParent, columns]);
+    const [collapsedLanes, setCollapsedLanes] = useState<string[]>([]);
+    const toggleLane = (laneId: string) =>
+        setCollapsedLanes((current) =>
+            current.includes(laneId) ? current.filter((id) => id !== laneId) : [...current, laneId],
+        );
+    /** Parent card under the pointer: its children light up across columns. */
+    const [hoveredParentId, setHoveredParentId] = useState<string | null>(null);
 
     const currentAssignee = filters.assignee ?? '';
     const [search, setSearch] = useState(filters.q ?? '');
@@ -390,8 +446,8 @@ export default function Board() {
         [move],
     );
     const buildIssueHref = useCallback(
-        (issueId: string) => boardIssueUrl(project.id, filters, parentsOnly, issueId),
-        [project.id, filters, parentsOnly],
+        (issueId: string) => boardIssueUrl(project.id, filters, issueId),
+        [project.id, filters],
     );
 
     // A parent with sub-tickets in another status asks first: the dialog
@@ -412,6 +468,84 @@ export default function Board() {
         }
         setDraggingId(null);
     };
+
+    const gridColumnsStyle = { gridTemplateColumns: `repeat(${columns.length}, minmax(232px, 1fr))` };
+
+    /** Drop target wiring; `dropKey` tells the outlined zone apart when a
+     *  column is split across swimlanes. */
+    const dropZoneProps = (dropKey: string, columnId: string) => ({
+        onDragOver: (e: React.DragEvent) => {
+            e.preventDefault();
+            setOverColumn(dropKey);
+        },
+        onDragLeave: () => setOverColumn((current) => (current === dropKey ? null : current)),
+        onDrop: (e: React.DragEvent) => {
+            e.preventDefault();
+            drop(columnId);
+        },
+    });
+
+    const renderColumnHeader = (column: BoardColumn) => (
+        <div className="flex flex-wrap items-center gap-2 px-3.5 pb-2.5 pt-3">
+            <strong className="text-[13px] font-semibold whitespace-nowrap">{column.name}</strong>
+            <StatusBadge name={column.category} category={column.category} />
+            <Badge
+                variant="secondary"
+                className="rounded-full bg-secondary font-mono text-[11px] text-muted-foreground"
+            >
+                {column.issuesCount}
+            </Badge>
+            <div className="ml-auto" />
+            {canContribute ? (
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    data-test={`board-column-add-${column.category}`}
+                    aria-label={t('projectBoard.addInColumn', { name: column.name })}
+                    onClick={() => {
+                        setCreateDefaultStatusId(column.id);
+                        setCreating(true);
+                    }}
+                >
+                    <Plus className="size-3.5" aria-hidden />
+                </Button>
+            ) : null}
+        </div>
+    );
+
+    const renderCardList = (column: BoardColumn, issues: BoardIssue[], dropKey: string, sizing: string) => (
+        <div
+            className={`flex flex-col gap-2.5 px-3.5 pb-3 ${sizing} ${
+                overColumn === dropKey && draggingId !== null
+                    ? 'rounded-b-xl outline-2 outline-dashed outline-primary/55 outline-offset-[-4px]'
+                    : ''
+            }`}
+        >
+            {issues.map((issue) => (
+                <BoardCard
+                    key={issue.id}
+                    issue={issue}
+                    column={column}
+                    isDragging={draggingId === issue.id}
+                    otherColumns={columns.filter((candidate) => candidate.id !== column.id)}
+                    timedIssueIds={timedIssueIds}
+                    buildIssueHref={buildIssueHref}
+                    onDragStart={handleCardDragStart}
+                    onDragEnd={handleCardDragEnd}
+                    onRequestMove={handleRequestMove}
+                    onToggleTimer={handleToggleTimer}
+                    canDrag={Boolean(canContribute)}
+                    highlighted={hoveredParentId !== null && issue.parent?.id === hoveredParentId}
+                    onHoverParent={setHoveredParentId}
+                />
+            ))}
+            {issues.length === 0 && !groupByParent ? (
+                <p className="rounded-lg border border-dashed px-2.5 py-5 text-center text-xs text-muted-foreground">
+                    {t('projectBoard.emptyColumn')}
+                </p>
+            ) : null}
+        </div>
+    );
 
     return (
         <AppLayout
@@ -460,9 +594,7 @@ export default function Board() {
             <Head title={t('projectBoard.headTitle', { name: project.name })} />
 
             <p className="mb-4 text-sm text-muted-foreground">
-                {parentsOnly
-                    ? t('projectBoard.macroIntro')
-                    : t('projectBoard.intro')}
+                {t('projectBoard.intro')}
             </p>
 
             <FlashBanner />
@@ -507,24 +639,27 @@ export default function Board() {
                             ))}
                     </SelectContent>
                 </Select>
-                <Button
-                    variant={parentsOnly ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => {
-                        const params: Record<string, string> = { ...filters };
-                        if (parentsOnly) {
-                            delete params.parents;
-                        } else {
-                            params.parents = '1';
-                        }
-                        router.get(route('projects.board', project.id), params, {
-                            preserveState: true,
-                            only: boardOnly,
-                        });
-                    }}
+                <Select
+                    value={groupByParent ? 'parent' : 'none'}
+                    onValueChange={(value) => setBoardFilter('group', value ?? '')}
                 >
-                    {t('projectBoard.parentsOnly')}
-                </Button>
+                    <SelectTrigger
+                        className="h-7.5 w-44 text-[13px]"
+                        aria-label={t('projectBoard.groupBy')}
+                        data-test="board-group-by"
+                    >
+                        <Rows3 className="size-3.5 text-muted-foreground" aria-hidden />
+                        <SelectValue>
+                            {groupByParent ? t('projectBoard.groupParent') : t('projectBoard.groupNone')}
+                        </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="none">{t('projectBoard.groupNone')}</SelectItem>
+                        <SelectItem value="parent" data-test="board-group-parent">
+                            {t('projectBoard.groupParent')}
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
                 {canArchiveCompleted ? (
                     <Button
                         variant="outline"
@@ -544,83 +679,88 @@ export default function Board() {
                 </Banner>
             ) : null}
 
-            <div className="grid grid-flow-col auto-cols-[minmax(264px,1fr)] items-start gap-3.5 overflow-x-auto pb-3">
-                {columns.map((column) => (
-                    <section
-                        key={column.id}
-                        data-test={`board-column-${column.category}`}
-                        className="flex min-w-0 flex-col rounded-xl border bg-card/30"
-                        onDragOver={(e) => {
-                            e.preventDefault();
-                            setOverColumn(column.id);
-                        }}
-                        onDragLeave={() => setOverColumn((current) => (current === column.id ? null : current))}
-                        onDrop={(e) => {
-                            e.preventDefault();
-                            drop(column.id);
-                        }}
-                    >
-                        <div className="flex flex-wrap items-center gap-2 px-3.5 pb-2.5 pt-3">
-                            <strong className="text-[13px] font-semibold whitespace-nowrap">{column.name}</strong>
-                            <StatusBadge name={column.category} category={column.category} />
-                            <Badge
-                                variant="secondary"
-                                className="rounded-full bg-secondary font-mono text-[11px] text-muted-foreground"
-                            >
-                                {column.issuesCount}
-                            </Badge>
-                            <div className="ml-auto" />
-                            {canContribute ? (
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    data-test={`board-column-add-${column.category}`}
-                                    aria-label={t('projectBoard.addInColumn', { name: column.name })}
-                                    onClick={() => {
-                                        setCreateDefaultStatusId(column.id);
-                                        setCreating(true);
-                                    }}
+            <div className="flex min-h-[calc(100dvh-15rem)] flex-col overflow-x-auto pb-3">
+                {groupByParent ? (
+                    <div className="grid min-w-max flex-1 content-start gap-3.5" data-test="board-lanes">
+                        <div className="grid items-start gap-3.5" style={gridColumnsStyle}>
+                            {columns.map((column) => (
+                                <section
+                                    key={column.id}
+                                    data-test={`board-column-${column.category}`}
+                                    className="flex min-w-0 flex-col rounded-xl border bg-card/30"
                                 >
-                                    <Plus className="size-3.5" aria-hidden />
-                                </Button>
-                            ) : null}
-                        </div>
-                        <div
-                            className={`flex min-h-24 flex-col gap-2.5 px-3.5 pb-3 pl-3.5 ${
-                                overColumn === column.id && draggingId !== null
-                                    ? 'rounded-b-xl outline-2 outline-dashed outline-primary/55 outline-offset-[-4px]'
-                                    : ''
-                            }`}
-                        >
-                            {column.issues.map((issue) => (
-                                <BoardCard
-                                    key={issue.id}
-                                    issue={issue}
-                                    column={column}
-                                    isDragging={draggingId === issue.id}
-                                    otherColumns={columns.filter((candidate) => candidate.id !== column.id)}
-                                    timedIssueIds={timedIssueIds}
-                                    buildIssueHref={buildIssueHref}
-                                    onDragStart={handleCardDragStart}
-                                    onDragEnd={handleCardDragEnd}
-                                    onRequestMove={handleRequestMove}
-                                    onToggleTimer={handleToggleTimer}
-                                    canDrag={Boolean(canContribute)}
-                                />
+                                    {renderColumnHeader(column)}
+                                </section>
                             ))}
-                            {column.issues.length === 0 ? (
-                                <p className="rounded-lg border border-dashed px-2.5 py-5 text-center text-xs text-muted-foreground">
-                                    {t('projectBoard.emptyColumn')}
-                                </p>
-                            ) : null}
                         </div>
-                    </section>
-                ))}
-            </div>
+                        {lanes.map((lane) => {
+                            const collapsed = collapsedLanes.includes(lane.id);
 
-            <p className="mt-2 text-sm text-muted-foreground">
-                {t('projectBoard.orderNote')}
-            </p>
+                            return (
+                                <section key={lane.id} data-test={`board-lane-${lane.id}`} className="grid gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleLane(lane.id)}
+                                        aria-expanded={!collapsed}
+                                        className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md px-1 text-[13px] font-semibold hover:text-primary"
+                                    >
+                                        {collapsed ? (
+                                            <ChevronRight className="size-3.5" aria-hidden />
+                                        ) : (
+                                            <ChevronDown className="size-3.5" aria-hidden />
+                                        )}
+                                        {lane.id === NO_PARENT_LANE ? t('projectBoard.noParentLane') : lane.title}
+                                        <Badge
+                                            variant="secondary"
+                                            className="rounded-full bg-secondary font-mono text-[11px] font-normal text-muted-foreground"
+                                        >
+                                            {lane.count}
+                                        </Badge>
+                                    </button>
+                                    {collapsed ? null : (
+                                        <div className="grid items-start gap-3.5" style={gridColumnsStyle}>
+                                            {columns.map((column) => (
+                                                <div
+                                                    key={column.id}
+                                                    data-test={`board-lane-cell-${lane.id}-${column.category}`}
+                                                    className="min-w-0 rounded-xl border border-dashed bg-card/20"
+                                                    {...dropZoneProps(`${lane.id}:${column.id}`, column.id)}
+                                                >
+                                                    {renderCardList(
+                                                        column,
+                                                        lane.issuesByColumn[column.id] ?? [],
+                                                        `${lane.id}:${column.id}`,
+                                                        'min-h-14 pt-3',
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </section>
+                            );
+                        })}
+                        {lanes.length === 0 ? (
+                            <p className="rounded-lg border border-dashed px-2.5 py-5 text-center text-xs text-muted-foreground">
+                                {t('projectBoard.noLanes')}
+                            </p>
+                        ) : null}
+                    </div>
+                ) : (
+                    <div className="grid min-w-max flex-1 items-stretch gap-3.5" style={gridColumnsStyle}>
+                        {columns.map((column) => (
+                            <section
+                                key={column.id}
+                                data-test={`board-column-${column.category}`}
+                                className="flex min-w-0 flex-col rounded-xl border bg-card/30"
+                                {...dropZoneProps(column.id, column.id)}
+                            >
+                                {renderColumnHeader(column)}
+                                {renderCardList(column, column.issues, column.id, 'min-h-24 flex-1')}
+                            </section>
+                        ))}
+                    </div>
+                )}
+            </div>
 
             <BoardCreateIssueDialog
                 key={createDefaultStatusId ?? 'new'}
@@ -659,7 +799,6 @@ export default function Board() {
                 <IssueDetailDialog
                     projectId={project.id}
                     filters={filters}
-                    parentsOnly={parentsOnly}
                     detail={issueDetail}
                 />
             ) : null}

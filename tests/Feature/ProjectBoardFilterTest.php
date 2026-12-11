@@ -100,12 +100,11 @@ class ProjectBoardFilterTest extends TestCase
                 ->where('filters.assignee', (string) $alice->id));
     }
 
-    public function test_board_filter_composes_with_parents_only(): void
+    public function test_board_filter_composes_with_group_by_parent(): void
     {
         [$owner, $workspace, $project, $statuses] = $this->setupWorkspaceWithProject();
         $alice = $this->addWorkspaceMember($workspace);
 
-        // Parent issue assigned to Alice
         $parent = CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [
             'project_id' => $project->id,
             'title' => 'Parent task',
@@ -113,7 +112,6 @@ class ProjectBoardFilterTest extends TestCase
         ]);
         SetAssignees::run($parent, [$alice->id]);
 
-        // Child issue assigned to Alice
         $child = CreateIssue::run(app(WorkspaceContext::class)->getOrFail(), [
             'project_id' => $project->id,
             'title' => 'Child task',
@@ -122,21 +120,14 @@ class ProjectBoardFilterTest extends TestCase
         SetAssignees::run($child, [$alice->id]);
         SetIssueParent::run($child, $parent->id);
 
-        // Without parents filter: both issues
+        // Grouping is a presentation mode: it never hides a card.
         $this->actingAs($owner)
-            ->get(route('projects.board', [$project->id, 'assignee' => $alice->id]))
+            ->get(route('projects.board', [$project->id, 'assignee' => $alice->id, 'group' => 'parent']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.group', 'parent')
+                ->where('filters.assignee', (string) $alice->id)
                 ->has('columns.0.issues', 2));
-
-        // With parents filter: only parent
-        $this->actingAs($owner)
-            ->get(route('projects.board', [$project->id, 'assignee' => $alice->id, 'parents' => '1']))
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('parentsOnly', true)
-                ->has('columns.0.issues', 1)
-                ->where('columns.0.issues.0.title', 'Parent task'));
     }
 
     public function test_board_without_assignee_filter_shows_all_issues(): void
@@ -221,7 +212,7 @@ class ProjectBoardFilterTest extends TestCase
             });
     }
 
-    public function test_board_filter_search_composes_with_assignee_and_parents_only(): void
+    public function test_board_filter_search_composes_with_assignee_and_group(): void
     {
         [$owner, $workspace, $project, $statuses] = $this->setupWorkspaceWithProject();
         $alice = $this->addWorkspaceMember($workspace);
@@ -241,16 +232,16 @@ class ProjectBoardFilterTest extends TestCase
         SetAssignees::run($child, [$alice->id]);
         SetIssueParent::run($child, $parent->id);
 
-        // The search only matches the child: with the parents filter it is
-        // hidden, so the board shows nothing.
+        // Grouped by parent, the search still shows the matching child,
+        // which keeps its parent reference for the swimlane.
         $this->actingAs($owner)
-            ->get(route('projects.board', [$project->id, 'q' => 'sous', 'assignee' => $alice->id, 'parents' => '1']))
+            ->get(route('projects.board', [$project->id, 'q' => 'sous', 'assignee' => $alice->id, 'group' => 'parent']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('parentsOnly', true)
-                ->has('columns.0.issues', 0));
+                ->has('columns.0.issues', 1)
+                ->where('columns.0.issues.0.parent.title', 'Portail'));
 
-        // Without the parents filter the same search shows the child.
+        // Without grouping the same search shows the child.
         $this->actingAs($owner)
             ->get(route('projects.board', [$project->id, 'q' => 'sous', 'assignee' => $alice->id]))
             ->assertOk()

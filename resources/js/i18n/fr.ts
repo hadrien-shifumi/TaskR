@@ -466,7 +466,13 @@ const fr: typeof en = {
         backToProjects: "Retour aux projets",
         issuesTarget: "{{count}} tickets · cible : {{date}}",
         overdueSuffix: " · en retard",
-        parentsOnly: "Parents seuls",
+        groupBy: "Regrouper les tickets",
+        groupNone: "Sans regroupement",
+        groupParent: "Par parent",
+        noParentLane: "Sans parent",
+        noLanes: "Aucun ticket ne correspond.",
+        parentOf: "Parent : {{title}}",
+        childrenProgress: "{{done}} sous-ticket(s) terminé(s) sur {{total}}",
         archiveCompleted: "Archiver les terminées",
         archiveCompletedTitle: "Archiver les tickets terminés",
         archiveCompletedDescription:
@@ -475,8 +481,6 @@ const fr: typeof en = {
         archiveCompletedConfirm: "Archiver",
         archiveCompletedCancel: "Annuler",
         headTitle: "Kanban — {{name}}",
-        macroIntro:
-            "Vue macro — les sous-tâches sont masquées. Les colonnes suivent les statuts de l'espace : glissez une carte pour changer son statut, les transitions sont toujours libres.",
         intro:
             "Les colonnes suivent les statuts de l'espace, dans leur ordre. Glissez une carte pour changer son statut — les transitions sont toujours libres.",
         moveRefused: "Le déplacement a été refusé.",
@@ -484,8 +488,6 @@ const fr: typeof en = {
         moveTo: "Déplacer vers",
         moveToAria: "Déplacer « {{title}} » vers un autre statut",
         emptyColumn: "Aucun ticket — déposez une carte ici",
-        orderNote:
-            "L'ordre des cartes dans une colonne n'est pas un identifiant — les tickets sont identifiés par leur ULID opaque.",
         boardDialogDescription: "Seul le titre est obligatoire — tout le reste est optionnel.",
         boardTemplateHint: "Pré-remplit sans contraindre — aucun lien persistant.",
         estimateHours: "Estimation (heures)",
