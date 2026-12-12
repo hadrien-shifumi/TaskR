@@ -4,6 +4,7 @@ import { usePage } from "@inertiajs/react";
 import { AtSign, Folder } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
+import { filterMentionables } from "@/lib/references";
 import type { PageSharedProps } from "@/types";
 
 type MentionAutocompleteProps = Omit<
@@ -54,15 +55,7 @@ export function MentionAutocomplete({
     const options =
         query === null
             ? []
-            : (mentionables ?? [])
-                  .filter(
-                      (mentionable) =>
-                          mentionable.handle.startsWith(query.query) ||
-                          mentionable.name
-                              .toLowerCase()
-                              .includes(query.query),
-                  )
-                  .slice(0, 8);
+            : filterMentionables(mentionables ?? [], query.query);
 
     const detect = () => {
         if (suppressDetect.current) {

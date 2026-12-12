@@ -1,5 +1,12 @@
 import * as React from "react"
+import { Link } from "@inertiajs/react"
 import { cn } from "cn"
+import {
+  BARE_HANDLE_RE,
+  parseTaskrUri,
+  unescapeReferenceLabel,
+  type TaskrReference,
+} from "@/lib/references"
 
 /**
  * Shared typography classes for rendered markdown. Kept in sync with the
@@ -9,7 +16,7 @@ import { cn } from "cn"
  */
 export const markdownProse = cn(
   "*:first-child:mt-0 *:last-child:mb-0",
-  "[&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2",
+  "[&_a:not([data-taskr-ref])]:font-medium [&_a:not([data-taskr-ref])]:text-primary [&_a:not([data-taskr-ref])]:underline [&_a:not([data-taskr-ref])]:underline-offset-2",
   "[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
   "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs",
   "[&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:px-0 [&_pre_code]:py-0",
@@ -48,6 +55,50 @@ function safeUrl(url: string): string | null {
   return null
 }
 
+/**
+ * Shared look of a taskr:// reference chip: bold primary on a light
+ * primary background. Links (issue, knowledge) add the hover feedback;
+ * mentions (user, project, bare handles) stay non-clickable.
+ */
+const REFERENCE_CHIP_CLASSES =
+  "inline-flex items-baseline rounded bg-primary/10 px-1 py-0.5 font-semibold text-primary no-underline"
+
+function ReferenceChip({ reference, label }: { reference: TaskrReference; label: string }) {
+  if (reference.type === "issue") {
+    return (
+      <Link
+        href={route("issues.show", reference.id)}
+        className={cn(REFERENCE_CHIP_CLASSES, "hover:bg-primary/20 transition-colors")}
+        data-test="ref-issue"
+        data-taskr-ref="issue"
+      >
+        {label}
+      </Link>
+    )
+  }
+  if (reference.type === "knowledge") {
+    return (
+      <Link
+        href={route("knowledge.show", reference.id)}
+        className={cn(REFERENCE_CHIP_CLASSES, "hover:bg-primary/20 transition-colors")}
+        data-test="ref-knowledge"
+        data-taskr-ref="knowledge"
+      >
+        {label}
+      </Link>
+    )
+  }
+  return (
+    <span
+      className={REFERENCE_CHIP_CLASSES}
+      data-test="ref-mention"
+      data-taskr-ref="mention"
+    >
+      {label}
+    </span>
+  )
+}
+
 type InlineToken =
   | { kind: "text"; text: string }
   | { kind: "code"; text: string }
@@ -57,6 +108,8 @@ type InlineToken =
   | { kind: "link"; children: string; url: string }
   | { kind: "image"; alt: string; url: string }
   | { kind: "url"; url: string }
+  | { kind: "reference"; children: string; reference: TaskrReference }
+  | { kind: "mention"; handle: string }
 
 /**
  * Slugifies a heading text for anchor ids: lowercase, accents stripped,
@@ -115,7 +168,7 @@ export function extractHeadings(value: string): MarkdownHeading[] {
 }
 
 const INLINE_RE =
-  /(`[^`\n]+`)|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]*)\]\(([^)\s]+)\)|(\*\*(?:(?!\*\*).)+\*\*)|(__(?:(?!__).)+__)|(~~(?:(?!~~).)+~~)|(\*(?:(?!\*).)+\*)|(_(?:(?!_).)+_)|(https?:\/\/[^\s)<]+)/g
+  /(`[^`\n]+`)|!\[((?:\\\]|[^\]])*)\]\(([^)\s]+)\)|\[((?:\\\]|[^\]])*)\]\(([^)\s]+)\)|(\*\*(?:(?!\*\*).)+\*\*)|(__(?:(?!__).)+__)|(~~(?:(?!~~).)+~~)|(\*(?:(?!\*).)+\*)|(_(?:(?!_).)+_)|(https?:\/\/[^\s)<]+)/g
 
 /** Splits inline markdown into tokens; emphasis contents are recursed
  * into when rendered, so nested marks (`**bold *italic***`) work. */
@@ -133,7 +186,14 @@ function tokenizeInline(text: string): InlineToken[] {
 
     if (code !== undefined) tokens.push({ kind: "code", text: code.slice(1, -1) })
     else if (imgAlt !== undefined) tokens.push({ kind: "image", alt: imgAlt, url: imgUrl })
-    else if (linkText !== undefined) tokens.push({ kind: "link", children: linkText, url: linkUrl })
+    else if (linkText !== undefined) {
+      const reference = parseTaskrUri(linkUrl)
+      tokens.push(
+        reference !== null
+          ? { kind: "reference", children: linkText, reference }
+          : { kind: "link", children: linkText, url: linkUrl },
+      )
+    }
     else if (bold2 !== undefined) tokens.push({ kind: "bold", children: bold2.slice(2, -2) })
     else if (boldU !== undefined) tokens.push({ kind: "bold", children: boldU.slice(2, -2) })
     else if (strike !== undefined) tokens.push({ kind: "strike", children: strike.slice(2, -2) })
@@ -148,7 +208,40 @@ function tokenizeInline(text: string): InlineToken[] {
     tokens.push({ kind: "text", text: text.slice(lastIndex) })
   }
 
-  return tokens
+  return splitBareHandles(tokens)
+}
+
+/**
+ * Splits the plain-text tokens into text and mention tokens: a bare
+ * `@handle` becomes a non-clickable mention. Only text fragments are
+ * scanned — code spans, links, bare URLs and images were isolated by the
+ * tokenizer first, so e-mail addresses and URLs keep their `@` untouched.
+ */
+function splitBareHandles(tokens: InlineToken[]): InlineToken[] {
+  return tokens.flatMap((token) => {
+    if (token.kind !== "text") {
+      return [token]
+    }
+
+    const parts: InlineToken[] = []
+    let lastIndex = 0
+    let match: RegExpExecArray | null
+    BARE_HANDLE_RE.lastIndex = 0
+
+    while ((match = BARE_HANDLE_RE.exec(token.text)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push({ kind: "text", text: token.text.slice(lastIndex, match.index) })
+      }
+      parts.push({ kind: "mention", handle: match[1] })
+      lastIndex = match.index + match[0].length
+    }
+
+    if (lastIndex < token.text.length) {
+      parts.push({ kind: "text", text: token.text.slice(lastIndex) })
+    }
+
+    return parts
+  })
 }
 
 function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
@@ -169,19 +262,35 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
             {renderInline(token.children, key)}
           </s>
         )
+      case "reference":
+        return (
+          <ReferenceChip
+            key={key}
+            reference={token.reference}
+            label={unescapeReferenceLabel(token.children)}
+          />
+        )
+      case "mention":
+        return (
+          <ReferenceChip
+            key={key}
+            reference={{ type: "user", id: token.handle }}
+            label={`@${token.handle}`}
+          />
+        )
       case "link": {
         const href = safeUrl(token.url)
         return href === null ? (
-          <React.Fragment key={key}>{token.children}</React.Fragment>
+          <React.Fragment key={key}>{unescapeReferenceLabel(token.children)}</React.Fragment>
         ) : (
           <a key={key} href={href} target="_blank" rel="noopener noreferrer">
-            {renderInline(token.children, key)}
+            {renderInline(unescapeReferenceLabel(token.children), key)}
           </a>
         )
       }
       case "image": {
         const src = safeUrl(token.url)
-        return src === null ? null : <img key={key} src={src} alt={token.alt} />
+        return src === null ? null : <img key={key} src={src} alt={unescapeReferenceLabel(token.alt)} />
       }
       case "url":
         return (

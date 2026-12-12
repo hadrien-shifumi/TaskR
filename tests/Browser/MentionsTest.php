@@ -70,6 +70,34 @@ it('test_mention_autocomplete_inserts_handle_in_comment_editor', function () {
     $page->assertNoSmoke();
 });
 
+it('test_mention_autocomplete_filters_by_last_name_and_strips_accents', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    $member = addMentionedMember($workspace, 'José García');
+    $issueId = seedMentionIssue($workspace, $owner);
+    $this->actingAs($owner);
+
+    $page = visit('/issues/'.$issueId);
+
+    // The comments accordion folds by default: open it to reach the box.
+    $page->click('[data-test="comments-accordion-trigger"]');
+
+    // Typing only the family name's prefix finds the member: a word of
+    // the name matches, not just the full string or the handle.
+    $page->fill('[data-test="comment-body"]', '@gar');
+    $page->assertVisible('[data-test="mention-autocomplete"]');
+    $page->assertVisible('[data-test="mention-option"][data-handle="'.$member->handle.'"]');
+
+    // Accents are stripped on both sides: typing "jose" finds "José".
+    $page->fill('[data-test="comment-body"]', '@jose');
+    $page->assertVisible('[data-test="mention-option"][data-handle="'.$member->handle.'"]');
+
+    // A fragment matching nothing hides the list.
+    $page->fill('[data-test="comment-body"]', '@zzz');
+    $page->assertNotPresent('[data-test="mention-autocomplete"]');
+
+    $page->assertNoSmoke();
+});
+
 it('test_posting_comment_creates_comment_mention', function () {
     [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
     $member = addMentionedMember($workspace);

@@ -59,6 +59,7 @@ use App\Actions\Knowledge\RestoreKnowledgePage;
 use App\Actions\Knowledge\RestoreKnowledgePageVersion;
 use App\Actions\Knowledge\SearchKnowledge;
 use App\Actions\Knowledge\SearchKnowledgeParents;
+use App\Actions\Knowledge\SearchKnowledgeReferences;
 use App\Actions\Knowledge\ShowEmbeddingsSettingsPage;
 use App\Actions\Knowledge\ShowKnowledgeCreatePage;
 use App\Actions\Knowledge\ShowKnowledgePage;
@@ -352,6 +353,11 @@ Route::middleware(['auth', 'workspace'])->group(function (): void {
     // PDF export of a project's knowledge base (?project=<id>). Declared
     // before /knowledge/{page} so "export" is never captured as a page id.
     Route::get('/knowledge/export', ExportKnowledgePages::class)->name('knowledge.export');
+    // Live knowledge autocomplete for the inline references (the `_`
+    // trigger): fast LIKE title search within the reader's perimeter,
+    // never the semantic engine. Declared before /knowledge/{page} so
+    // "references" is never captured as a page id.
+    Route::get('/knowledge/references', SearchKnowledgeReferences::class)->name('knowledge.references');
 
     // Trash — declared before /knowledge/{page} so "trash" is not captured
     // as a page id. Restore and force-delete use ->withTrashed() so the

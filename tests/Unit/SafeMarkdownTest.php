@@ -320,6 +320,54 @@ class SafeMarkdownTest extends TestCase
         $this->assertStringContainsString('<td align="right"><code>_x_</code></td>', $html);
     }
 
+    public function test_safe_markdown_renders_taskr_references_as_bold_text_without_broken_links(): void
+    {
+        $markdown = <<<'MD'
+        Voir [@camille](taskr://user/camille), [@Site vitrine](taskr://project/site-vitrine), [#Page de profil](taskr://issue/01ARZ3NDEKTSV4RRFFQ69G5FAV) et [_Page_v1_final](taskr://knowledge/01ARZ3NDEKTSV4RRFFQ69G5FAV).
+        MD;
+
+        $html = SafeMarkdown::toHtml($markdown);
+
+        // A reference is bold text: the label survives verbatim (including
+        // its underscores) and no link or emphasis markup leaks out.
+        $this->assertStringContainsString('<strong class="md-reference">@camille</strong>', $html);
+        $this->assertStringContainsString('<strong class="md-reference">@Site vitrine</strong>', $html);
+        $this->assertStringContainsString('<strong class="md-reference">#Page de profil</strong>', $html);
+        $this->assertStringContainsString('<strong class="md-reference">_Page_v1_final</strong>', $html);
+        $this->assertStringNotContainsString('<a ', $html);
+        $this->assertStringNotContainsString('href=', $html);
+        $this->assertStringNotContainsString('<em>', $html);
+
+        // Ordinary underscore emphasis outside a reference stays untouched.
+        $this->assertStringContainsString('<em>italique</em>', SafeMarkdown::toHtml('Un mot en _italique_.'));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function malformedTaskrReferenceProvider(): array
+    {
+        return [
+            'unknown type' => ['[le piège](taskr://evil/foo)', 'le piège'],
+            'malformed issue id' => ['[le ticket](taskr://issue/invalid)', 'le ticket'],
+            'malformed knowledge id' => ['[la page](taskr://knowledge/short)', 'la page'],
+            'malformed user handle' => ['[le compte](taskr://user/UPPER!handle)', 'le compte'],
+            'missing id' => ['[la page](taskr://knowledge/)', 'la page'],
+        ];
+    }
+
+    #[DataProvider('malformedTaskrReferenceProvider')]
+    public function test_neutralizes_a_malformed_taskr_reference_as_plain_text(string $markdown, string $label): void
+    {
+        $html = SafeMarkdown::toHtml($markdown);
+
+        // The label survives as plain text: no link, no reference styling.
+        $this->assertStringNotContainsString('<a ', $html);
+        $this->assertStringNotContainsString('href=', $html);
+        $this->assertStringNotContainsString('md-reference', $html);
+        $this->assertStringContainsString($label, $html);
+    }
+
     public function test_returns_an_empty_string_for_an_empty_body(): void
     {
         $this->assertSame('', SafeMarkdown::toHtml(''));

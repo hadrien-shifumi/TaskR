@@ -22,6 +22,17 @@ class MentionParser
 {
     public const HANDLE_PATTERN = '/(?<![\w@])@([a-z0-9][a-z0-9_-]{1,31})/i';
 
+    /** Full-match shape of a handle as stored behind the @ (and in taskr://user/<handle>). */
+    public const HANDLE_VALID_PATTERN = '/^[a-z0-9][a-z0-9_-]{1,31}$/i';
+
+    /**
+     * Whether the string is a well-formed handle, without the leading @.
+     */
+    public static function isValidHandle(string $handle): bool
+    {
+        return preg_match(self::HANDLE_VALID_PATTERN, $handle) === 1;
+    }
+
     /**
      * Distinct handles, lowercased, in order of first appearance.
      *

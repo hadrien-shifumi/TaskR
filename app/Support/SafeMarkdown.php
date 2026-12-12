@@ -76,7 +76,7 @@ class SafeMarkdown
         $environment->addRenderer(Image::class, self::renderer(self::renderImage(...)), 10);
         $environment->addRenderer(TaskListItemMarker::class, self::renderer(self::renderTaskMarker(...)), 10);
 
-        $document = (new MarkdownParser($environment))->parse($markdown);
+        $document = (new MarkdownParser($environment))->parse(self::neutralizeReferenceLabels($markdown));
 
         self::dropRepeatedTitle($document->firstChild(), $pageTitle);
         self::markTaskLists($document);
@@ -119,13 +119,18 @@ class SafeMarkdown
     }
 
     /**
-     * A link with an allowed target is a link; any other target is dropped
-     * and only the link text remains, as on the page.
+     * A taskr:// reference is bold text, never a link: the label survives
+     * verbatim (an invalid target falls through to the plain-text branch
+     * below, like any other unsafe URL).
      */
     private static function renderLink(Node $node, ChildNodeRendererInterface $children): string
     {
         if (! $node instanceof Link) {
             throw new InvalidArgumentException('The link renderer only renders link nodes.');
+        }
+
+        if (TaskrReference::parseUri($node->getUrl()) !== null) {
+            return '<strong class="md-reference">'.(string) $children->renderNodes($node->children()).'</strong>';
         }
 
         $text = (string) $children->renderNodes($node->children());
@@ -175,6 +180,26 @@ class SafeMarkdown
         }
 
         return '<span class="task-marker">'.($node->isChecked() ? self::TASK_CHECKED : self::TASK_UNCHECKED).'</span>';
+    }
+
+    /**
+     * The label of a taskr:// reference is displayed literally, like the
+     * page renderer shows it: the emphasis markers inside a title (e.g.
+     * `[_Page_v1_final](…)`) are escaped before parsing so CommonMark never
+     * turns them into markup the plain-text label would lose. Labels of
+     * ordinary links are left untouched.
+     */
+    private static function neutralizeReferenceLabels(string $markdown): string
+    {
+        return (string) preg_replace_callback(
+            '/\[((?:\\\]|[^\]])*)\]\((taskr:\/\/(?:user|project|issue|knowledge)\/[^)\s]+)\)/i',
+            fn (array $match): string => '['.str_replace(
+                ['_', '*', '~'],
+                ['\_', '\*', '\~'],
+                $match[1],
+            ).']('.$match[2].')',
+            $markdown,
+        );
     }
 
     /**
