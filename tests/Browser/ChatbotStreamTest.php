@@ -415,8 +415,13 @@ it('opens a new conversation from the landing page with its pending reply render
 
     waitForChatPredicate($page, 'window.__chatFake.turnResponses.length > 0', 'the 202 response was recorded');
     $threadId = $page->script('window.__chatFake.turnResponses[0].threadId');
-    expect($threadId)->not->toBe('')
-        ->and($page->script('location.pathname'))->toBe('/chatbot/'.$threadId);
+    expect($threadId)->not->toBe('');
+
+    // The visit to the new conversation follows the 202 response: the URL
+    // must be awaited, not read right after the response was recorded.
+    waitForChatPredicate($page, "location.pathname === '/chatbot/' + window.__chatFake.turnResponses[0].threadId", 'the conversation URL');
+
+    expect($page->script('location.pathname'))->toBe('/chatbot/'.$threadId);
 
     waitForChatPredicate($page, "document.querySelectorAll('[data-test=\"chatbot-message\"]').length === 2", 'both messages rendered');
 

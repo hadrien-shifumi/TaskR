@@ -5,6 +5,7 @@ namespace Tests\Feature\Audit;
 use App\Actions\Audit\RecordActivity;
 use App\Actions\Issues\CreateIssue;
 use App\Actions\Projects\CreateProject;
+use App\Actions\Projects\ShowProjectActivity;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Enums\AuditEventType;
 use App\Models\AuditEvent;
@@ -286,6 +287,32 @@ class ProjectActivityPageTest extends TestCase
                 ->where('transitions.1.from', 'In Progress')
                 ->where('transitions.1.to', 'Done')
                 ->where('transitions.1.count', 1));
+    }
+
+    public function test_transitions_aggregate_without_loading_the_journal(): void
+    {
+        [$owner, , $project, $issue] = $this->setupIssue();
+
+        foreach ([['Backlog', 'In Progress'], ['In Progress', 'Done'], ['Backlog', 'In Progress']] as [$before, $after]) {
+            RecordActivity::run(AuditEventType::IssueStatusChanged, $issue, $owner, [
+                'status' => ['before' => $before, 'after' => $after],
+            ]);
+        }
+
+        $loadedEvents = 0;
+        AuditEvent::retrieved(function () use (&$loadedEvents): void {
+            $loadedEvents++;
+        });
+
+        // The feed is filtered on another type: the transition counters
+        // must come from a SQL aggregate, not from hydrated journal rows.
+        $payload = ShowProjectActivity::run($project, null, AuditEventType::IssueCreated->value, $owner);
+
+        $this->assertSame(count($payload['events']), $loadedEvents);
+        $this->assertSame([
+            ['from' => 'Backlog', 'to' => 'In Progress', 'count' => 2],
+            ['from' => 'In Progress', 'to' => 'Done', 'count' => 1],
+        ], $payload['transitions']);
     }
 
     public function test_events_from_other_workspaces_are_invisible(): void

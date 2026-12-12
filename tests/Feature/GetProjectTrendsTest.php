@@ -7,6 +7,7 @@ use App\Actions\Issues\MoveIssue;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Projects\GetProjectTrends;
 use App\Actions\Workspaces\CreateWorkspace;
+use App\Models\AuditEvent;
 use App\Models\Issue;
 use App\Models\Project;
 use App\Models\Status;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Support\ProjectTrends;
 use App\Support\WorkspaceContext;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -95,6 +97,32 @@ class GetProjectTrendsTest extends TestCase
     }
 
     // ── Opened series ────────────────────────────────────────────────
+
+    public function test_trends_aggregate_in_the_database_without_loading_rows(): void
+    {
+        $issue = $this->createIssue('backlog', 'A');
+        $this->moveIssueOn($issue, 'in_progress', Carbon::today()->subDays(2));
+        $this->moveIssueOn($issue, 'done', Carbon::today()->subDay());
+
+        $loadedEvents = 0;
+        AuditEvent::retrieved(function () use (&$loadedEvents): void {
+            $loadedEvents++;
+        });
+
+        DB::enableQueryLog();
+        $trends = GetProjectTrends::run($this->project, '30');
+
+        // Per-day counts come from grouped queries: opened, closed+moved,
+        // journal start — no journal row is hydrated.
+        $this->assertSame(0, $loadedEvents);
+        $this->assertCount(3, DB::getQueryLog());
+
+        $points = $this->byDate($trends->points);
+        $this->assertSame(1, $points[Carbon::today()->subDays(2)->toDateString()]['moved']);
+        $this->assertSame(0, $points[Carbon::today()->subDays(2)->toDateString()]['closed']);
+        $this->assertSame(1, $points[Carbon::today()->subDay()->toDateString()]['closed']);
+        $this->assertSame(1, $points[Carbon::today()->toDateString()]['opened']);
+    }
 
     public function test_trends_opened_counts_issue_creation_per_day_including_archived(): void
     {

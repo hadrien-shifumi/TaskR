@@ -6,11 +6,11 @@ use App\Enums\AuditEventType;
 use App\Enums\StatusCategory;
 use App\Models\AuditEvent;
 use App\Models\Project;
-use App\Models\Status;
 use App\Support\ProjectTrends;
 use App\Support\WorkspaceContext;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -43,40 +43,34 @@ class GetProjectTrends
             ->where('issues.workspace_id', $workspaceId)
             ->where('issues.project_id', $project->id)
             ->where('issues.created_at', '>=', $start)
-            ->get(['created_at'])
-            ->countBy(fn ($issue) => Carbon::parse($issue->created_at)->toDateString());
+            ->selectRaw('DATE(issues.created_at) as day, COUNT(*) as total')
+            ->groupByRaw('DATE(issues.created_at)')
+            ->pluck('total', 'day')
+            ->map(fn ($total) => (int) $total);
 
-        // Closed & moved: the audit journal. It only dates back to its
-        // introduction — events before that are simply not readable.
-        $events = AuditEvent::query()
-            ->where('project_id', $project->id)
-            ->where('type', AuditEventType::IssueStatusChanged)
-            ->where('created_at', '>=', $start)
-            ->get(['changes', 'created_at']);
+        // Closed & moved: the audit journal, grouped per day in SQL. It only
+        // dates back to its introduction — events before that are simply
+        // not readable. A closure is a move to a done-category status,
+        // matched by name within the workspace.
+        $journal = AuditEvent::query()
+            ->where('audit_events.project_id', $project->id)
+            ->where('audit_events.type', AuditEventType::IssueStatusChanged)
+            ->where('audit_events.created_at', '>=', $start)
+            ->where('audit_events.changes->status->after', '!=', '')
+            ->toBase();
 
-        $categoriesByStatusName = Status::query()
-            ->where('workspace_id', $workspaceId)
-            ->pluck('category', 'name');
+        $statusAfter = $journal->getGrammar()->wrap('audit_events.changes->status->after');
 
-        /** @var Collection<string, int> $movedPerDay */
-        $movedPerDay = new Collection;
-
-        /** @var Collection<string, int> $closedPerDay */
-        $closedPerDay = new Collection;
-        foreach ($events as $event) {
-            $after = $event->changes['status']['after'] ?? null;
-            if (! is_string($after) || $after === '') {
-                continue;
-            }
-
-            $day = Carbon::parse($event->created_at)->toDateString();
-            $movedPerDay->put($day, ($movedPerDay->get($day) ?? 0) + 1);
-
-            $isClosure = ($categoriesByStatusName[$after] ?? null) === StatusCategory::Done;
-            if ($isClosure) {
-                $closedPerDay->put($day, ($closedPerDay->get($day) ?? 0) + 1);
-            }
-        }
+        $journalPerDay = $journal
+            ->leftJoin('statuses', function (JoinClause $join) use ($statusAfter): void {
+                $join->on('statuses.workspace_id', '=', 'audit_events.workspace_id')
+                    ->on('statuses.name', '=', \DB::raw($statusAfter));
+            })
+            ->selectRaw('DATE(audit_events.created_at) as day, COUNT(*) as moved')
+            ->selectRaw('SUM(CASE WHEN statuses.category = ? THEN 1 ELSE 0 END) as closed', [StatusCategory::Done->value])
+            ->groupByRaw('DATE(audit_events.created_at)')
+            ->get()
+            ->keyBy('day');
 
         // One list entry per day of the window, ascending, zero-filled.
         $points = [];
@@ -84,8 +78,8 @@ class GetProjectTrends
             $points[] = [
                 'date' => $day,
                 'opened' => $createdPerDay->get($day, 0),
-                'closed' => $closedPerDay->get($day, 0),
-                'moved' => $movedPerDay->get($day, 0),
+                'closed' => (int) ($journalPerDay->get($day)->closed ?? 0),
+                'moved' => (int) ($journalPerDay->get($day)->moved ?? 0),
             ];
         }
 

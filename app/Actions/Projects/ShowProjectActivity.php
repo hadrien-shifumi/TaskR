@@ -127,39 +127,35 @@ class ShowProjectActivity
     /**
      * Status transition aggregates over the whole project journal: one
      * counter per (before → after) pair of the issue.status_changed events,
-     * most frequent first. Aggregated in PHP — the per-project volume is
-     * capped by the retention of the journal.
+     * most frequent first. Grouped in SQL through the grammar's JSON
+     * selectors, so it stays portable between SQLite and PostgreSQL.
      *
      * @return array<int, array{from: string, to: string, count: int}>
      */
     private function transitionAggregates(string $projectId): array
     {
-        $events = AuditEvent::query()
+        $query = AuditEvent::query()
             ->where('project_id', $projectId)
             ->where('type', AuditEventType::IssueStatusChanged)
-            ->get(['changes']);
+            ->where('changes->status->before', '!=', '')
+            ->where('changes->status->after', '!=', '')
+            ->toBase();
 
-        $counts = [];
-        foreach ($events as $event) {
-            $before = $event->changes['status']['before'] ?? null;
-            $after = $event->changes['status']['after'] ?? null;
+        $before = $query->getGrammar()->wrap('changes->status->before');
+        $after = $query->getGrammar()->wrap('changes->status->after');
 
-            if (! is_string($before) || $before === '' || ! is_string($after) || $after === '') {
-                continue;
-            }
-
-            $counts[$before][$after] = ($counts[$before][$after] ?? 0) + 1;
-        }
-
-        $transitions = [];
-        foreach ($counts as $from => $tos) {
-            foreach ($tos as $to => $count) {
-                $transitions[] = ['from' => $from, 'to' => $to, 'count' => $count];
-            }
-        }
-
-        usort($transitions, fn (array $a, array $b) => $b['count'] <=> $a['count']);
-
-        return $transitions;
+        return $query
+            ->selectRaw("{$before} as from_status, {$after} as to_status, COUNT(*) as total")
+            ->groupByRaw("{$before}, {$after}")
+            ->orderByDesc('total')
+            ->orderBy('from_status')
+            ->orderBy('to_status')
+            ->get()
+            ->map(fn ($row) => [
+                'from' => (string) $row->from_status,
+                'to' => (string) $row->to_status,
+                'count' => (int) $row->total,
+            ])
+            ->all();
     }
 }

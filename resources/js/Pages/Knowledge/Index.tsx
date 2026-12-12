@@ -378,7 +378,7 @@ function ChildPages({ children: childPages }: { children: PageRef[] }) {
     }
 
     return (
-        <section aria-label={t('knowledge.childPages')} className="mt-6 border-t pt-5">
+        <section aria-label={t('knowledge.childPages')} className="mt-6 border-t px-5 pb-5 pt-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
                 <FileText className="size-4 text-muted-foreground" aria-hidden />
                 {t('knowledge.childPages')}
@@ -396,6 +396,7 @@ function ChildPages({ children: childPages }: { children: PageRef[] }) {
                         >
                             <span className="block truncate font-medium">{child.title}</span>
                             <span className="mt-1 block text-xs text-muted-foreground">
+                                {t('knowledge.lastUpdated')}
                                 {formatRelativeDate(child.updatedAt)}
                             </span>
                         </Link>

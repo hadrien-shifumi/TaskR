@@ -1190,6 +1190,7 @@ const fr: typeof en = {
         },
         onThisPage: "Sur cette page",
         childPages: "Sous-pages",
+        lastUpdated: "Dernière mise à jour : ",
         newSubPage: "Nouvelle sous-page",
         newPageInProject: "Nouvelle page dans ce projet",
         collapse: "Replier",

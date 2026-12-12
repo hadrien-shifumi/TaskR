@@ -71,6 +71,10 @@
             "@php artisan config:clear --ansi @no_additional_args",
             "@php vendor/bin/pest --testsuite=Browser --parallel --processes=8"
         ],
+        "test:pgsql": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php tests/Support/test-pgsql.php"
+        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

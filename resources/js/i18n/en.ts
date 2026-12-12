@@ -1171,6 +1171,7 @@ const en = {
         },
         onThisPage: "On this page",
         childPages: "Sub-pages",
+        lastUpdated: "Last updated: ",
         newSubPage: "New sub-page",
         newPageInProject: "New page in this project",
         collapse: "Collapse",
