@@ -392,6 +392,16 @@ export default function Board() {
     const [hoveredParentId, setHoveredParentId] = useState<string | null>(null);
 
     const currentAssignee = filters.assignee ?? '';
+    /** Trigger label of the assignee filter. SelectValue carries no children
+     *  to fall back on — Base UI renders the raw value (the user id) by
+     *  itself — so the label is resolved here from the URL filter. */
+    const assigneeLabel =
+        currentAssignee === ''
+            ? t('projectBoard.allAssignees')
+            : currentAssignee === String(currentUserId)
+              ? t('projectBoard.me')
+              : projectPeople.find((person) => String(person.id) === currentAssignee)?.name ??
+                currentAssignee;
     const [search, setSearch] = useState(filters.q ?? '');
 
     // Debounced search: the query param follows the input with a beat.
@@ -649,7 +659,7 @@ export default function Board() {
                         data-test="board-assignee-filter"
                     >
                         <User className="size-3.5 text-muted-foreground" aria-hidden />
-                        <SelectValue placeholder={t('projectBoard.allAssignees')} />
+                        <SelectValue>{assigneeLabel}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="all">{t('projectBoard.allAssignees')}</SelectItem>

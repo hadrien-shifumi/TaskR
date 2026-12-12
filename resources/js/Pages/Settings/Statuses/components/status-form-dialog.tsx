@@ -86,7 +86,7 @@ export function StatusFormDialog({ open, status, onClose }: StatusFormDialogProp
                     }}
                 >
                     <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue>{t(`statusCategory.${form.data.category}`)}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                         {CATEGORIES.map((category) => (

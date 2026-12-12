@@ -18,6 +18,10 @@ it('lets an owner create, rename and reorder statuses from the UI', function () 
     $page->fill('new-name', 'En revue');
     $page->click('[role="combobox"]');
     $page->click('[role="option"]:has-text("In Progress")');
+    // Regression: the category trigger rendered the raw value ("in_progress")
+    // — Base UI's Select.Value falls back to the value when SelectValue has
+    // no children — instead of the translated label.
+    $page->assertSeeIn('[role="combobox"]', 'In Progress');
     $page->click('button[type="submit"]');
 
     $page->assertSee('En revue');
@@ -64,6 +68,9 @@ it('refuses to delete a status that issues still use until they are migrated', f
     // Migrate the issue to Done, then delete: both happen through the dialog.
     $page->click('[role="combobox"]');
     $page->click('[role="option"]:has-text("Done")');
+    // Regression: the migration trigger rendered the raw status ULID instead
+    // of the chosen status name (SelectValue without children).
+    $page->assertSeeIn('[role="combobox"]', 'Done');
     $page->click('[data-test="confirm-delete-status"]');
 
     // Deletion is a two-step round-trip (migrate, then destroy). Assert the

@@ -24,8 +24,14 @@ it('lets the workspace owner onboard a guest onto the project roster', function 
     $page->assertSee('Project members')
         ->click('Add member')
         ->click('#member-select')
-        ->click('[role="option"]:has-text("Alice Client")')
-        ->click('button[type="submit"]');
+        ->click('[role="option"]:has-text("Alice Client")');
+
+    // Regression: the trigger rendered the raw user id — Base UI's
+    // Select.Value falls back to the value when SelectValue has no
+    // children — instead of the "Name (email)" label.
+    $page->assertSeeIn('#member-select', 'Alice Client (alice@example.com)');
+
+    $page->click('button[type="submit"]');
 
     // The roster shows the guest, whose scope now includes the project.
     $page->assertSee('Alice Client');

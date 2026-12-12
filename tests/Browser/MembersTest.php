@@ -38,16 +38,8 @@ it('lets an owner invite a guest with a project scope from the members settings'
         ->first();
     $page->assertSee('Invitation created for client@example.com');
 
-    var_dump('FETCHED PROPS >>>', substr((string) $page->script(
-        '() => fetch("/settings/members", { headers: { "X-Inertia": "true", "X-Inertia-Version": "" }, credentials: "same-origin" }).then(function (r) { return r.text(); })'
-    ), 0, 1100));
-
     $page->navigate('/settings/members');
     $page->assertSee('client@example.com');
-
-    var_dump('LOADED RESOURCES >>>', (string) $page->script(
-        '() => performance.getEntriesByType("resource").map(function (r) { return r.name; }).filter(function (n) { return n.indexOf("assets") !== -1; }).join(" || ")'
-    ));
 
     $page->assertSee('Projet client');
 

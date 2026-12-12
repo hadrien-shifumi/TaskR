@@ -315,6 +315,7 @@ export function BoardCreateIssueDialog({
                 <div className="grid gap-2">
                     <Label>{t("issues.fields.priority")}</Label>
                     <PrioritySelect
+                        id="board-issue-priority"
                         value={createForm.data.priority}
                         onValueChange={(priority) =>
                             createForm.setData("priority", priority)

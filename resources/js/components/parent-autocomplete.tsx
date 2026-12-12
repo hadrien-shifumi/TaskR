@@ -75,7 +75,10 @@ function AutocompleteRow({
                 type="button"
                 data-test={resultTestId}
                 onClick={onPick}
-                className="flex w-full items-center gap-1.5 py-2.5 pr-3 text-left text-[13px] transition-colors hover:bg-secondary/60"
+                // pl-3 bases the un-indented rows: without it a root row's
+                // icon sits flush against the border. Indented rows override
+                // it with the inline path depth below.
+                className="flex w-full items-center gap-1.5 py-2.5 pr-3 pl-3 text-left text-[13px] transition-colors hover:bg-secondary/60"
                 style={path.length > 0 ? { paddingLeft: `${0.75 + path.length * 0.9}rem` } : undefined}
             >
                 <Search aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />

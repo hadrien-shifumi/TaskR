@@ -15,7 +15,15 @@ function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   )
 }
 
-function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
+// `children` is required on purpose: Base UI's Select.Value falls back to
+// rendering the raw value (id, ULID, key) when it has none, which silently
+// surfaces identifiers in the trigger. Resolve the label at the call site.
+function SelectValue({
+  className,
+  ...props
+}: SelectPrimitive.Value.Props & {
+  children: NonNullable<SelectPrimitive.Value.Props['children']>
+}) {
   return (
     <SelectPrimitive.Value
       data-slot="select-value"

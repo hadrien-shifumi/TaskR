@@ -60,7 +60,7 @@ export function FilterSelect({
             }}
         >
             <SelectTrigger size="sm" className={className} data-test={testId} aria-label={ariaLabel}>
-                <SelectValue>{selected?.label ?? (hasAll ? allLabel : placeholder)}</SelectValue>
+                <SelectValue>{selected?.label ?? (hasAll ? allLabel : placeholder) ?? ''}</SelectValue>
             </SelectTrigger>
             <SelectContent>
                 {hasAll && <SelectItem value={ALL}>{allLabel}</SelectItem>}

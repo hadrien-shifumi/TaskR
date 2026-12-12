@@ -81,6 +81,26 @@ it('creates a sub-page in one click with the parent pre-filled', function () {
     $page->assertNoSmoke();
 });
 
+it('shows the project label in the create page project select', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    app(WorkspaceContext::class)->set($workspace);
+    $this->actingAs($owner);
+
+    // Regression: the trigger rendered the raw project ULID — Base UI's
+    // Select.Value falls back to the value itself when SelectValue has no
+    // children — instead of the project name. A prefilled ?project= must
+    // show the name before any interaction.
+    $page = visit('/knowledge/create?project='.$project->id);
+    $page->assertSeeIn('#create-knowledge-project', $project->name);
+
+    // Picking another entry updates the label too.
+    $page->click('#create-knowledge-project');
+    $page->click('[role="option"]:has-text("Cross-workspace")');
+    $page->assertSeeIn('#create-knowledge-project', 'Cross-workspace');
+
+    $page->assertNoSmoke();
+});
+
 it('creates then edits a knowledge page from the UI', function () {
     Queue::fake();
     [$owner, $workspace] = setupBrowserWorkspace();

@@ -27,7 +27,7 @@ export function PrioritySelect({ id, value, onValueChange }: PrioritySelectProps
             }}
         >
             <SelectTrigger id={id}>
-                <SelectValue />
+                <SelectValue>{t(`priority.${value}`)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
                 {PRIORITIES.map((priority) => (

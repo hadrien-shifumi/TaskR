@@ -1157,7 +1157,7 @@ export default function KnowledgeIndex() {
                                             {t('knowledge.editing.options')}
                                         </button>
                                         {optionsOpen ? (
-                                            <div className="mt-3 grid gap-4 rounded-lg border bg-muted/20 p-4 sm:grid-cols-2">
+                                            <div className="mt-3 grid items-start gap-4 rounded-lg border bg-muted/20 p-4 sm:grid-cols-2">
                                                 <div className="grid gap-2">
                                                     <Label htmlFor="edit-knowledge-project">
                                                         {t('issues.fields.project')}

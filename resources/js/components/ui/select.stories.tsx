@@ -47,7 +47,9 @@ export const Playground: Story = {
           }}
         >
           <SelectTrigger id="select-status">
-            <SelectValue />
+            <SelectValue>
+              {STATUSES.find((item) => item.value === status)?.label ?? ''}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             {STATUSES.map((item) => (
@@ -64,57 +66,75 @@ export const Playground: Story = {
 }
 
 export const WithPlaceholder: Story = {
-  render: () => (
-    <Select>
-      <SelectTrigger className="w-44">
-        <SelectValue placeholder="Select a status" />
-      </SelectTrigger>
-      <SelectContent>
-        {STATUSES.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  ),
+  render: () => {
+    const [status, setStatus] = useState('')
+
+    return (
+      <Select value={status} onValueChange={(value) => value && setStatus(value)}>
+        <SelectTrigger className="w-44">
+          <SelectValue>
+            {STATUSES.find((item) => item.value === status)?.label ?? 'Select a status'}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {STATUSES.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    )
+  },
 }
 
 export const Disabled: Story = {
-  render: () => (
-    <Select defaultValue="backlog" disabled>
-      <SelectTrigger className="w-44">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {STATUSES.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  ),
+  render: () => {
+    const [status] = useState('backlog')
+
+    return (
+      <Select value={status} disabled>
+        <SelectTrigger className="w-44">
+          <SelectValue>
+            {STATUSES.find((item) => item.value === status)?.label ?? ''}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {STATUSES.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    )
+  },
 }
 
 export const WithGroups: Story = {
-  render: () => (
-    <Select>
-      <SelectTrigger className="w-44">
-        <SelectValue placeholder="Assign to…" />
-      </SelectTrigger>
-      <SelectContent>
-        {['Team', 'Reviewers'].map((group) => (
-          <SelectGroup key={group}>
-            <SelectLabel>{group}</SelectLabel>
-            {PEOPLE.filter((person) => person.group === group).map((person) => (
-              <SelectItem key={person.value} value={person.value}>
-                {person.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        ))}
-      </SelectContent>
-    </Select>
-  ),
+  render: () => {
+    const [person, setPerson] = useState('')
+
+    return (
+      <Select value={person} onValueChange={(value) => value && setPerson(value)}>
+        <SelectTrigger className="w-44">
+          <SelectValue>
+            {PEOPLE.find((item) => item.value === person)?.label ?? 'Assign to…'}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {['Team', 'Reviewers'].map((group) => (
+            <SelectGroup key={group}>
+              <SelectLabel>{group}</SelectLabel>
+              {PEOPLE.filter((item) => item.group === group).map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
+    )
+  },
 }

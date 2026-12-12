@@ -114,7 +114,11 @@ export default function KnowledgeCreate() {
                     ) : null}
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                {/* items-start: the parent picker's result list makes the
+                    second column taller — without it the shorter Projet
+                    column's rows stretch and its label/control drift out
+                    of alignment with the first. */}
+                <div className="grid items-start gap-4 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="create-knowledge-project">
                             {t('issues.fields.project')}
@@ -132,7 +136,13 @@ export default function KnowledgeCreate() {
                                 id="create-knowledge-project"
                                 className="w-full"
                             >
-                                <SelectValue />
+                                <SelectValue>
+                                    {form.data.project_id
+                                        ? projects.find(
+                                              (project) => project.id === form.data.project_id,
+                                          )?.name ?? form.data.project_id
+                                        : t('knowledge.crossWorkspace')}
+                                </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value={NO_PROJECT}>

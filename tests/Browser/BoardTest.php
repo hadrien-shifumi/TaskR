@@ -1,9 +1,14 @@
 <?php
 
 use App\Actions\Issues\CreateIssue;
+use App\Actions\Issues\SetAssignees;
 use App\Actions\Issues\SetIssueParent;
+use App\Enums\ProjectRole;
 use App\Models\Issue;
+use App\Models\Membership;
+use App\Models\ProjectMember;
 use App\Models\Status;
+use App\Models\User;
 use App\Support\WorkspaceContext;
 
 it('moves a card across columns by drag and drop', function () {
@@ -154,6 +159,85 @@ it('groups the board into swimlanes by parent and shows the hierarchy on cards',
     $page->waitForText('No parent');
     $page->assertSeeIn("[data-test=\"board-lane-{$epic->id}\"]", 'Payment form');
     $page->assertSeeIn('[data-test="board-lane-__none__"]', 'Lonely task');
+
+    $page->assertNoSmoke();
+});
+
+it('shows the picked assignee name in the board assignee filter', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    app(WorkspaceContext::class)->set($workspace);
+
+    $alice = User::factory()->create(['name' => 'Alice Moreau']);
+    Membership::create([
+        'user_id' => $alice->id,
+        'workspace_id' => $workspace->id,
+        'role' => 'member',
+    ]);
+    ProjectMember::create([
+        'project_id' => $project->id,
+        'user_id' => $alice->id,
+        'role' => ProjectRole::Member->value,
+    ]);
+
+    $backlog = $workspace->statuses()->where('name', 'Backlog')->firstOrFail();
+    $aliceIssue = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => 'Alice task',
+        'status_id' => $backlog->id,
+    ]);
+    SetAssignees::run($aliceIssue, [$alice->id]);
+    $ownerIssue = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => 'Owner task',
+        'status_id' => $backlog->id,
+    ]);
+    SetAssignees::run($ownerIssue, [$owner->id]);
+
+    $this->actingAs($owner);
+    $page = visit("/projects/{$project->id}/board");
+
+    // Regression: the trigger rendered the raw user id — Base UI's
+    // Select.Value falls back to the value itself when SelectValue has no
+    // children — instead of the member name.
+    $page->click('@board-assignee-filter');
+    $page->click('[role="option"]:has-text("Alice Moreau")');
+    $page->assertQueryStringHas('assignee', (string) $alice->id);
+    $page->assertSeeIn('@board-assignee-filter', 'Alice Moreau');
+    $page->assertSee('Alice task');
+    $page->assertDontSee('Owner task');
+
+    // The "Me" entry carries its own label, not the id either.
+    $page->click('@board-assignee-filter');
+    $page->click('[data-test="board-filter-me"]');
+    $page->assertSeeIn('@board-assignee-filter', 'Me');
+    $page->assertSee('Owner task');
+    $page->assertDontSee('Alice task');
+
+    // Back to all: the param clears and the trigger shows the all label.
+    $page->click('@board-assignee-filter');
+    $page->click('[role="option"]:has-text("All assignees")');
+    $page->assertQueryStringMissing('assignee');
+    $page->assertSeeIn('@board-assignee-filter', 'All assignees');
+
+    // A shared URL restores the name, not the id.
+    $page = visit("/projects/{$project->id}/board?assignee=".$alice->id);
+    $page->assertSeeIn('@board-assignee-filter', 'Alice Moreau');
+
+    $page->assertNoSmoke();
+});
+
+it('shows the translated priority label in the board create dialog', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    $owner->update(['locale' => 'fr']);
+    app(WorkspaceContext::class)->set($workspace);
+    $this->actingAs($owner);
+
+    $page = visit("/projects/{$project->id}/board");
+
+    // French UI: the priority trigger shows the translated label — Base UI's
+    // Select.Value would otherwise render the raw value key ("none").
+    $page->click('Nouveau ticket');
+    $page->assertSeeIn('#board-issue-priority', 'aucune');
 
     $page->assertNoSmoke();
 });

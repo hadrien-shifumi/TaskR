@@ -145,7 +145,11 @@ export function DeleteStatusDialog({ status, statuses, onClose }: DeleteStatusDi
                                     }}
                                 >
                                     <SelectTrigger>
-                                        <SelectValue placeholder={t('settings.chooseStatus')} />
+                                        <SelectValue>
+                                            {statuses.find(
+                                                (candidate) => candidate.id === migrateTo,
+                                            )?.name ?? t('settings.chooseStatus')}
+                                        </SelectValue>
                                     </SelectTrigger>
                                     <SelectContent>
                                         {statuses

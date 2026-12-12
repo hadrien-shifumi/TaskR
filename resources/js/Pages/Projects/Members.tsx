@@ -81,6 +81,11 @@ export default function Members() {
         role: 'member',
     });
 
+    // The picked member for the onboarding dialog's trigger label —
+    // SelectValue has no children to fall back on, and Base UI would
+    // render the raw value (the user id) by itself.
+    const selectedAddMember = availableMembers.find((member) => member.id === addForm.data.user_id);
+
     const submitAdd = (e: React.FormEvent) => {
         e.preventDefault();
         addForm.post(route('projects.members.store', project.id), {
@@ -231,7 +236,11 @@ export default function Members() {
                                 onValueChange={(value) => addForm.setData('user_id', Number(value))}
                             >
                                 <SelectTrigger id="member-select">
-                                    <SelectValue placeholder="Select a member" />
+                                    <SelectValue>
+                                        {selectedAddMember
+                                            ? `${selectedAddMember.name} (${selectedAddMember.email})`
+                                            : 'Select a member'}
+                                    </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
                                     {availableMembers.map((member) => (
@@ -254,7 +263,7 @@ export default function Members() {
                                 onValueChange={(value) => value && addForm.setData('role', value)}
                             >
                                 <SelectTrigger id="role-select">
-                                    <SelectValue />
+                                    <SelectValue>{roleLabel(addForm.data.role, t)}</SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
                                     {assignableRoles.map((role) => (
