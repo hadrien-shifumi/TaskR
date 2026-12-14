@@ -41,11 +41,22 @@ it('test_user_can_opt_in_and_save_preferences', function () {
 
     $page->fill('[data-test="notification-threshold"]', '14');
 
-    // Timezone: the list is long, type-ahead narrows it down.
-    $page->click('[data-test="notification-timezone"]')
-        ->keys('[data-test="notification-timezone"]', 'A');
-    $page->assertPresent('[role="option"]:has-text("America/New_York")');
-    $page->click('[role="option"]:has-text("America/New_York")');
+    // Timezone: the list is long. Wait for the popup to render before typing:
+    // a type-ahead key that lands before the popup opens takes the
+    // closed-trigger path and commits the first match (Africa/Abidjan) while
+    // force-mounting hidden options — the old click-then-type sequence raced
+    // that under load and then clicked a never-visible hidden option.
+    // Typing the full identifier in one go accumulates the type-ahead buffer
+    // onto the exact option (per-character round trips could stall past the
+    // 750ms buffer window under load); Enter commits the highlighted item.
+    $page->click('[data-test="notification-timezone"]');
+    $page->assertVisible('[role="option"]:has-text("Europe/Paris")');
+    $page->typeSlowly('[data-test="notification-timezone"]', 'America/New_York', 50);
+    $page->keys('[data-test="notification-timezone"]', 'Enter');
+    // Enter commits the highlighted option but leaves the popup open; dismiss
+    // it so the overlay no longer covers the save button.
+    $page->keys('[data-test="notification-timezone"]', 'Escape');
+    $page->assertSeeIn('[data-test="notification-timezone"]', 'America/New_York');
 
     // The confirmation flash proves the save round-trip landed before the
     // database is read.
