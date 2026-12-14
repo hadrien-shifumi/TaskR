@@ -1,12 +1,13 @@
 import { ProjectMenu } from '@/components/project-menu';
 import { ProjectViewSwitcher } from '@/components/project-view-switcher';
 import { Avatar, PriorityBadge, StatusBadge } from '@/components/issue-badges';
+import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { ActivitySection } from '@/Pages/Issues/Show/components/activity-section';
 import type { ActivityEvent } from '@/Pages/Issues/Show/types';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/lib/format-date';
@@ -64,14 +65,7 @@ export default function MemberActivity() {
     return (
         <AppLayout
             leading={
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('projectHealth.backToHealth')}
-                    onClick={() => router.get(route('projects.health', project.id))}
-                >
-                    <ArrowLeft aria-hidden />
-                </Button>
+                <BackButton label={t('common.back')} fallback={route('projects.health', project.id)} />
             }
             title={<span>{project.name}</span>}
             actions={

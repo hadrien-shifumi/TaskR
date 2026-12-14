@@ -2,6 +2,7 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import type { ComponentType } from 'react';
 import i18n, { initI18n } from './i18n';
+import { trackInAppNavigation } from './lib/back-navigation';
 
 const pages = import.meta.glob<{ default: ComponentType }>(['./Pages/**/*.tsx', '!./Pages/**/components/**/*.tsx']);
 
@@ -42,6 +43,10 @@ createInertiaApp({
                 void i18n.changeLanguage(locale);
             }
         });
+
+        // Pagebar back buttons: count the in-app page visits so they can
+        // return through the browser history instead of a hardcoded route.
+        trackInAppNavigation();
 
         createRoot(el).render(<App {...props} />);
     },

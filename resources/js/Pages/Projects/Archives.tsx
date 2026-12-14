@@ -3,11 +3,12 @@ import { ProjectViewSwitcher } from '@/components/project-view-switcher';
 import { AvatarStack, PriorityBadge, StatusBadge } from '@/components/issue-badges';
 import { FilterSelect } from '@/components/filter-select';
 import { FlashBanner } from '@/components/flash-banner';
+import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import { ArrowLeft, ArchiveRestore, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArchiveRestore, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { formatShortDate } from '@/lib/format-date';
@@ -129,14 +130,7 @@ export default function Archives() {
     return (
         <AppLayout
             leading={
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('projectArchives.backToBoard')}
-                    onClick={() => router.get(route('projects.board', project.id))}
-                >
-                    <ArrowLeft aria-hidden />
-                </Button>
+                <BackButton label={t('common.back')} fallback={route('projects.board', project.id)} />
             }
             title={<span>{t('projectArchives.title', { name: project.name })}</span>}
             actions={

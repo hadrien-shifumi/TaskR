@@ -1,5 +1,6 @@
 import { Banner } from '@/components/banner';
 import { FlashBanner } from '@/components/flash-banner';
+import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -11,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import AppLayout from '@/layouts/app-layout';
 import { Head, router, usePage } from '@inertiajs/react';
-import { ArchiveRestore, Archive, ArrowLeft, MoreHorizontal, Pencil, Play, Square, Trash2 } from 'lucide-react';
+import { ArchiveRestore, Archive, MoreHorizontal, Pencil, Play, Square, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TimerProposalDialogs, useTimerControl, useTimerProposals } from '@/components/timer-widget';
@@ -96,14 +97,7 @@ export default function Show() {
         <AppLayout
             leading={
                 <>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t('issueShow.backToIssues')}
-                        onClick={() => router.get(route('issues.index'))}
-                    >
-                        <ArrowLeft aria-hidden />
-                    </Button>
+                    <BackButton label={t('common.back')} fallback={route('issues.index')} />
                     <span
                         data-test="issue-ulid"
                         className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline"

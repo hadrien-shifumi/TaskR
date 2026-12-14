@@ -3,6 +3,7 @@ import { FlashBanner } from '@/components/flash-banner';
 import { HealthBadge } from '@/components/issue-badges';
 import { ProjectMenu } from '@/components/project-menu';
 import { ProjectViewSwitcher } from '@/components/project-view-switcher';
+import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/ui/button';
 import {
     Table,
@@ -16,7 +17,7 @@ import { IssueTableRow } from '@/Pages/Issues/Index/components/issue-row';
 import type { IssueRow } from '@/Pages/Issues/Index/types';
 import AppLayout from '@/layouts/app-layout';
 import { Head, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HealthData, ProjectRef } from '@/types';
@@ -102,14 +103,7 @@ export default function Issues() {
     return (
         <AppLayout
             leading={
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('projectBoard.backToProjects')}
-                    onClick={() => router.get(route('projects.index'))}
-                >
-                    <ArrowLeft aria-hidden />
-                </Button>
+                <BackButton label={t('common.back')} fallback={route('projects.index')} />
             }
             title={
                 <>

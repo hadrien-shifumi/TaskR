@@ -219,7 +219,6 @@ const fr: typeof en = {
     },
 
     issueShow: {
-        backToIssues: "Retour aux tickets",
         copied: "Copié",
         copyIdentifier: "Copier l'identifiant",
         issueActions: "Actions du ticket",
@@ -469,7 +468,6 @@ const fr: typeof en = {
     },
 
     projectBoard: {
-        backToProjects: "Retour aux projets",
         issuesTarget: "{{count}} tickets · cible : {{date}}",
         overdueSuffix: " · en retard",
         groupBy: "Regrouper les tickets",
@@ -546,7 +544,6 @@ const fr: typeof en = {
         teamWorkload: "Charge de l'équipe",
         member: "Membre",
         hours: "Heures",
-        backToHealth: "Retour à la santé",
         memberActivity: {
             title: "Activité du membre — {{name}}",
             intro: "Ce que {{member}} travaille et a fait sur ce projet.",
@@ -812,7 +809,6 @@ const fr: typeof en = {
         noIssues: "Aucun ticket rattaché pour l'instant.",
         children: "Sous-échéances",
         noChildren: "Aucune sous-échéance.",
-        backToMilestones: "Retour aux échéances",
         actionsFor: "Actions de {{name}}",
     },
 
@@ -827,7 +823,6 @@ const fr: typeof en = {
     projectArchives: {
         title: "Archives — {{name}}",
         headTitle: "Archives — {{name}}",
-        backToBoard: "Retour au board",
         intro:
             "Les issues archivées de ce projet, les plus récemment archivées en premier. Elles ont quitté toutes les vues actives ; le désarchivage ramène un sous-arbre fermé.",
         empty: "Aucune issue archivée dans ce projet pour le moment.",

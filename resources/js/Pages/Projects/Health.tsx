@@ -3,6 +3,7 @@ import { ProjectTrends, type TrendsData } from '@/components/project-trends';
 import { ProjectViewSwitcher } from '@/components/project-view-switcher';
 import { Avatar, HealthBadge, PriorityBadge, StatusBadge } from '@/components/issue-badges';
 import { Progress, type ProgressColor } from '@/components/progress';
+import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -24,7 +25,7 @@ import {
 } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import { ArrowLeft, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -201,14 +202,7 @@ export default function Health() {
     return (
         <AppLayout
             leading={
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('projectBoard.backToProjects')}
-                    onClick={() => router.get(route('projects.index'))}
-                >
-                    <ArrowLeft aria-hidden />
-                </Button>
+                <BackButton label={t('common.back')} fallback={route('projects.index')} />
             }
             title={
                 <>

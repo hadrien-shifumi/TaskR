@@ -1,13 +1,14 @@
 import { ProjectMenu } from '@/components/project-menu';
 import { ProjectViewSwitcher } from '@/components/project-view-switcher';
 import { FilterSelect } from '@/components/filter-select';
+import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { ActivitySection } from '@/Pages/Issues/Show/components/activity-section';
 import type { ActivityEvent } from '@/Pages/Issues/Show/types';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Head, router, usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 
@@ -85,14 +86,7 @@ export default function Activity() {
     return (
         <AppLayout
             leading={
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('projectBoard.backToProjects')}
-                    onClick={() => router.get(route('projects.index'))}
-                >
-                    <ArrowLeft aria-hidden />
-                </Button>
+                <BackButton label={t('common.back')} fallback={route('projects.index')} />
             }
             title={<span>{project.name}</span>}
             actions={

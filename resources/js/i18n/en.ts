@@ -220,7 +220,6 @@ const en = {
     },
 
     issueShow: {
-        backToIssues: "Back to issues",
         copied: "Copied",
         copyIdentifier: "Copy identifier",
         issueActions: "Issue actions",
@@ -467,7 +466,6 @@ const en = {
     },
 
     projectBoard: {
-        backToProjects: "Back to projects",
         issuesTarget: "{{count}} issues · target: {{date}}",
         overdueSuffix: " · overdue",
         groupBy: "Group issues",
@@ -543,7 +541,6 @@ const en = {
         teamWorkload: "Team workload",
         member: "Member",
         hours: "Hours",
-        backToHealth: "Back to health",
         memberActivity: {
             title: "Member activity — {{name}}",
             intro: "What {{member}} is working on and did on this project.",
@@ -807,7 +804,6 @@ const en = {
         noIssues: "No issue attached yet.",
         children: "Sub-milestones",
         noChildren: "No sub-milestone.",
-        backToMilestones: "Back to milestones",
         actionsFor: "Actions for {{name}}",
     },
 
@@ -822,7 +818,6 @@ const en = {
     projectArchives: {
         title: "Archives — {{name}}",
         headTitle: "Archives — {{name}}",
-        backToBoard: "Back to the board",
         intro:
             "Archived issues of this project, most recently archived first. They left every active view; unarchiving brings a closed subtree back.",
         empty: "No archived issue in this project yet.",

@@ -7,6 +7,7 @@ import { FlashBanner } from '@/components/flash-banner';
 import { TimerProposalDialogs, useTimerControl, useTimerProposals } from '@/components/timer-widget';
 import { StartTimerConflictDialog } from '@/components/start-timer-conflict-dialog';
 import { Badge } from '@/components/ui/badge';
+import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -26,7 +27,7 @@ import {
 } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Archive, ArrowLeft, ChevronDown, ChevronRight, CornerLeftUp, ListTree, MoveRight, Play, Plus, Rows3, Square, User } from 'lucide-react';
+import { Archive, ChevronDown, ChevronRight, CornerLeftUp, ListTree, MoveRight, Play, Plus, Rows3, Square, User } from 'lucide-react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
@@ -591,14 +592,7 @@ export default function Board() {
     return (
         <AppLayout
             leading={
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('projectBoard.backToProjects')}
-                    onClick={() => router.get(route('projects.index'))}
-                >
-                    <ArrowLeft aria-hidden />
-                </Button>
+                <BackButton label={t('common.back')} fallback={route('projects.index')} />
             }
             title={
                 <>

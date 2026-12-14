@@ -6,6 +6,7 @@ import { MilestoneProgress } from '@/components/milestone-progress';
 import { ProjectMenu } from '@/components/project-menu';
 import { ProjectViewSwitcher } from '@/components/project-view-switcher';
 import { FlashBanner } from '@/components/flash-banner';
+import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -17,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, MoreHorizontal, Plus } from 'lucide-react';
+import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MilestoneCard } from '@/types';
@@ -62,14 +63,7 @@ export default function Milestones() {
     return (
         <AppLayout
             leading={
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('projectBoard.backToProjects')}
-                    onClick={() => router.get(route('projects.index'))}
-                >
-                    <ArrowLeft aria-hidden />
-                </Button>
+                <BackButton label={t('common.back')} fallback={route('projects.index')} />
             }
             title={project.name}
             actions={

@@ -2,6 +2,7 @@ import AppLayout from '@/layouts/app-layout';
 import { FlashBanner } from '@/components/flash-banner';
 import { Avatar } from '@/components/issue-badges';
 import { Badge } from '@/components/ui/badge';
+import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -35,7 +36,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, MoreHorizontal, Plus, Trash2, UserPlus } from 'lucide-react';
+import { MoreHorizontal, Plus, Trash2, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatMonthYear } from '@/lib/format-date';
@@ -110,14 +111,7 @@ export default function Members() {
     return (
         <AppLayout
             leading={
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Back to projects"
-                    onClick={() => router.get(route('projects.index'))}
-                >
-                    <ArrowLeft aria-hidden />
-                </Button>
+                <BackButton label={t('common.back')} fallback={route('projects.index')} />
             }
             title={project.name}
             subtitle="Project members"

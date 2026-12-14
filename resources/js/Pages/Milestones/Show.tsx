@@ -5,7 +5,7 @@ import { MilestoneStateBadge, MilestoneWindow, milestoneState } from '@/componen
 import { MilestoneProgress } from '@/components/milestone-progress';
 import { FlashBanner } from '@/components/flash-banner';
 import { PriorityBadge, StatusBadge } from '@/components/issue-badges';
-import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/back-button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,7 +17,7 @@ import {
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { formatDate } from '@/lib/format-date';
-import { ArrowLeft, CornerDownRight, MoreHorizontal } from 'lucide-react';
+import { CornerDownRight, MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MilestoneCard } from '@/types';
@@ -88,14 +88,7 @@ export default function Show() {
     return (
         <AppLayout
             leading={
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('milestones.backToMilestones')}
-                    onClick={() => router.get(route('projects.milestones', project.id))}
-                >
-                    <ArrowLeft aria-hidden />
-                </Button>
+                <BackButton label={t('common.back')} fallback={route('projects.milestones', project.id)} />
             }
             title={
                 <>
