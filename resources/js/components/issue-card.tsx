@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/lib/format-date';
-import type { IssueRow } from '../types';
+import type { IssueRow } from '@/types';
 
 /** Mobile card for the filtered issues list: the same signals as the table
  *  row (status, priority, blockers, knowledge pages, assignees, labels, due

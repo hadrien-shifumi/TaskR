@@ -170,6 +170,28 @@ export interface DescendantsSummary {
 }
 
 /**
+ * Row of the paginated issues list, shared by the workspace issues page
+ * and its project-scoped siblings.
+ */
+export interface IssueRow {
+    id: string;
+    title: string;
+    project: { id: string; name: string };
+    status: { id: string; name: string; category: string };
+    priority: string;
+    dueDate: string | null;
+    overdue: boolean;
+    blocked: boolean;
+    unblockable: boolean;
+    hasOpenChild: boolean;
+    descendants: DescendantsSummary;
+    assignees: UserRef[];
+    labels: LabelRef[];
+    knowledgePagesCount: number;
+    knowledgePageTitles: string[];
+}
+
+/**
  * Per-milestone projection of a project (always calculated, never
  * stored): the expected pace (linear start → target, clamped) and
  * the real pace (done issues over unarchived attached issues,

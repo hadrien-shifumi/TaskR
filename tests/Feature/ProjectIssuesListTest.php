@@ -153,6 +153,7 @@ class ProjectIssuesListTest extends TestCase
             ->get(route('projects.issues', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Projects/Issues/issues-page')
                 ->has('issues', 50)
                 ->where('page', 1)
                 ->where('perPage', 50)

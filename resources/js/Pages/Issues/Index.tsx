@@ -26,16 +26,16 @@ import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadExport } from '@/lib/download-export';
-import type { LabelRef, MilestoneOption, UserRef } from '@/types';
+import type { IssueRow, LabelRef, MilestoneOption, UserRef } from '@/types';
 import { CreateLabelDialog } from './Index/components/create-label-dialog';
 import { IssuesViewSwitcher } from './Index/components/issues-view-switcher';
-import { IssueCard } from './Index/components/issue-card';
-import { IssueTableRow } from './Index/components/issue-row';
+import { IssueCard } from '@/components/issue-card';
+import { IssueTableRow } from '@/components/issue-row';
 import { ProjectKanbanBoard } from './Index/components/project-kanban-board';
 import { SavedViewsPicker } from './Index/components/saved-views-picker';
 import { SortableHead } from './Index/components/sortable-head';
 import type { SortKey } from './Index/components/sortable-head';
-import type { IssueRow, ProjectBoard, SavedViewOption, TemplateOption } from './Index/types';
+import type { ProjectBoard, SavedViewOption, TemplateOption } from './Index/types';
 
 type PageProps = {
     issues?: IssueRow[];

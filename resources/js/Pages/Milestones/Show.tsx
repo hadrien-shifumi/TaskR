@@ -21,7 +21,7 @@ import { CornerDownRight, MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MilestoneCard } from '@/types';
-import type { IssueRow } from '@/Pages/Issues/Index/types';
+import type { IssueRow } from '@/types';
 
 type MilestoneDetail = MilestoneCard & {
     parent: { id: string; title: string } | null;

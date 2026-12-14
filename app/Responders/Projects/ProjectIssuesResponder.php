@@ -13,6 +13,6 @@ class ProjectIssuesResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Projects/Issues', $data)->toResponse($request);
+        return Inertia::render('Projects/Issues/issues-page', $data)->toResponse($request);
     }
 }
