@@ -156,7 +156,7 @@ class ProjectActivityPageTest extends TestCase
             ->get(route('projects.activity', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Activity')
+                ->component('Projects/Activity/activity-page')
                 // Descending: the latest journalled event comes first, the
                 // setup's journaling is last. Issue events surface through
                 // the denormalized project_id column.
@@ -356,7 +356,7 @@ class ProjectActivityPageTest extends TestCase
             ->get(route('projects.activity', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Activity')
+                ->component('Projects/Activity/activity-page')
                 ->has('events', 20)
                 ->where('pagination.currentPage', 1)
                 ->where('pagination.lastPage', 2)
@@ -376,7 +376,7 @@ class ProjectActivityPageTest extends TestCase
             ->get(route('projects.activity', ['project' => $project->id, 'page' => 2]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Activity')
+                ->component('Projects/Activity/activity-page')
                 // The 6 oldest rows: the four first comments, then the
                 // journalled setup of the issue and of the project.
                 ->has('events', 6)
@@ -400,7 +400,7 @@ class ProjectActivityPageTest extends TestCase
             ->get(route('projects.activity', ['project' => $project->id, 'page' => 99]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Activity')
+                ->component('Projects/Activity/activity-page')
                 ->has('events', 6)
                 ->where('pagination.currentPage', 2)
                 ->where('pagination.lastPage', 2));
@@ -418,7 +418,7 @@ class ProjectActivityPageTest extends TestCase
                 ->get(route('projects.activity', ['project' => $project->id, 'page' => $rawPage]))
                 ->assertOk()
                 ->assertInertia(fn (AssertableInertia $inertia) => $inertia
-                    ->component('Projects/Activity')
+                    ->component('Projects/Activity/activity-page')
                     ->has('events', 20)
                     ->where('pagination.currentPage', 1));
         }
@@ -448,7 +448,7 @@ class ProjectActivityPageTest extends TestCase
             ]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Activity')
+                ->component('Projects/Activity/activity-page')
                 // The pagination follows the filtered set, not the whole
                 // journal: page 2 holds the member's five oldest events only.
                 ->has('events', 5)
