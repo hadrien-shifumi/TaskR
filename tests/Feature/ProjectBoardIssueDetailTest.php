@@ -47,7 +47,7 @@ class ProjectBoardIssueDetailTest extends TestCase
             ->get(route('projects.board', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Board')
+                ->component('Projects/Board/board-page')
                 ->where('issueDetail', null));
     }
 
@@ -67,7 +67,7 @@ class ProjectBoardIssueDetailTest extends TestCase
             ->get(route('projects.board', ['project' => $project->id, 'issue' => $issue->id]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Board')
+                ->component('Projects/Board/board-page')
                 // The board itself stays intact behind the modal.
                 ->has('columns', 4)
                 // The issue detail mirrors the Issues/Show payload.

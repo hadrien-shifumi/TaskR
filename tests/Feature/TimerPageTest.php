@@ -43,7 +43,7 @@ class TimerPageTest extends TestCase
             ->get(route('projects.board', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Board')
+                ->component('Projects/Board/board-page')
                 ->where('timers', []));
     }
 
@@ -63,7 +63,7 @@ class TimerPageTest extends TestCase
             ->get(route('projects.board', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Board')
+                ->component('Projects/Board/board-page')
                 ->has('timers', 2)
                 ->where('timers.0.issueId', $issue->id)
                 ->where('timers.0.issueTitle', 'Page de profil')
@@ -105,7 +105,7 @@ class TimerPageTest extends TestCase
             ->get(route('projects.board', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Board')
+                ->component('Projects/Board/board-page')
                 ->where('timers', []));
     }
 }

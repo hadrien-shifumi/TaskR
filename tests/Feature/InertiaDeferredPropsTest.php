@@ -148,7 +148,7 @@ class InertiaDeferredPropsTest extends TestCase
         $this->actingAs($owner)
             ->withSession(['status' => 'Issue moved.'])
             ->get("/projects/{$project->id}/board", [
-                'X-Inertia-Partial-Component' => 'Projects/Board',
+                'X-Inertia-Partial-Component' => 'Projects/Board/board-page',
                 'X-Inertia-Partial-Data' => 'columns,health,flash',
             ])
             ->assertOk()

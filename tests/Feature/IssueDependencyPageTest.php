@@ -162,7 +162,7 @@ class IssueDependencyPageTest extends TestCase
             ->get(route('projects.board', ['project' => $project->id, 'issue' => $a->id]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Board')
+                ->component('Projects/Board/board-page')
                 ->has('issueDetail.issue.blockedBy', 1)
                 ->where('issueDetail.issue.blockedBy.0.id', $b->id)
                 ->where('issueDetail.issue.isBlocked', true)

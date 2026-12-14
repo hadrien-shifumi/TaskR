@@ -13,6 +13,6 @@ class ProjectBoardResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Projects/Board', $data)->toResponse($request);
+        return Inertia::render('Projects/Board/board-page', $data)->toResponse($request);
     }
 }

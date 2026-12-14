@@ -59,7 +59,7 @@ class ProjectBoardTest extends TestCase
             ->get(route('projects.board', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Board')
+                ->component('Projects/Board/board-page')
                 ->has('columns', 4)
                 ->where('columns.0.name', 'Backlog')
                 ->where('columns.0.category', 'backlog')

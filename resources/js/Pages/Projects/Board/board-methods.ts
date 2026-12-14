@@ -1,3 +1,6 @@
+import type { CSSProperties } from 'react';
+import type { BoardColumn } from './board-types';
+
 /** Lane key of the issues that belong to no hierarchy. */
 export const NO_PARENT_LANE = '__none__';
 
@@ -53,4 +56,53 @@ export function groupIntoLanes<TIssue extends LaneIssue>(columns: LaneColumn<TIs
     const orphans = lanes.get(NO_PARENT_LANE);
 
     return orphans ? [...ordered, orphans] : ordered;
+}
+
+/** Done and cancelled issue counts of the closed columns — the numbers the
+ *  archive-completed confirmation dialog shows. */
+export function completedIssueCounts(
+    columns: Pick<BoardColumn, 'category' | 'issues'>[],
+): { done: number; cancelled: number } {
+    return columns.reduce(
+        (counts, column) => {
+            if (column.category === 'done' || column.category === 'cancelled') {
+                counts[column.category] += column.issues.length;
+            }
+
+            return counts;
+        },
+        { done: 0, cancelled: 0 },
+    );
+}
+
+/** Issues currently visible — the columns carry the filtered cards. */
+export function visibleIssuesCount(columns: Pick<BoardColumn, 'issuesCount'>[]): number {
+    return columns.reduce((sum, column) => sum + column.issuesCount, 0);
+}
+
+/** Columns share the board width, between 232px and 320px each; the
+ *  explicit min-width keeps long titles from stretching a column. */
+export function boardGridStyle(columnCount: number): CSSProperties {
+    return {
+        gridTemplateColumns: `repeat(${columnCount}, minmax(232px, 320px))`,
+        minWidth: `calc(${columnCount} * 232px + ${Math.max(columnCount - 1, 0)} * 0.875rem)`,
+    };
+}
+
+/** URL filter params once one key is set: an empty or sentinel value
+ *  removes the param so filtered URLs stay clean and shareable. */
+export function filterParamsWith(
+    filters: Record<string, string>,
+    key: string,
+    value: string,
+): Record<string, string> {
+    const params: Record<string, string> = { ...filters };
+
+    if (value === '' || value === 'all' || value === 'none') {
+        delete params[key];
+    } else {
+        params[key] = value;
+    }
+
+    return params;
 }

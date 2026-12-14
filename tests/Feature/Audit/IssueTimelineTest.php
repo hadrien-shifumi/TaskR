@@ -193,7 +193,7 @@ class IssueTimelineTest extends TestCase
             ->get(route('projects.board', ['project' => $project->id, 'issue' => $issue->id]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Board')
+                ->component('Projects/Board/board-page')
                 ->has('issueDetail.activity', 2)
                 ->where('issueDetail.activity.0.type', 'issue.status_changed')
                 ->where('issueDetail.activity.0.actor.name', $owner->name)
