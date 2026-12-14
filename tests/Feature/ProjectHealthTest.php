@@ -521,7 +521,7 @@ class ProjectHealthTest extends TestCase
             ->get(route('projects.health', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 ->where('project.id', $project->id)
                 ->where('project.name', $project->name)
                 // Member does NOT see global KPIs (restricted by role)

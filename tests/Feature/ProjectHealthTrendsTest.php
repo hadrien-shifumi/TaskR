@@ -67,7 +67,7 @@ class ProjectHealthTrendsTest extends TestCase
             ->get(route('projects.health', $this->project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 ->where('trends.period', '30')
                 ->has('trends.points', 30)
                 ->where('trends.points.29.date', now()->toDateString())
@@ -85,7 +85,7 @@ class ProjectHealthTrendsTest extends TestCase
             ->get(route('projects.health', ['project' => $this->project->id, 'period' => '90']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 ->where('trends.period', '90')
                 ->has('trends.points', 90));
 
@@ -126,7 +126,7 @@ class ProjectHealthTrendsTest extends TestCase
             ->get(route('projects.health', $this->project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 ->where('canSeeGlobalKpis', false)
                 ->where('trends', null)
                 ->where('health', null));

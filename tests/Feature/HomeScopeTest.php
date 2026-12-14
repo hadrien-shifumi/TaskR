@@ -197,7 +197,7 @@ class HomeScopeTest extends TestCase
             ->get(route('projects.health', $inScope->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 ->where('canSeeGlobalKpis', true)
                 ->where('health.totalIssues', 2)
                 ->has('teamWorkload', 2)
@@ -234,7 +234,7 @@ class HomeScopeTest extends TestCase
             ->get(route('projects.health', $inScope->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 ->where('canSeeGlobalKpis', true)
                 ->where('health.totalIssues', 1));
     }

@@ -13,6 +13,6 @@ class ProjectHealthResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Projects/Health', $data)->toResponse($request);
+        return Inertia::render('Projects/Health/health-page', $data)->toResponse($request);
     }
 }

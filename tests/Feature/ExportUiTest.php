@@ -87,8 +87,11 @@ class ExportUiTest extends TestCase
     {
         [$owner, $workspace, $project] = $this->setupWorkspace();
 
-        // Client-rendered page: assert the export dialog hooks on the source.
-        $source = file_get_contents(resource_path('js/Pages/Projects/Health.tsx'));
+        // Client-rendered page: the export hooks live in the page (the
+        // pagebar trigger) and in its export-dialog component — assert
+        // them across both sources.
+        $source = file_get_contents(resource_path('js/Pages/Projects/Health/health-page.tsx'))
+            .file_get_contents(resource_path('js/Pages/Projects/Health/components/health-export-dialog.tsx'));
 
         $this->assertStringContainsString('data-test="time-export"', $source);
         $this->assertStringContainsString('data-test="time-export-format"', $source);

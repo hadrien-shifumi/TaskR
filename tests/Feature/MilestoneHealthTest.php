@@ -570,7 +570,7 @@ class MilestoneHealthTest extends TestCase
             ->get(route('projects.health', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 ->has('milestoneHealth.milestones', 1)
                 ->where('milestoneHealth.milestones.0.id', $milestone->id)
                 ->where('milestoneHealth.milestones.0.title', 'V1')
@@ -602,7 +602,7 @@ class MilestoneHealthTest extends TestCase
             ->get(route('projects.health', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 ->where('canSeeGlobalKpis', false)
                 ->where('milestoneHealth', null)
                 ->has('myWorkload'));

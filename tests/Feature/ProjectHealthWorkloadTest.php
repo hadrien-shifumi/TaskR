@@ -105,7 +105,7 @@ class ProjectHealthWorkloadTest extends TestCase
             ->get(route('projects.health', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 // Member should NOT see global KPIs
                 ->where('health', null)
                 // Member SHOULD see their own workload
@@ -169,7 +169,7 @@ class ProjectHealthWorkloadTest extends TestCase
             ->get(route('projects.health', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 // Owner SHOULD see global KPIs
                 ->where('health.totalIssues', 3)
                 ->where('canSeeGlobalKpis', true)
@@ -305,7 +305,7 @@ class ProjectHealthWorkloadTest extends TestCase
             ->get(route('projects.health', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 ->where('canSeeGlobalKpis', true)
                 ->where('health.totalIssues', 2)
                 ->has('teamWorkload', 2)
@@ -330,7 +330,7 @@ class ProjectHealthWorkloadTest extends TestCase
             ->get(route('projects.health', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Health')
+                ->component('Projects/Health/health-page')
                 ->where('canSeeGlobalKpis', false)
                 ->where('health', null)
                 ->has('teamWorkload', 0)
