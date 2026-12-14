@@ -111,14 +111,17 @@ export function useReferenceSearch({
             setOptions(
                 filterMentionables(mentionables ?? [], query).map(
                     (mentionable): ReferenceOption => {
-                        const insertLabel = `@${mentionable.name}`;
+                        // A mentionable with no name falls back to its
+                        // handle so the inserted label is never empty.
+                        const displayName = mentionable.name || mentionable.handle;
+                        const insertLabel = `@${displayName}`;
 
                         return {
                             refType: mentionable.type,
                             refId: mentionable.handle,
                             label: `@${mentionable.handle}`,
                             insertLabel,
-                            sublabel: mentionable.name,
+                            sublabel: displayName,
                             markdown: formatReferenceMarkdown(
                                 mentionable.type,
                                 mentionable.handle,

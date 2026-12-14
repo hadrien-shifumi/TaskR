@@ -147,9 +147,11 @@ export function unescapeReferenceLabel(label: string): string {
 /**
  * Lowercases and strips the diacritics (NFD decomposition) so a query
  * matches regardless of case and accents: "jose" finds "José García".
+ * Defensive against broken mentionable data: a null or undefined field
+ * reads as an empty string instead of crashing on `.normalize`.
  */
-function normalizeQuery(value: string): string {
-  return value
+function normalizeQuery(value: string | null | undefined): string {
+  return (value ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -172,14 +174,23 @@ export function filterMentionables(
 ): Mentionable[] {
   const normalized = normalizeQuery(query)
 
+  // A mentionable without an exploitable handle can never be inserted as
+  // a valid reference (the URI would carry null), so it is dropped before
+  // any matching — on the empty-query listing too.
+  const usable = mentionables.filter(
+    (mentionable) =>
+      typeof mentionable.handle === "string" &&
+      mentionable.handle.trim() !== "",
+  )
+
   if (normalized === "") {
-    return mentionables.slice(0, limit)
+    return usable.slice(0, limit)
   }
 
   const prefixMatches: Mentionable[] = []
   const substringMatches: Mentionable[] = []
 
-  for (const mentionable of mentionables) {
+  for (const mentionable of usable) {
     const handle = normalizeQuery(mentionable.handle)
     const fullName = normalizeQuery(mentionable.name)
     const words = fullName.split(/[\s-]+/).filter(Boolean)

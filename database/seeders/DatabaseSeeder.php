@@ -16,6 +16,7 @@ use App\Models\Status;
 use App\Models\TimeEntry;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\HandleGenerator;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
@@ -109,22 +110,19 @@ class DatabaseSeeder extends Seeder
             'color' => $label['color'],
         ]))->keyBy('name');
 
-        $website = Project::create([
-            'workspace_id' => $workspace->id,
+        $website = $this->createProject($workspace, [
             'name' => 'Website Redesign',
             'description' => 'Full overhaul of the public website: new design system, refreshed copy and a faster front-end.',
             'target_date' => now()->addDays(45),
         ]);
 
-        $mobile = Project::create([
-            'workspace_id' => $workspace->id,
+        $mobile = $this->createProject($workspace, [
             'name' => 'Mobile App',
             'description' => 'Cross-platform mobile app for reading saved articles offline.',
             'target_date' => now()->addDays(90),
         ]);
 
-        Project::create([
-            'workspace_id' => $workspace->id,
+        $this->createProject($workspace, [
             'name' => 'Q1 Marketing Site',
             'description' => 'Campaign landing pages for the Q1 launch. Closed after the rebrand pivot.',
             'target_date' => now()->subDays(30),
@@ -320,8 +318,7 @@ class DatabaseSeeder extends Seeder
         $workspace = CreateWorkspace::run($hadrien, ['name' => 'Perso']);
         $statuses = $this->statusesFor($workspace);
 
-        $apartment = Project::create([
-            'workspace_id' => $workspace->id,
+        $apartment = $this->createProject($workspace, [
             'name' => 'Apartment',
             'description' => 'Home improvement backlog.',
         ]);
@@ -340,6 +337,27 @@ class DatabaseSeeder extends Seeder
         $this->createIssue($workspace, $apartment, $statuses['Done'], [
             'title' => 'Assemble the bookshelf',
             'estimated_hours' => 3,
+        ]);
+    }
+
+    /**
+     * A seeded project is created with an explicit handle: WithoutModelEvents
+     * bypasses the generating hook, so the demo data would otherwise ship
+     * without one and crash the @ autocomplete on fresh installs.
+     *
+     * @param  array{
+     *     name: string,
+     *     description?: string|null,
+     *     target_date?: Carbon|null,
+     *     archived_at?: Carbon|null,
+     * }  $data
+     */
+    private function createProject(Workspace $workspace, array $data): Project
+    {
+        return Project::create([
+            ...$data,
+            'workspace_id' => $workspace->id,
+            'handle' => HandleGenerator::forProject($data['name'], (string) $workspace->id),
         ]);
     }
 

@@ -86,6 +86,7 @@ class MentionPresenter
         $projects = $workspace->projects()
             ->when($scope !== null, fn ($query) => $query->whereIn('id', $scope))
             ->get()
+            ->filter(fn (Project $project): bool => self::hasUsableHandle($project->handle))
             ->sortBy(fn (Project $project) => mb_strtolower($project->name))
             ->values();
 
@@ -97,12 +98,25 @@ class MentionPresenter
                     ->pluck('user_id'))
                 ->get();
 
-        $users = $users->sortBy(fn (User $member) => mb_strtolower($member->name))->values();
+        $users = $users
+            ->filter(fn (User $member): bool => self::hasUsableHandle($member->handle))
+            ->sortBy(fn (User $member) => mb_strtolower($member->name))->values();
 
         return [
             ...$users->map(fn (User $member) => ['handle' => $member->handle, 'name' => $member->name, 'type' => 'user'])->all(),
             ...$projects->map(fn (Project $project) => ['handle' => $project->handle, 'name' => $project->name, 'type' => 'project'])->all(),
         ];
+    }
+
+    /**
+     * A mentionable is only complete with an exploitable handle: rows
+     * written while the generating events were bypassed (the demo seeder)
+     * can carry a null or blank one. The client would crash matching
+     * against null, so such entries never reach the autocomplete.
+     */
+    private static function hasUsableHandle(?string $handle): bool
+    {
+        return $handle !== null && trim($handle) !== '';
     }
 
     /**
