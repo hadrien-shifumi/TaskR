@@ -10,7 +10,6 @@ use App\Models\KnowledgePage;
 use App\Models\Membership;
 use App\Models\User;
 use App\Models\WorkspaceEmbeddingSetting;
-use App\Support\Chat;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -22,15 +21,15 @@ use Tests\TestCase;
 /**
  * The /settings/embeddings surface: owner-only write actions (save,
  * probe, re-vectorize), never-exposed API keys and the save-time
- * dimension probe that guards the vector column's fixed size.
+ * dimension probe that guards the vector column's fixed size. The single
+ * shared provider feeds both the embeddings model and the assistant's
+ * conversational model.
  */
 class WorkspaceEmbeddingSettingsTest extends TestCase
 {
     use RefreshDatabase;
 
     private const PROBE_HOST = 'https://workspace-provider.test/v1';
-
-    private const CHAT_HOST = 'https://chat-provider.test/v1';
 
     private function configureInstance(int $dimensions = 3): void
     {
@@ -70,19 +69,6 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
         ], $overrides);
     }
 
-    /**
-     * @param  array<string, mixed>  $overrides
-     * @return array<string, mixed>
-     */
-    private function chatSettings(array $overrides = []): array
-    {
-        return array_merge([
-            'chat_base_url' => self::CHAT_HOST,
-            'chat_api_key' => 'chat-secret-key',
-            'chat_model' => 'mistral-large-latest',
-        ], $overrides);
-    }
-
     public function test_settings_page_shows_current_config_and_never_the_api_key(): void
     {
         $this->configureInstance();
@@ -91,7 +77,7 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
 
         $this->fakeProvider();
         $this->actingAs($owner)
-            ->put(route('settings.embeddings.update'), $this->settings())
+            ->put(route('settings.embeddings.update'), $this->settings(['chat_model' => 'mistral-large-latest']))
             ->assertRedirect(route('settings.embeddings'));
 
         $response = $this->actingAs($owner)->get(route('settings.embeddings'));
@@ -101,6 +87,7 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
                 ->component('Settings/Embeddings')
                 ->where('settings.baseUrl', self::PROBE_HOST)
                 ->where('settings.model', 'mistral-embed')
+                ->where('settings.chatModel', 'mistral-large-latest')
                 ->where('settings.dimensions', 3)
                 ->where('settings.hasApiKey', true)
                 ->where('activeProvider.source', 'workspace')
@@ -110,6 +97,43 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
         // The key is stored encrypted and never echoed back, Inertia or HTML.
         $this->assertNotSame('workspace-secret-key', WorkspaceEmbeddingSetting::query()->first()->getRawOriginal('api_key'));
         $response->assertDontSee('workspace-secret-key');
+    }
+
+    public function test_the_page_reports_the_enabled_status_and_the_vectorization_progress(): void
+    {
+        $this->configureInstance();
+        $owner = User::factory()->create();
+        $workspace = CreateWorkspace::run($owner, ['name' => 'WS']);
+
+        $this->fakeProvider();
+        $this->actingAs($owner)
+            ->put(route('settings.embeddings.update'), $this->settings())
+            ->assertRedirect();
+
+        KnowledgePage::factory()->count(3)->create(['workspace_id' => $workspace->id]);
+        KnowledgePage::factory()->vectorized()->create(['workspace_id' => $workspace->id]);
+
+        $this->actingAs($owner)->get(route('settings.embeddings'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('activeProvider.enabled', true)
+                ->where('vectorization.total', 4)
+                ->where('vectorization.embedded', 1));
+    }
+
+    public function test_an_unconfigured_workspace_reports_embeddings_disabled(): void
+    {
+        $this->configureInstance();
+        $owner = User::factory()->create();
+        CreateWorkspace::run($owner, ['name' => 'WS']);
+
+        $this->actingAs($owner)->get(route('settings.embeddings'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('settings', null)
+                ->where('activeProvider.enabled', false)
+                ->where('vectorization.total', 0)
+                ->where('vectorization.embedded', 0));
     }
 
     public function test_fallback_chain_reflects_the_active_provider(): void
@@ -173,6 +197,27 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
         $setting = WorkspaceEmbeddingSetting::query()->firstOrFail();
         $this->assertSame('workspace-secret-key', $setting->api_key);
         $this->assertNotSame('workspace-secret-key', $setting->getRawOriginal('api_key'));
+    }
+
+    public function test_save_persists_the_assistant_model_on_the_shared_provider(): void
+    {
+        $this->configureInstance();
+        $owner = User::factory()->create();
+        $workspace = CreateWorkspace::run($owner, ['name' => 'WS']);
+        app(WorkspaceContext::class)->set($workspace);
+
+        $this->fakeProvider();
+
+        $this->actingAs($owner)
+            ->put(route('settings.embeddings.update'), $this->settings(['chat_model' => 'mistral-large-latest']))
+            ->assertRedirect(route('settings.embeddings'));
+
+        // The assistant's model rides the same row as the shared provider.
+        $this->assertDatabaseHas('workspace_embedding_settings', [
+            'workspace_id' => $workspace->id,
+            'model' => 'mistral-embed',
+            'chat_model' => 'mistral-large-latest',
+        ]);
     }
 
     public function test_save_refuses_a_provider_of_the_wrong_dimension(): void
@@ -307,7 +352,7 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
 
         $this->fakeProvider();
         $this->actingAs($owner)
-            ->put(route('settings.embeddings.update'), $this->settings())
+            ->put(route('settings.embeddings.update'), $this->settings(['chat_model' => 'mistral-large-latest']))
             ->assertRedirect();
 
         $event = AuditEvent::query()->where('type', AuditEventType::WorkspaceEmbeddingsUpdated->value)->firstOrFail();
@@ -316,6 +361,7 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
         $this->assertSame($owner->id, $event->actor_id);
         $this->assertSame(self::PROBE_HOST, $event->changes['base_url']['after']);
         $this->assertSame('mistral-embed', $event->changes['model']['after']);
+        $this->assertSame('mistral-large-latest', $event->changes['chat_model']['after']);
         $this->assertSame(3, $event->changes['dimensions']['after']);
         $this->assertArrayNotHasKey('api_key', $event->changes);
 
@@ -408,53 +454,5 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
         $this->actingAs($owner)
             ->put(route('settings.embeddings.update'), $this->settings(['api_key' => '']))
             ->assertSessionHasErrors('api_key');
-    }
-
-    public function test_validation_rejects_a_malformed_chat_base_url(): void
-    {
-        $this->configureInstance();
-        $owner = User::factory()->create();
-        CreateWorkspace::run($owner, ['name' => 'WS']);
-
-        Http::fake();
-
-        $this->actingAs($owner)
-            ->put(route('settings.embeddings.update-chat'), $this->chatSettings(['chat_base_url' => 'not-a-url']))
-            ->assertSessionHasErrors('chat_base_url');
-
-        $this->actingAs($owner)
-            ->put(route('settings.embeddings.update-chat'), $this->chatSettings(['chat_base_url' => '']))
-            ->assertSessionHasErrors('chat_base_url');
-
-        // The pair fallback: both fields left empty but no stored pair
-        // anywhere — the probe refuses the chat instead of the 500.
-        $this->actingAs($owner)
-            ->put(route('settings.embeddings.update-chat'), $this->chatSettings(['chat_base_url' => '', 'chat_api_key' => '']))
-            ->assertSessionHasErrors('chat_base_url');
-        $this->assertSame(0, WorkspaceEmbeddingSetting::withoutWorkspaceScope()->count());
-    }
-
-    public function test_save_keeps_a_single_chat_settings_row(): void
-    {
-        $this->configureInstance();
-        $owner = User::factory()->create();
-        $workspace = CreateWorkspace::run($owner, ['name' => 'WS']);
-        app(WorkspaceContext::class)->set($workspace);
-
-        Http::fake([
-            self::CHAT_HOST.'/chat/completions' => Http::response([
-                'choices' => [['message' => ['content' => 'Un reply test.']]],
-            ]),
-        ]);
-
-        $this->actingAs($owner)
-            ->put(route('settings.embeddings.update-chat'), $this->chatSettings())
-            ->assertRedirect();
-        $this->actingAs($owner)
-            ->put(route('settings.embeddings.update-chat'), $this->chatSettings(['chat_model' => 'mistral-large-latest-2']))
-            ->assertRedirect();
-
-        $this->assertSame(1, WorkspaceEmbeddingSetting::withoutWorkspaceScope()->where('workspace_id', $workspace->id)->count());
-        $this->assertDatabaseHas('workspace_embedding_settings', ['chat_model' => 'mistral-large-latest-2']);
     }
 }

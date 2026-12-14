@@ -143,8 +143,6 @@ function configureChatProvider(Workspace $workspace): void
         'model' => 'mistral-embed',
         'dimensions' => 1024,
         'send_dimensions' => false,
-        'chat_base_url' => 'http://127.0.0.1:1/chat/completions',
-        'chat_api_key' => 'chat-key',
         'chat_model' => 'mistral-large-latest',
     ]);
 }

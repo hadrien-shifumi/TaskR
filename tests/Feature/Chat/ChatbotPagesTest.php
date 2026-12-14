@@ -217,8 +217,6 @@ class ChatbotPagesTest extends TestCase
             'model' => 'mistral-embed',
             'dimensions' => 1024,
             'send_dimensions' => false,
-            'chat_base_url' => 'https://chat.test/v1',
-            'chat_api_key' => 'chat-secret-key',
             'chat_model' => 'mistral-large-latest',
         ]);
 

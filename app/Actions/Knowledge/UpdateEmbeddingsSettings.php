@@ -43,6 +43,9 @@ class UpdateEmbeddingsSettings
             'base_url' => ['required', 'string', 'url', 'max:255'],
             'api_key' => ['nullable', 'string', 'max:255'],
             'model' => ['required', 'string', 'max:255'],
+            // The assistant's conversational model on the same shared
+            // provider. Nullable: left empty, the chat stays disabled.
+            'chat_model' => ['nullable', 'string', 'max:255'],
             // Advanced opt-in: ask the provider to return exactly this many
             // dimensions (downscaling providers, e.g. OpenAI). Left empty,
             // the parameter never travels — strict providers reject it.
@@ -58,7 +61,7 @@ class UpdateEmbeddingsSettings
      * when the provider is unreachable or produces vectors of a dimension
      * foreign to this instance's storage.
      *
-     * @param  array{base_url: string, api_key: ?string, model: string, dimensions: ?int}  $data
+     * @param  array{base_url: string, api_key: ?string, model: string, chat_model: ?string, dimensions: ?int}  $data
      *
      * @throws ValidationException
      */
@@ -70,6 +73,7 @@ class UpdateEmbeddingsSettings
 
         $baseUrl = rtrim($data['base_url'], '/');
         $model = $data['model'];
+        $chatModel = $data['chat_model'] ?? null;
         $optInDimensions = $data['dimensions'] !== null ? (int) $data['dimensions'] : null;
 
         // An empty write-only key field keeps the stored key.
@@ -77,13 +81,16 @@ class UpdateEmbeddingsSettings
 
         $probe = $this->probeCandidate($workspace, $baseUrl, $apiKey, $model, $optInDimensions);
 
-        return DB::transaction(function () use ($workspace, $actor, $existing, $baseUrl, $apiKey, $model, $optInDimensions, $probe): WorkspaceEmbeddingSetting {
+        return DB::transaction(function () use ($workspace, $actor, $existing, $baseUrl, $apiKey, $model, $chatModel, $optInDimensions, $probe): WorkspaceEmbeddingSetting {
             $setting = WorkspaceEmbeddingSetting::withoutWorkspaceScope()->updateOrCreate(
                 ['workspace_id' => $workspace->id],
                 [
                     'base_url' => $baseUrl,
                     'api_key' => $apiKey,
                     'model' => $model,
+                    // The assistant's conversational model on the same
+                    // shared provider — null leaves the chat disabled.
+                    'chat_model' => $chatModel,
                     // The observed dimension is what the provider actually
                     // returns for this configuration.
                     'dimensions' => $probe['dimensions'],
@@ -94,6 +101,7 @@ class UpdateEmbeddingsSettings
             RecordActivity::run(AuditEventType::WorkspaceEmbeddingsUpdated, $workspace, $actor, [
                 'base_url' => ['before' => $existing?->base_url, 'after' => $baseUrl],
                 'model' => ['before' => $existing?->model, 'after' => $model],
+                'chat_model' => ['before' => $existing?->chat_model, 'after' => $chatModel],
                 'dimensions' => ['before' => $existing?->dimensions, 'after' => $probe['dimensions']],
                 // The key itself is never journalled — only that it changed.
                 'api_key_changed' => $apiKey !== $existing?->api_key,
@@ -216,6 +224,7 @@ class UpdateEmbeddingsSettings
     {
         $data = $request->validated();
         $data['api_key'] = $data['api_key'] ?? null;
+        $data['chat_model'] = $data['chat_model'] ?? null;
         $data['dimensions'] = isset($data['dimensions']) ? (int) $data['dimensions'] : null;
 
         $this->handle(app(WorkspaceContext::class)->getOrFail(), $request->user(), $data);

@@ -51,13 +51,11 @@ class ChatCompletionJobTest extends TestCase
 
         WorkspaceEmbeddingSetting::create([
             'workspace_id' => $workspace->id,
-            'base_url' => 'https://embeddings.test/v1',
-            'api_key' => 'embed-key',
+            'base_url' => 'https://chat-provider.test/v1',
+            'api_key' => 'chat-secret',
             'model' => 'mistral-embed',
             'dimensions' => 1024,
             'send_dimensions' => false,
-            'chat_base_url' => 'https://chat-provider.test/v1',
-            'chat_api_key' => 'chat-secret',
             'chat_model' => 'mistral-large-latest',
         ]);
 

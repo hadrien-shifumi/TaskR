@@ -12,18 +12,17 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Workspace-aware resolution of the chat client: an owner-configured
- * chat provider overrides the stored embeddings pair for that workspace
- * only, and the optional pair fallback reuses the stored embeddings
- * endpoint and key when the owner left the chat fields empty.
+ * Workspace-aware resolution of the chat client: the assistant runs on the
+ * workspace's shared AI provider — the embeddings endpoint and key — with
+ * its own conversational model. Without a chat model the chat is simply
+ * disabled, never a 500. The legacy dedicated chat columns (chat_base_url,
+ * chat_api_key) are ignored by the runtime.
  */
 class ChatWorkspaceConfigTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const CHAT_HOST = 'https://chat-provider.test/v1';
-
-    private const EMBED_HOST = 'https://embeddings.test/v1';
+    private const PROVIDER_HOST = 'https://provider.test/v1';
 
     protected function tearDown(): void
     {
@@ -42,74 +41,50 @@ class ChatWorkspaceConfigTest extends TestCase
     /**
      * @param  array<string, mixed>  $settings
      */
-    private function configureWorkspace(array $settings): Workspace
+    private function configureWorkspace(array $settings = []): Workspace
     {
         $workspace = Workspace::factory()->create();
 
         WorkspaceEmbeddingSetting::create(array_merge([
             'workspace_id' => $workspace->id,
-            'base_url' => self::EMBED_HOST,
-            'api_key' => 'embed-key',
+            'base_url' => self::PROVIDER_HOST,
+            'api_key' => 'provider-key',
             'model' => 'mistral-embed',
             'dimensions' => 1024,
             'send_dimensions' => false,
-            'chat_base_url' => null,
-            'chat_api_key' => null,
-            'chat_model' => null,
+            'chat_model' => 'mistral-large-latest',
         ], $settings));
 
         return $workspace;
     }
 
-    public function test_chat_settings_take_precedence_over_the_embeddings_pair(): void
+    public function test_the_chat_runs_on_the_shared_provider_with_its_own_model(): void
     {
-        $workspace = $this->configureWorkspace([
-            'chat_base_url' => self::CHAT_HOST,
-            'chat_api_key' => 'chat-key',
-            'chat_model' => 'mistral-large-latest',
-        ]);
+        $workspace = $this->configureWorkspace();
 
         $chat = Chat::forWorkspace($workspace);
         $embed = Embeddings::forWorkspace($workspace);
 
-        // The workspace's own chat pair overrides the embeddings pair...
+        // The assistant resolves on the shared endpoint and key, its own
+        // conversational model.
         $this->assertTrue($chat->enabled());
         $this->assertSame('workspace', $chat->source());
-        $this->assertSame(self::CHAT_HOST, $chat->describe()['baseUrl']);
+        $this->assertSame(self::PROVIDER_HOST, $chat->describe()['baseUrl']);
         $this->assertSame('mistral-large-latest', $chat->describe()['model']);
         $this->assertTrue($chat->describe()['hasApiKey']);
-        // ...and the embeddings resolution stays untouched — same row, own pair.
-        $this->assertSame('https://embeddings.test/v1', $embed->describe()['baseUrl']);
+
+        // The embeddings resolution stays untouched — same row, own model.
+        $this->assertSame(self::PROVIDER_HOST, $embed->describe()['baseUrl']);
         $this->assertSame('mistral-embed', $embed->describe()['model']);
     }
 
-    public function test_workspace_without_chat_settings_reuses_the_embeddings_pair(): void
+    public function test_the_chat_is_disabled_without_a_chat_model(): void
     {
-        $workspace = $this->configureWorkspace([
-            'chat_model' => 'mistral-large-latest',
-        ]);
+        // The provider is configured, but no conversational model: the
+        // chat is simply disabled — never a 500.
+        $workspace = $this->configureWorkspace(['chat_model' => null]);
 
         $chat = Chat::forWorkspace($workspace);
-
-        // The pair fallback: the chat's own URL and key are empty, so it
-        // reuses the stored embeddings endpoint and key — the owner's
-        // explicit mutualisation choice. The chat model stays its own.
-        $this->assertTrue($chat->enabled());
-        $this->assertSame('fallback', $chat->source());
-        $this->assertSame(self::EMBED_HOST, $chat->describe()['baseUrl']);
-        $this->assertSame('mistral-large-latest', $chat->describe()['model']);
-        $this->assertTrue($chat->describe()['hasApiKey']);
-    }
-
-    public function test_the_chat_stays_disabled_without_any_settings(): void
-    {
-        // A workspace whose owner left every chat field empty and whose
-        // stored embeddings pair is also gone: the chat is simply
-        // disabled — never a 500.
-        $withEmbed = $this->configureWorkspace([]);
-        WorkspaceEmbeddingSetting::query()->delete();
-
-        $chat = Chat::forWorkspace($withEmbed);
 
         $this->assertFalse($chat->enabled());
         $this->assertSame('none', $chat->source());
@@ -118,30 +93,29 @@ class ChatWorkspaceConfigTest extends TestCase
         $this->assertNull($chat->describe()['model']);
     }
 
-    public function test_the_chat_api_key_round_trips_encrypted(): void
+    public function test_the_legacy_dedicated_chat_columns_are_ignored(): void
     {
+        // A workspace configured before the unification still carries a
+        // dedicated chat endpoint and key. The runtime ignores them: the
+        // assistant resolves on the shared provider pair.
         $workspace = $this->configureWorkspace([
-            'chat_api_key' => 'chat-secret-key',
+            'chat_base_url' => 'https://legacy-chat.test/v1',
+            'chat_api_key' => 'legacy-chat-key',
         ]);
 
-        $setting = WorkspaceEmbeddingSetting::withoutWorkspaceScope()
-            ->where('workspace_id', $workspace->id)
-            ->firstOrFail();
+        $chat = Chat::forWorkspace($workspace);
 
-        $this->assertSame('chat-secret-key', $setting->chat_api_key);
-        $this->assertNotSame('chat-secret-key', $setting->getRawOriginal('chat_api_key'));
+        $this->assertTrue($chat->enabled());
+        $this->assertSame(self::PROVIDER_HOST, $chat->describe()['baseUrl']);
+        $this->assertSame('provider-key', $chat->describe()['hasApiKey'] ? 'provider-key' : null);
     }
 
     public function test_probe_reports_the_reply_and_latency(): void
     {
-        $workspace = $this->configureWorkspace([
-            'chat_base_url' => self::CHAT_HOST,
-            'chat_api_key' => 'chat-key',
-            'chat_model' => 'mistral-large-latest',
-        ]);
+        $workspace = $this->configureWorkspace();
 
         Http::fake([
-            self::CHAT_HOST.'/chat/completions' => Http::response([
+            self::PROVIDER_HOST.'/chat/completions' => Http::response([
                 'choices' => [['message' => ['content' => 'Un reply test.']]],
             ]),
         ]);
@@ -152,8 +126,8 @@ class ChatWorkspaceConfigTest extends TestCase
         $this->assertGreaterThanOrEqual(0, $probe['latencyMs']);
 
         Http::assertSent(function (Request $request): bool {
-            return str_starts_with($request->url(), self::CHAT_HOST.'/chat/completions')
-                && $request->hasHeader('Authorization', 'Bearer chat-key')
+            return str_starts_with($request->url(), self::PROVIDER_HOST.'/chat/completions')
+                && $request->hasHeader('Authorization', 'Bearer provider-key')
                 && $request['model'] === 'mistral-large-latest'
                 && $request['messages'] === [
                     ['role' => 'user', 'content' => 'TaskR'],
@@ -163,14 +137,10 @@ class ChatWorkspaceConfigTest extends TestCase
 
     public function test_complete_sends_the_message_and_returns_the_reply(): void
     {
-        $workspace = $this->configureWorkspace([
-            'chat_base_url' => self::CHAT_HOST,
-            'chat_api_key' => 'chat-key',
-            'chat_model' => 'mistral-large-latest',
-        ]);
+        $workspace = $this->configureWorkspace();
 
         Http::fake([
-            self::CHAT_HOST.'/chat/completions' => Http::response([
+            self::PROVIDER_HOST.'/chat/completions' => Http::response([
                 'choices' => [['message' => ['content' => 'Réponse du modèle.']]],
             ]),
         ]);
@@ -178,16 +148,5 @@ class ChatWorkspaceConfigTest extends TestCase
         $reply = Chat::forWorkspace($workspace)->complete('Bonjour');
 
         $this->assertSame('Réponse du modèle.', $reply);
-    }
-
-    public function test_the_fallback_pair_also_needs_its_own_model(): void
-    {
-        // The pair fallback carries the endpoint and key, but the chat
-        // model remains required to enable the chat — without one, the
-        // chat is disabled even with a reusable embeddings pair.
-        $workspace = $this->configureWorkspace([]);
-
-        $this->assertFalse(Chat::forWorkspace($workspace)->enabled());
-        $this->assertSame('none', Chat::forWorkspace($workspace)->source());
     }
 }

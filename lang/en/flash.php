@@ -92,12 +92,8 @@ return [
     ],
 
     'embeddings' => [
-        'updated' => 'Embeddings provider saved for this workspace.',
-        'reembed' => 'Re-vectorization launched for :count page(s).',
-    ],
-
-    'chat' => [
         'updated' => 'AI settings saved.',
+        'reembed' => 'Re-vectorization launched for :count page(s).',
     ],
 
     'token' => [

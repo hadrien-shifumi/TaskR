@@ -92,12 +92,8 @@ return [
     ],
 
     'embeddings' => [
-        'updated' => "Fournisseur d'indexation enregistré pour cet espace.",
-        'reembed' => 'Re-vectorisation lancée pour :count page(s).',
-    ],
-
-    'chat' => [
         'updated' => 'Réglages IA enregistrés.',
+        'reembed' => 'Re-vectorisation lancée pour :count page(s).',
     ],
 
     'token' => [

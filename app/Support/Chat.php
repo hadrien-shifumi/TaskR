@@ -16,13 +16,11 @@ use Illuminate\Support\Facades\Http;
  * vLLM, LM Studio and most providers.
  *
  * The chat credentials live on the same `workspace_embedding_settings`
- * row as the embeddings provider. Per-workspace overrides take
- * precedence: `Chat::forWorkspace($workspace)` (or `forWorkspaceId`)
- * returns a client bound to the workspace's own chat configuration —
- * base URL, key and model; without any of them the chat is simply
- * disabled, never a 500. When the owner leaves its chat base URL and
- * API key empty (the pair fallback), the client reuses the stored
- * embeddings endpoint and key.
+ * row as the embeddings provider: `Chat::forWorkspace($workspace)` (or
+ * `forWorkspaceId`) returns a client bound to the workspace's shared AI
+ * provider — the embeddings endpoint and key — with its own
+ * conversational model. Without a chat model the chat is simply disabled,
+ * never a 500. The legacy dedicated chat columns are ignored.
  *
  * Unlike App\Support\Embeddings, the chat key is never sent in a
  * request body — only whether one is set is ever serialized.
@@ -30,8 +28,6 @@ use Illuminate\Support\Facades\Http;
 class Chat
 {
     public const SOURCE_WORKSPACE = 'workspace';
-
-    public const SOURCE_FALLBACK = 'fallback';
 
     public const SOURCE_NONE = 'none';
 
@@ -45,8 +41,7 @@ class Chat
 
     /**
      * Explicit chat configuration, when this client was resolved for a
-     * specific workspace. Null reads the workspace's stored chat values
-     * with the pair fallback applied below.
+     * specific workspace. Null reads the workspace's stored settings.
      *
      * @var array{base_url: ?string, api_key: ?string, model: ?string}|null
      */
@@ -54,9 +49,8 @@ class Chat
 
     /**
      * Which source the resolved settings came from: `workspace` (the
-     * workspace's own chat pair), `fallback` (the stored embeddings pair,
-     * reused when the chat fields are left empty) or `none` (nothing
-     * configured: the chat is simply disabled, never a 500).
+     * workspace's shared provider with a conversational model) or `none`
+     * (nothing configured: the chat is simply disabled, never a 500).
      */
     protected string $source;
 
@@ -70,12 +64,11 @@ class Chat
     }
 
     /**
-     * Client for the workspace's effective chat provider: its own
-     * configured chat pair when one exists, the stored embeddings pair
-     * it reuses otherwise (the owner's explicit pair-fallback choice).
-     * Must stay usable outside HTTP (queued completions): the stored
-     * settings are looked up by workspace id, explicitly out of any
-     * request-scoped tenant context.
+     * Client for the workspace's effective chat provider: the shared AI
+     * provider (the embeddings endpoint and key) with the workspace's own
+     * conversational model. Must stay usable outside HTTP (queued
+     * completions): the stored settings are looked up by workspace id,
+     * explicitly out of any request-scoped tenant context.
      */
     public static function forWorkspace(?Workspace $workspace): static
     {
@@ -96,20 +89,19 @@ class Chat
             return new static;
         }
 
-        $ownPair = $setting->chat_base_url !== null && $setting->chat_base_url !== ''
-            && $setting->chat_api_key !== null && $setting->chat_api_key !== '';
-
         // The chat model is required to enable the chat: without one, the
-        // chat is disabled even with a reusable embeddings pair.
+        // chat is disabled even with a configured provider.
         if (! ($setting->chat_model !== null && $setting->chat_model !== '')) {
             return new static;
         }
 
+        // The assistant runs on the workspace's shared AI provider — the
+        // embeddings endpoint and key — with its own conversational model.
         $client = new static([
-            'base_url' => $ownPair ? $setting->chat_base_url : $setting->base_url,
-            'api_key' => $ownPair ? $setting->chat_api_key : $setting->api_key,
+            'base_url' => $setting->base_url,
+            'api_key' => $setting->api_key,
             'model' => $setting->chat_model,
-        ], $ownPair ? self::SOURCE_WORKSPACE : self::SOURCE_FALLBACK);
+        ], self::SOURCE_WORKSPACE);
 
         return $client;
     }

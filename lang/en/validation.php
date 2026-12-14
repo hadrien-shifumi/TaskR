@@ -32,9 +32,8 @@ return [
     ],
 
     'chat' => [
-        'base_url_required' => 'Enter the chat endpoint, or leave both fields empty to reuse the embeddings pair.',
-        'api_key_required' => 'An API key is required to configure the chat.',
-        'probe_unreachable' => 'The chat provider did not answer: :error',
+        'api_key_required' => 'An API key is required to test the assistant.',
+        'probe_unreachable' => 'The assistant did not answer: :error',
     ],
 
     'embeddings' => [

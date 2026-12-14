@@ -51,7 +51,6 @@ use App\Actions\Knowledge\DeleteKnowledgePage;
 use App\Actions\Knowledge\ExportKnowledgePages;
 use App\Actions\Knowledge\ForceDeleteKnowledgePage;
 use App\Actions\Knowledge\GetKnowledgePageVersion;
-use App\Actions\Knowledge\ListChatModels;
 use App\Actions\Knowledge\ListEmbeddingsModels;
 use App\Actions\Knowledge\MoveKnowledgePage;
 use App\Actions\Knowledge\ReembedWorkspaceKnowledge;
@@ -67,7 +66,6 @@ use App\Actions\Knowledge\ShowKnowledgeTrash;
 use App\Actions\Knowledge\ShowKnowledgeVersions;
 use App\Actions\Knowledge\TestChatSettings;
 use App\Actions\Knowledge\TestEmbeddingsSettings;
-use App\Actions\Knowledge\UpdateChatSettings;
 use App\Actions\Knowledge\UpdateEmbeddingsSettings;
 use App\Actions\Knowledge\UpdateKnowledgePage;
 use App\Actions\Labels\CreateLabel;
@@ -189,14 +187,12 @@ Route::middleware(['auth', 'workspace'])->group(function (): void {
     Route::get('/settings/embeddings', ShowEmbeddingsSettingsPage::class)->name('settings.embeddings');
     Route::match(['put', 'patch'], '/settings/embeddings', UpdateEmbeddingsSettings::class)
         ->name('settings.embeddings.update');
-    Route::match(['put', 'patch'], '/settings/embeddings/chat', UpdateChatSettings::class)
-        ->name('settings.embeddings.update-chat');
     Route::post('/settings/embeddings/test', TestEmbeddingsSettings::class)->name('settings.embeddings.test');
     Route::post('/settings/embeddings/test-chat', TestChatSettings::class)->name('settings.embeddings.test-chat');
-    // The "load the models" endpoints sit with the probes: owner-only,
-    // JSON answers, no persistence — the key never leaves the server.
+    // The "load the models" endpoint sits with the probes: owner-only,
+    // JSON answer, no persistence — the key never leaves the server. One
+    // shared provider feeds both the assistant and the embeddings models.
     Route::post('/settings/embeddings/models', ListEmbeddingsModels::class)->name('settings.embeddings.models');
-    Route::post('/settings/embeddings/chat-models', ListChatModels::class)->name('settings.embeddings.chat-models');
     Route::post('/settings/embeddings/reembed', ReembedWorkspaceKnowledge::class)->name('settings.embeddings.reembed');
 
     Route::get('/settings/notifications', ShowNotificationSettingsPage::class)->name('settings.notifications');

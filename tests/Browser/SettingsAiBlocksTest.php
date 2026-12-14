@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Workspaces\CreateWorkspace;
+use App\Models\KnowledgePage;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceEmbeddingSetting;
@@ -9,13 +10,13 @@ use Illuminate\Support\Facades\Http;
 use Pest\Browser\Api\PendingAwaitablePage;
 
 /**
- * The /settings/embeddings screen's browser behaviour: two independent
- * save forms — the embeddings provider's own form and the chat
- * assistant's own form. Saving one block must never wipe the other
- * block's unsaved input, each block posts to its own endpoint, and both
- * blocks persist across a reload. The probes' endpoints are faked (the
- * suite runs the app in-process): a probe answering proves the button's
- * wiring, never the provider itself.
+ * The /settings/embeddings screen's browser behaviour: one AI settings
+ * form around a single shared provider — the assistant and the embeddings
+ * each pick their own model on the same endpoint and key — plus the status
+ * card reporting whether the embeddings are active and how far the
+ * vectorization has gone. The probes' endpoints are faked (the suite runs
+ * the app in-process): a probe answering proves the button's wiring, never
+ * the provider itself.
  */
 
 /**
@@ -49,12 +50,10 @@ function waitForSettingsPredicate(PendingAwaitablePage $page, string $expectatio
 }
 
 /**
- * An owner with a workspace whose embeddings provider is already
- * configured, together with a first chat configuration (the chat block
- * rides the same saved row): the fixtures the settings screen needs to
- * render both forms for an owner. Without a stored chat_model the
- * block's pre-existing empty state hides the form entirely — the save
- * wiring this spec covers lives in the rendered block.
+ * An owner with a workspace whose AI provider is already configured (the
+ * assistant rides the same shared row with its own conversational model):
+ * the fixture the settings screen needs to render the status card and the
+ * one form pre-filled for an owner.
  *
  * @return array{0: User, 1: Workspace, 2: WorkspaceEmbeddingSetting}
  */
@@ -69,8 +68,6 @@ function buildSettingsWorkspace(): array
         'model' => 'mistral-embed',
         'dimensions' => 1024,
         'send_dimensions' => false,
-        'chat_base_url' => 'https://seeded.test/v1',
-        'chat_api_key' => 'seeded-chat-key',
         'chat_model' => 'seeded-chat-model',
     ]);
 
@@ -80,9 +77,10 @@ function buildSettingsWorkspace(): array
 }
 
 /**
- * The embeddings save saves the provider through a real probe; the chat
- * save too. Fake every outgoing HTTP call so both flows complete
- * without a real provider, with the shapes each probe reads back.
+ * The save probes the provider for real, both test buttons do too, and the
+ * re-vectorization job embeds through the same endpoint. Fake every
+ * outgoing HTTP call so the flows complete without a real provider, with
+ * the shapes each probe reads back.
  */
 function fakeSettingsProviders(): void
 {
@@ -103,187 +101,203 @@ function fakeSettingsProviders(): void
     ]);
 }
 
-it('saves the chat block and the embeddings block independently as the owner', function () {
+it('saves the shared provider settings and both probes answer', function () {
     fakeSettingsProviders();
     [$owner, $workspace] = buildSettingsWorkspace();
     $this->actingAs($owner);
 
     $page = visit('/settings/embeddings');
 
-    $page->assertPresent('[data-test="embeddings-form"]')
-        ->assertPresent('[data-test="chat-settings"]');
+    $page->assertPresent('[data-test="embeddings-status"]')
+        ->assertPresent('[data-test="ai-settings-form"]')
+        ->assertSee('Active');
 
-    // Two distinct models, one per block — typed, not yet saved.
-    $page->fill('[data-test="embeddings-model"]', 'embed-model-x');
-    $page->fill('[data-test="chat-base-url"]', 'https://chat.test/v1');
-    $page->fill('[data-test="chat-model"]', 'chat-model-y');
+    // One form, one provider: the endpoint and both models retyped.
+    $page->fill('[data-test="ai-base-url"]', 'https://shared-provider.test/v1');
+    $page->fill('[data-test="ai-model"]', 'embed-model-x');
+    $page->fill('[data-test="ai-chat-model"]', 'chat-model-y');
 
-    // Save the chat block: it persists on its own route, and the
-    // embeddings model typed a moment ago stays in its field.
-    $page->click('[data-test="chat-save"]');
-    waitForSettingsPredicate($page, "document.body.textContent.includes('AI settings saved.')", 'the chat save flash banner');
+    $page->click('[data-test="ai-save"]');
+    waitForSettingsPredicate($page, "document.body.textContent.includes('AI settings saved.')", 'the save flash banner');
 
     $setting = WorkspaceEmbeddingSetting::withoutWorkspaceScope()
         ->where('workspace_id', $workspace->id)
         ->first();
-    expect($setting->chat_model)->toBe('chat-model-y')
-        ->and($setting->model)->toBe('mistral-embed');
-    expect($page->script("document.querySelector('[data-test=\"embeddings-model\"]').value"))->toBe('embed-model-x');
+    expect($setting->base_url)->toBe('https://shared-provider.test/v1')
+        ->and($setting->model)->toBe('embed-model-x')
+        ->and($setting->chat_model)->toBe('chat-model-y')
+        ->and($setting->dimensions)->toBe(1024);
 
-    // Save the embeddings block too: the chat block keeps its saved
-    // values, nothing is crossed out.
-    $page->click('[data-test="embeddings-save"]');
-    waitForSettingsPredicate($page, "document.body.textContent.includes('Embeddings provider saved for this workspace.')", 'the embeddings save flash banner');
-
-    $setting->refresh();
-    expect($setting->model)->toBe('embed-model-x')
-        ->and($setting->chat_model)->toBe('chat-model-y');
-
-    // A full reload: both models coexist and display in their own block.
+    // A full reload: everything persisted displays in the one form.
     $reloaded = visit('/settings/embeddings');
-    expect($reloaded->script("document.querySelector('[data-test=\"embeddings-model\"]').value"))->toBe('embed-model-x')
-        ->and($reloaded->script("document.querySelector('[data-test=\"chat-model\"]').value"))->toBe('chat-model-y')
-        ->and($reloaded->script("document.querySelector('[data-test=\"chat-base-url\"]').value"))->toBe('https://chat.test/v1');
+    expect($reloaded->script("document.querySelector('[data-test=\"ai-base-url\"]').value"))->toBe('https://shared-provider.test/v1')
+        ->and($reloaded->script("document.querySelector('[data-test=\"ai-model\"]').value"))->toBe('embed-model-x')
+        ->and($reloaded->script("document.querySelector('[data-test=\"ai-chat-model\"]').value"))->toBe('chat-model-y');
 
-    // Both probes answer through the fake — the wiring is live.
-    $reloaded->click('[data-test="embeddings-test"]');
-    waitForSettingsPredicate($reloaded, "document.querySelector('[data-test=\"embeddings-test-result\"]') !== null", 'the embeddings probe result');
-    $reloaded->click('[data-test="chat-test"]');
-    waitForSettingsPredicate($reloaded, "document.querySelector('[data-test=\"chat-test-result\"]') !== null", 'the chat probe result');
+    // Both probes answer through the fake — the wiring is live. The chat
+    // probe rides the shared key: the write-only field stays empty.
+    $reloaded->click('[data-test="ai-test-embeddings"]');
+    waitForSettingsPredicate($reloaded, "document.querySelector('[data-test=\"ai-test-embeddings-result\"]') !== null", 'the embeddings probe result');
+    $reloaded->assertSee('1024-dimension');
+
+    $reloaded->click('[data-test="ai-test-chat"]');
+    waitForSettingsPredicate($reloaded, "document.querySelector('[data-test=\"ai-test-chat-result\"]') !== null", 'the chat probe result');
+    $reloaded->assertSee('pong');
 
     $reloaded->assertNoSmoke();
 });
 
-it('loads the provider models into a menu and the pick fills the model field', function () {
+it('pre-fills the endpoint and both models from a provider preset', function () {
     fakeSettingsProviders();
-    Http::fake([
-        'https://embeddings.test/v1/models' => Http::response([
-            'object' => 'list',
-            // Unsorted on purpose: the menu must present a sorted list.
-            'data' => [['id' => 'embed-model-b'], ['id' => 'embed-model-a']],
-        ]),
-        'https://chat.test/v1/models' => Http::response([
-            'object' => 'list',
-            // Mixed shapes: only string ids survive the parse.
-            'data' => [['id' => 'chat-model-a'], ['id' => 42], 'chat-model-b'],
-        ]),
-    ]);
     [$owner, $workspace] = buildSettingsWorkspace();
     $this->actingAs($owner);
 
     $page = visit('/settings/embeddings');
 
-    // The embeddings block loads its own provider's models: the menu
-    // lists them (sorted), a pick fills the editable model field.
-    $page->click('[data-test="embeddings-models-load"]');
-    waitForSettingsPredicate($page, "document.querySelector('[data-test=\"embeddings-models-select\"]') !== null", 'the embeddings models menu');
-    $page->click('[data-test="embeddings-models-select"]');
-    $page->click('[role="option"]:has-text("embed-model-a")');
-    waitForSettingsPredicate($page, "document.querySelector('[data-test=\"embeddings-model\"]').value === 'embed-model-a'", 'the embeddings model field');
+    $page->click('[data-test="ai-preset"]');
+    $page->click('[role="option"]:has-text("Mistral")');
 
-    // The chat block loads ITS list from ITS endpoint — a distinct
-    // provider, a distinct menu, nothing crossed between the blocks.
-    $page->fill('[data-test="chat-base-url"]', 'https://chat.test/v1');
-    $page->fill('[data-test="chat-api-key"]', 'chat-secret-key');
-    $page->click('[data-test="chat-models-load"]');
-    waitForSettingsPredicate($page, "document.querySelector('[data-test=\"chat-models-select\"]') !== null", 'the chat models menu');
-    $page->click('[data-test="chat-models-select"]');
-    $page->click('[role="option"]:has-text("chat-model-a")');
-    waitForSettingsPredicate($page, "document.querySelector('[data-test=\"chat-model\"]').value === 'chat-model-a'", 'the chat model field');
+    waitForSettingsPredicate($page, "document.querySelector('[data-test=\"ai-base-url\"]').value === 'https://api.mistral.ai/v1'", 'the preset pre-fill');
 
-    // Both picks persist through a save of each block and a reload.
-    $page->click('[data-test="chat-save"]');
-    waitForSettingsPredicate($page, "document.body.textContent.includes('AI settings saved.')", 'the chat save flash banner');
-
-    $setting = WorkspaceEmbeddingSetting::withoutWorkspaceScope()
-        ->where('workspace_id', $workspace->id)
-        ->first();
-    expect($setting->chat_model)->toBe('chat-model-a')
-        ->and($setting->chat_base_url)->toBe('https://chat.test/v1');
-
-    $page->click('[data-test="embeddings-save"]');
-    waitForSettingsPredicate($page, "document.body.textContent.includes('Embeddings provider saved for this workspace.')", 'the embeddings save flash banner');
-
-    $setting->refresh();
-    expect($setting->model)->toBe('embed-model-a')
-        ->and($setting->chat_model)->toBe('chat-model-a');
-
-    $reloaded = visit('/settings/embeddings');
-    expect($reloaded->script("document.querySelector('[data-test=\"embeddings-model\"]').value"))->toBe('embed-model-a')
-        ->and($reloaded->script("document.querySelector('[data-test=\"chat-model\"]').value"))->toBe('chat-model-a');
-
-    $reloaded->assertNoSmoke();
-});
-
-it('keeps the model field usable when the provider refuses the model listing', function () {
-    fakeSettingsProviders();
-    Http::fake([
-        'https://chat.test/v1/models' => Http::response(['message' => 'Unauthorized'], 401),
-    ]);
-    [$owner, $workspace] = buildSettingsWorkspace();
-    $this->actingAs($owner);
-
-    $page = visit('/settings/embeddings');
-
-    $page->fill('[data-test="chat-base-url"]', 'https://chat.test/v1');
-    $page->fill('[data-test="chat-api-key"]', 'chat-secret-key');
-    $page->click('[data-test="chat-models-load"]');
-
-    waitForSettingsPredicate($page, "document.querySelector('[data-test=\"chat-models-error\"]') !== null", 'the chat models error message');
-    $page->assertPresent('[data-test="chat-model"]');
-    $page->fill('[data-test="chat-model"]', 'manually-typed-model');
-    expect($page->script("document.querySelector('[data-test=\"chat-model\"]').value"))->toBe('manually-typed-model');
+    expect($page->script("document.querySelector('[data-test=\"ai-model\"]').value"))->toBe('mistral-embed')
+        ->and($page->script("document.querySelector('[data-test=\"ai-chat-model\"]').value"))->toBe('mistral-large-latest');
 
     $page->assertNoSmoke();
 });
 
-it('lets the owner configure the chat for the first time from the empty state', function () {
+it('loads the provider models once and the picks fill both model fields', function () {
+    fakeSettingsProviders();
+    Http::fake([
+        'https://embeddings.test/v1/models' => Http::response([
+            'object' => 'list',
+            // Unsorted on purpose, and one non-string id: the menu must
+            // present a sorted list of string ids only.
+            'data' => [['id' => 'embed-model-b'], ['id' => 'chat-model-a'], ['id' => 42], ['id' => 'embed-model-a']],
+        ]),
+    ]);
+    [$owner, $workspace] = buildSettingsWorkspace();
+    $this->actingAs($owner);
+
+    $page = visit('/settings/embeddings');
+
+    // The one shared provider feeds both model menus from one listing.
+    $page->click('[data-test="ai-models-load"]');
+    waitForSettingsPredicate($page, "document.querySelector('[data-test=\"ai-models-select\"]') !== null", 'the embeddings models menu');
+    $page->click('[data-test="ai-models-select"]');
+    // :visible: a closed Select popup stays mounted in the DOM (Base UI),
+    // so a bare option selector would match the hidden copy first.
+    $page->click('[role="option"]:visible:has-text("embed-model-a")');
+    waitForSettingsPredicate($page, "document.querySelector('[data-test=\"ai-model\"]').value === 'embed-model-a'", 'the embeddings model field');
+
+    $page->click('[data-test="ai-chat-models-select"]');
+    $page->click('[role="option"]:visible:has-text("chat-model-a")');
+    waitForSettingsPredicate($page, "document.querySelector('[data-test=\"ai-chat-model\"]').value === 'chat-model-a'", 'the assistant model field');
+
+    // Both picks persist through one save and a reload.
+    $page->click('[data-test="ai-save"]');
+    waitForSettingsPredicate($page, "document.body.textContent.includes('AI settings saved.')", 'the save flash banner');
+
+    $setting = WorkspaceEmbeddingSetting::withoutWorkspaceScope()
+        ->where('workspace_id', $workspace->id)
+        ->first();
+    expect($setting->model)->toBe('embed-model-a')
+        ->and($setting->chat_model)->toBe('chat-model-a');
+
+    $reloaded = visit('/settings/embeddings');
+    expect($reloaded->script("document.querySelector('[data-test=\"ai-model\"]').value"))->toBe('embed-model-a')
+        ->and($reloaded->script("document.querySelector('[data-test=\"ai-chat-model\"]').value"))->toBe('chat-model-a');
+
+    $reloaded->assertNoSmoke();
+});
+
+it('keeps the model fields usable when the provider refuses the model listing', function () {
+    fakeSettingsProviders();
+    Http::fake([
+        'https://embeddings.test/v1/models' => Http::response(['message' => 'Unauthorized'], 401),
+    ]);
+    [$owner, $workspace] = buildSettingsWorkspace();
+    $this->actingAs($owner);
+
+    $page = visit('/settings/embeddings');
+
+    $page->click('[data-test="ai-models-load"]');
+
+    waitForSettingsPredicate($page, "document.querySelector('[data-test=\"ai-models-error\"]') !== null", 'the models error message');
+    $page->assertPresent('[data-test="ai-model"]')
+        ->assertPresent('[data-test="ai-chat-model"]');
+    $page->fill('[data-test="ai-model"]', 'manually-typed-model');
+    expect($page->script("document.querySelector('[data-test=\"ai-model\"]').value"))->toBe('manually-typed-model');
+
+    $page->assertNoSmoke();
+});
+
+it('reports the vectorization progress and re-vectorizes the workspace on demand', function () {
+    fakeSettingsProviders();
+    [$owner, $workspace] = buildSettingsWorkspace();
+
+    KnowledgePage::factory()->for($workspace)->vectorized()->create();
+    KnowledgePage::factory()->for($workspace)->create();
+
+    $this->actingAs($owner);
+
+    $page = visit('/settings/embeddings');
+
+    // The status card: embeddings active, one page of two vectorized.
+    $page->assertSee('Active')
+        ->assertSee('1/2 pages vectorized');
+
+    // Re-vectorize: the queue runs synchronously in the test suite, so the
+    // redirect lands on a page that already counts the embedded pages.
+    $page->click('[data-test="embeddings-reembed"]');
+    waitForSettingsPredicate($page, "document.body.textContent.includes('Re-vectorization launched for 2 page(s).')", 'the reembed flash banner');
+
+    $page->assertSee('2/2 pages vectorized');
+
+    expect(KnowledgePage::withoutWorkspaceScope()
+        ->where('workspace_id', $workspace->id)
+        ->whereNotNull('embedded_at')
+        ->count())->toBe(2);
+
+    $page->assertNoSmoke();
+});
+
+it('configures the AI provider for the first time from a pristine workspace', function () {
     fakeSettingsProviders();
 
-    // The real pristine case: any workspace created before the chat save
-    // worked has no chat settings at all — only the embeddings provider
-    // on the row. The block's empty state must never mask its form: the
-    // settings page exists to make this very configuration.
+    // The real pristine case: a workspace with no AI settings row at all —
+    // the form starts empty and the status card reports the embeddings
+    // inactive. The settings screen exists to make this very save.
     $owner = User::factory()->create();
     $workspace = CreateWorkspace::run($owner, ['name' => 'WS']);
-    WorkspaceEmbeddingSetting::withoutWorkspaceScope()->create([
-        'workspace_id' => $workspace->id,
-        'base_url' => 'https://embeddings.test/v1',
-        'api_key' => 'embeddings-key',
-        'model' => 'mistral-embed',
-        'dimensions' => 1024,
-        'send_dimensions' => false,
-    ]);
 
     app(WorkspaceContext::class)->set($workspace);
     $this->actingAs($owner);
 
     $page = visit('/settings/embeddings');
 
-    // The disabled-chat warning shows AND the chat form stays actionable.
-    $page->assertPresent('[data-test="chat-empty-state"]')
-        ->assertPresent('[data-test="chat-base-url"]')
-        ->assertPresent('[data-test="chat-save"]');
+    $page->assertSee('Inactive')
+        ->assertSee('No page to vectorize yet.');
 
-    $page->fill('[data-test="chat-base-url"]', 'https://first-config.test/v1');
-    $page->fill('[data-test="chat-api-key"]', 'first-key');
-    $page->fill('[data-test="chat-model"]', 'first-chat-model');
+    $page->fill('[data-test="ai-base-url"]', 'https://first-config.test/v1');
+    $page->fill('[data-test="ai-api-key"]', 'first-key');
+    $page->fill('[data-test="ai-model"]', 'first-embed-model');
+    $page->fill('[data-test="ai-chat-model"]', 'first-chat-model');
 
-    // First save: the flash confirms, the row carries the chat settings.
-    $page->click('[data-test="chat-save"]');
-    waitForSettingsPredicate($page, "document.body.textContent.includes('AI settings saved.')", 'the first chat save flash banner');
+    $page->click('[data-test="ai-save"]');
+    waitForSettingsPredicate($page, "document.body.textContent.includes('AI settings saved.')", 'the first save flash banner');
 
     $setting = WorkspaceEmbeddingSetting::withoutWorkspaceScope()
         ->where('workspace_id', $workspace->id)
         ->first();
-    expect($setting->chat_model)->toBe('first-chat-model')
-        ->and($setting->chat_base_url)->toBe('https://first-config.test/v1');
+    expect($setting->base_url)->toBe('https://first-config.test/v1')
+        ->and($setting->model)->toBe('first-embed-model')
+        ->and($setting->chat_model)->toBe('first-chat-model');
 
-    // Reload: the effective summary reports the pair (never the key) and
-    // the empty-state warning is gone.
+    // Reload: the status card now reports the provider active, and the
+    // form carries the saved values.
     $reloaded = visit('/settings/embeddings');
-    expect($reloaded->script("document.querySelector('[data-test=\"chat-model\"]').value"))->toBe('first-chat-model');
-    $reloaded->assertSee('first-chat-model')
-        ->assertSee('https://first-config.test/v1')
+    expect($reloaded->script("document.querySelector('[data-test=\"ai-model\"]').value"))->toBe('first-embed-model')
+        ->and($reloaded->script("document.querySelector('[data-test=\"ai-chat-model\"]').value"))->toBe('first-chat-model');
+    $reloaded->assertSee('Active')
         ->assertNoSmoke();
 });

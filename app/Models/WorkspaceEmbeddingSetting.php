@@ -28,9 +28,10 @@ class WorkspaceEmbeddingSetting extends BaseModel
         'model',
         'dimensions',
         'send_dimensions',
-        // Chat completes with OpenAI-compatible providers on optional
-        // dedicated credentials (see config/broadcasting.php). Empty
-        // values fall back to the stored embeddings pair.
+        // The assistant runs on the shared provider above with its own
+        // conversational model. chat_base_url / chat_api_key are legacy
+        // dedicated credentials, kept for backward compatibility but
+        // ignored by the runtime resolution.
         'chat_base_url',
         'chat_api_key',
         'chat_model',
