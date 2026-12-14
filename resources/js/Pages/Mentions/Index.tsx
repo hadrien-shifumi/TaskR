@@ -3,17 +3,20 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { Head, router, usePage } from '@inertiajs/react';
-import { CheckCheck } from 'lucide-react';
+import { BookOpen, CheckCheck, ListChecks, MessageSquare } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+
+/** Where the mention was written: the source alias the backend stores on the row. */
+type MentionSource = 'comment' | 'issue' | 'knowledge_page';
 
 type MentionItem = {
     id: string;
     type: 'user' | 'project';
-    commentId: string;
+    sourceType: MentionSource;
+    sourceTitle: string;
     authorName: string;
-    issueId: string;
-    issueTitle: string;
     excerpt: string;
     readAt: string | null;
     createdAt: string | null;
@@ -22,6 +25,13 @@ type MentionItem = {
 type PageProps = {
     mentions: MentionItem[];
     unreadCount: number;
+};
+
+/** One discreet icon per source, the ones of the navigation: the comment bubble, the issues list, the knowledge book. */
+const SOURCE_ICONS: Record<MentionSource, LucideIcon> = {
+    comment: MessageSquare,
+    issue: ListChecks,
+    knowledge_page: BookOpen,
 };
 
 /** Relative time label of a mention ("just now", "5 min ago"…). */
@@ -38,8 +48,10 @@ function mentionTime(date: string, t: TFunction): string {
 }
 
 /**
- * Mentions of the account: unread first, then recently read ones. Clicking
- * a row marks it read server-side and lands on the issue it was written on.
+ * Mentions of the account, every source included: unread first, then
+ * recently read ones. Each row says where the mention was written — a
+ * comment on an issue, an issue description, a knowledge page. Clicking
+ * a row marks it read server-side and lands on that source.
  */
 export default function Index() {
     const { mentions, unreadCount } = usePage<PageProps>().props;
@@ -80,39 +92,49 @@ export default function Index() {
                 </div>
             ) : (
                 <ul className="divide-y rounded-xl border bg-card" data-test="mentions-list">
-                    {mentions.map((mention) => (
-                        <li key={mention.id}>
-                            <button
-                                type="button"
-                                data-test="mention-row"
-                                data-unread={mention.readAt === null ? 'true' : undefined}
-                                onClick={() => openMention(mention.id)}
-                                className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-secondary/60"
-                            >
-                                <Avatar name={mention.authorName} />
-                                <span className="min-w-0 flex-1">
-                                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                        <span className="text-[13px] font-medium">{mention.authorName}</span>
-                                        <span className="text-xs text-muted-foreground">
-                                            {t('mentions.mentionedYou')}
+                    {mentions.map((mention) => {
+                        const SourceIcon = SOURCE_ICONS[mention.sourceType];
+
+                        return (
+                            <li key={mention.id}>
+                                <button
+                                    type="button"
+                                    data-test="mention-row"
+                                    data-source={mention.sourceType}
+                                    data-unread={mention.readAt === null ? 'true' : undefined}
+                                    onClick={() => openMention(mention.id)}
+                                    className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-secondary/60"
+                                >
+                                    <Avatar name={mention.authorName} />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                            <span className="text-[13px] font-medium">{mention.authorName}</span>
+                                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                                <SourceIcon
+                                                    aria-hidden
+                                                    className="size-3.5 shrink-0"
+                                                    data-test="mention-source-icon"
+                                                />
+                                                {t(`mentions.in.${mention.sourceType}`)}
+                                            </span>
+                                            <span className="text-[13px] font-medium text-primary">
+                                                {mention.sourceTitle}
+                                            </span>
+                                            {mention.readAt === null ? (
+                                                <Badge data-test="mention-unread-badge">{t('mentions.unread')}</Badge>
+                                            ) : null}
                                         </span>
-                                        <span className="text-[13px] font-medium text-primary">
-                                            {mention.issueTitle}
+                                        <span className="mt-1 line-clamp-2 block text-[13.5px] text-muted-foreground">
+                                            {mention.excerpt}
                                         </span>
-                                        {mention.readAt === null ? (
-                                            <Badge data-test="mention-unread-badge">{t('mentions.unread')}</Badge>
-                                        ) : null}
                                     </span>
-                                    <span className="mt-1 line-clamp-2 block text-[13.5px] text-muted-foreground">
-                                        {mention.excerpt}
+                                    <span className="shrink-0 text-xs text-muted-foreground">
+                                        {mention.createdAt ? mentionTime(mention.createdAt, t) : ''}
                                     </span>
-                                </span>
-                                <span className="shrink-0 text-xs text-muted-foreground">
-                                    {mention.createdAt ? mentionTime(mention.createdAt, t) : ''}
-                                </span>
-                            </button>
-                        </li>
-                    ))}
+                                </button>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </AppLayout>

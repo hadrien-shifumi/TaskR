@@ -4,6 +4,7 @@ namespace App\Actions\Knowledge;
 
 use App\Actions\Audit\RecordActivity;
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
+use App\Actions\Mentions\SyncMentions;
 use App\Enums\AuditEventType;
 use App\Models\KnowledgePage;
 use App\Models\User;
@@ -63,6 +64,10 @@ class ForceDeleteKnowledgePage
             'versions_count' => $page->versions()->count(),
             'definitive' => true,
         ]);
+
+        // The mention rows are polymorphic: no foreign key follows the
+        // page, so they go first.
+        SyncMentions::forget($page);
 
         $page->forceDelete();
     }

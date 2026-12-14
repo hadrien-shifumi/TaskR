@@ -4,6 +4,7 @@ namespace App\Actions\Knowledge;
 
 use App\Actions\Audit\RecordActivity;
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
+use App\Actions\Mentions\SyncMentions;
 use App\Enums\AuditEventType;
 use App\Jobs\VectorizeKnowledgePage;
 use App\Models\KnowledgePage;
@@ -172,6 +173,14 @@ class UpdateKnowledgePage
             ]);
 
             $this->recordUpdate($page, $before, $editor);
+
+            // The mentions live in the body and reach the page's
+            // audience: an edit that touches neither rewrites nothing,
+            // and the read state survives. A changed body, or a move to
+            // another project, replaces them.
+            if ($page->body !== $before['body'] || $page->project_id !== $before['project_id']) {
+                SyncMentions::run($page, $editor);
+            }
 
             return $page;
         });

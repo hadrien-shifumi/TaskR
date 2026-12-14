@@ -1,11 +1,16 @@
 import * as React from "react";
-import { useRef, useState } from "react";
-import { usePage } from "@inertiajs/react";
-import { AtSign, Folder } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AtSign, BookOpen, Folder, Hash } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+    detectReferenceFragment,
+    type ActiveReferenceFragment,
+} from "@/lib/references";
 import { Textarea } from "@/components/ui/textarea";
-import { filterMentionables } from "@/lib/references";
-import type { PageSharedProps } from "@/types";
+import {
+    useReferenceSearch,
+    type ReferenceOption,
+} from "@/hooks/use-reference-search";
 
 type MentionAutocompleteProps = Omit<
     React.ComponentProps<"textarea">,
@@ -15,47 +20,48 @@ type MentionAutocompleteProps = Omit<
     onChange: (value: string) => void;
 };
 
-/** Fragment being typed right after an "@", at the caret. */
-function activeQuery(
-    text: string,
-    caret: number,
-): { start: number; query: string } | null {
-    const before = text.slice(0, caret);
-    const match = before.match(/(^|[^a-zA-Z0-9_@])@([a-zA-Z0-9_-]*)$/);
-
-    if (match === null) {
-        return null;
-    }
-
-    return { start: caret - match[2].length - 1, query: match[2].toLowerCase() };
-}
+const OPTION_ICONS: Record<ReferenceOption["refType"], typeof AtSign> = {
+    user: AtSign,
+    project: Folder,
+    issue: Hash,
+    knowledge: BookOpen,
+};
 
 /**
- * Comment textarea with an @mention autocomplete: typing "@" opens the
- * list of mentionable members and projects (shared `mentionables` prop),
- * filtered on the fly. Clicking an option — or pressing Enter / Tab —
- * replaces the current fragment with plain "@handle " text, compatible
- * with the markdown storage (no ProseMirror node involved).
+ * Comment textarea with the inline reference autocomplete: typing "@"
+ * lists the mentionable members and projects (shared `mentionables` prop,
+ * filtered on the fly), "#" lists the workspace issues and "_" the
+ * knowledge pages (both served by the debounced search hook). Clicking an
+ * option — or pressing Enter / Tab — replaces the current fragment with
+ * the taskr:// reference markdown followed by a space, compatible with
+ * the markdown storage (no ProseMirror node involved).
  */
 export function MentionAutocomplete({
     value,
     onChange,
     ...textareaProps
 }: MentionAutocompleteProps) {
-    const { mentionables } = usePage<PageSharedProps>().props;
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     // Suppresses the caret re-detection right after an insertion, until
     // the caret is restored to its post-insertion position.
     const suppressDetect = useRef(false);
-    const [query, setQuery] = useState<{ start: number; query: string } | null>(
+    const [fragment, setFragment] = useState<ActiveReferenceFragment | null>(
         null,
     );
     const [activeIndex, setActiveIndex] = useState(0);
 
-    const options =
-        query === null
-            ? []
-            : filterMentionables(mentionables ?? [], query.query);
+    const { options } = useReferenceSearch({
+        trigger: fragment?.trigger ?? null,
+        query: fragment?.query ?? "",
+    });
+
+    // The option list can shrink under the cursor (a refined query brings
+    // fewer results back): reset the highlight whenever the fragment
+    // changes, and clamp before inserting, so Enter / Tab never
+    // dereference a vanished option.
+    useEffect(() => {
+        setActiveIndex(0);
+    }, [fragment?.trigger, fragment?.query]);
 
     const detect = () => {
         if (suppressDetect.current) {
@@ -68,12 +74,12 @@ export function MentionAutocomplete({
             return;
         }
 
-        const next = activeQuery(
+        const next = detectReferenceFragment(
             textarea.value,
             textarea.selectionStart ?? textarea.value.length,
         );
 
-        setQuery(next);
+        setFragment(next);
 
         if (next === null) {
             setActiveIndex(0);
@@ -85,32 +91,33 @@ export function MentionAutocomplete({
     ) => {
         onChange(event.target.value);
 
-        const next = activeQuery(
+        const next = detectReferenceFragment(
             event.target.value,
             event.target.selectionStart ?? event.target.value.length,
         );
 
-        setQuery(next);
+        setFragment(next);
 
         if (next === null) {
             setActiveIndex(0);
         }
     };
 
-    const insert = (handle: string) => {
+    const insert = (option: ReferenceOption) => {
         const textarea = textareaRef.current;
 
-        if (textarea === null || query === null) {
+        if (textarea === null || fragment === null) {
             return;
         }
 
         const caret = textarea.selectionStart ?? value.length;
-        const nextValue = `${value.slice(0, query.start)}@${handle} ${value.slice(caret)}`;
-        const nextCaret = query.start + handle.length + 2;
+        const markdown = `${option.markdown} `;
+        const nextValue = `${value.slice(0, fragment.start)}${markdown}${value.slice(caret)}`;
+        const nextCaret = fragment.start + markdown.length;
 
         suppressDetect.current = true;
         onChange(nextValue);
-        setQuery(null);
+        setFragment(null);
         setActiveIndex(0);
 
         requestAnimationFrame(() => {
@@ -123,7 +130,7 @@ export function MentionAutocomplete({
     const handleKeyDown = (
         event: React.KeyboardEvent<HTMLTextAreaElement>,
     ) => {
-        if (query === null || options.length === 0) {
+        if (fragment === null || options.length === 0) {
             return;
         }
 
@@ -137,10 +144,15 @@ export function MentionAutocomplete({
             );
         } else if (event.key === "Enter" || event.key === "Tab") {
             event.preventDefault();
-            insert(options[activeIndex].handle);
+            const selected = options[Math.min(activeIndex, options.length - 1)];
+            if (selected) {
+                insert(selected);
+            }
         } else if (event.key === "Escape") {
             event.preventDefault();
-            setQuery(null);
+            event.stopPropagation();
+            event.nativeEvent.stopPropagation();
+            setFragment(null);
         }
     };
 
@@ -155,27 +167,29 @@ export function MentionAutocomplete({
                 onClick={detect}
                 onKeyUp={detect}
             />
-            {query !== null && options.length > 0 ? (
+            {fragment !== null && options.length > 0 ? (
                 <div
                     data-test="mention-autocomplete"
                     role="listbox"
                     className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
                 >
-                    {options.map((mentionable, index) => {
-                        const Icon =
-                            mentionable.type === "project" ? Folder : AtSign;
+                    {options.map((option, index) => {
+                        const Icon = OPTION_ICONS[option.refType];
+                        const isHandle = option.refType === "user" || option.refType === "project";
 
                         return (
                             <button
-                                key={`${mentionable.type}-${mentionable.handle}`}
+                                key={`${option.refType}-${option.refId}`}
                                 type="button"
                                 role="option"
                                 aria-selected={index === activeIndex}
                                 data-test="mention-option"
-                                data-handle={mentionable.handle}
+                                data-ref-type={option.refType}
+                                data-ref-id={option.refId}
+                                {...(isHandle ? { "data-handle": option.refId } : {})}
                                 onMouseDown={(event) => {
                                     event.preventDefault();
-                                    insert(mentionable.handle);
+                                    insert(option);
                                 }}
                                 className={cn(
                                     "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent",
@@ -187,10 +201,10 @@ export function MentionAutocomplete({
                                     aria-hidden
                                 />
                                 <span className="font-mono text-xs">
-                                    @{mentionable.handle}
+                                    {option.label}
                                 </span>
                                 <span className="truncate text-xs text-muted-foreground">
-                                    {mentionable.name}
+                                    {option.sublabel}
                                 </span>
                             </button>
                         );

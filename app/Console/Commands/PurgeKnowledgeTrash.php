@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\Mentions\SyncMentions;
 use App\Models\KnowledgePage;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -49,8 +50,11 @@ class PurgeKnowledgeTrash extends Command
 
         // Force delete each page.
         // Children are orphaned via nullOnDelete FK; versions cascade via FK.
+        // The mention rows are polymorphic: no FK follows the page, they
+        // are dropped first, whatever workspace the page belongs to.
         $deleted = 0;
         $query->cursor()->each(function (KnowledgePage $page) use (&$deleted): void {
+            SyncMentions::forget($page);
             $page->forceDelete();
             $deleted++;
         });

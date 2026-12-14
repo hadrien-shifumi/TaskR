@@ -9,6 +9,7 @@ use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\Membership;
 use App\Models\ProjectMember;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -110,7 +111,7 @@ class KnowledgeReferencesSearchTest extends TestCase
             ->assertOk()
             ->assertJsonCount(3);
 
-        $titles = collect($response->json())->pluck('title')->sort()->values()->all();
+        $titles = collect(asArray($response->json()))->pluck('title')->sort()->values()->all();
         $this->assertSame(['Guide alpha', 'Guide beta', 'Transverse doc'], $titles);
 
         // A member without a team row sees only the transverse pages.

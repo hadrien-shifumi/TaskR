@@ -4,6 +4,7 @@ namespace App\Actions\Knowledge;
 
 use App\Actions\Audit\RecordActivity;
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
+use App\Actions\Mentions\SyncMentions;
 use App\Enums\AuditEventType;
 use App\Jobs\VectorizeKnowledgePage;
 use App\Models\KnowledgePage;
@@ -93,6 +94,13 @@ class RestoreKnowledgePageVersion
                     'after' => Str::limit($page->body, 2000),
                 ],
             ]);
+
+            // The restored body carries its own mentions: when it differs
+            // from the current one, they replace the current rows, under
+            // the name of whoever restored the version.
+            if ($page->body !== $before['body']) {
+                SyncMentions::run($page, $user);
+            }
 
             // Re-vectorize for semantic search.
             VectorizeKnowledgePage::dispatch($page);

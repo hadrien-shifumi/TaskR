@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { MarkdownView } from '@/components/ui/markdown-view';
-import { Textarea } from '@/components/ui/textarea';
+import { MentionAutocomplete } from '@/components/mention-autocomplete';
 import { useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,8 +14,9 @@ type DescriptionSectionProps = {
 };
 
 /**
- * Maquette issue-description: rendered markdown, inline edition (textarea,
- * save/cancel, "edited by" meta) and a markdown preview toggle.
+ * Maquette issue-description: rendered markdown, inline edition (reference
+ * autocomplete editor, save/cancel, "edited by" meta) and a markdown
+ * preview toggle.
  */
 export function DescriptionSection({ issue, canContribute }: DescriptionSectionProps) {
     const { auth } = usePage<{ auth: { user: { id: number; name: string } | null } }>().props;
@@ -80,11 +81,11 @@ export function DescriptionSection({ issue, canContribute }: DescriptionSectionP
                             )}
                         </div>
                     ) : (
-                        <Textarea
+                        <MentionAutocomplete
                             data-test="description-edit-body"
                             className="min-h-[170px]"
                             value={descriptionForm.data.description}
-                            onChange={(e) => descriptionForm.setData('description', e.target.value)}
+                            onChange={(description) => descriptionForm.setData('description', description)}
                             aria-invalid={descriptionForm.errors.description ? true : undefined}
                         />
                     )}

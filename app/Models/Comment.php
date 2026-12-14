@@ -5,7 +5,7 @@ namespace App\Models;
 use Database\Factories\CommentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Comment extends BaseModel
 {
@@ -31,12 +31,12 @@ class Comment extends BaseModel
     }
 
     /**
-     * Mention rows synced from the body by SyncCommentMentions.
+     * Mention rows synced from the body by SyncMentions.
      *
-     * @return HasMany<CommentMention, $this>
+     * @return MorphMany<Mention, $this>
      */
-    public function mentions(): HasMany
+    public function mentions(): MorphMany
     {
-        return $this->hasMany(CommentMention::class);
+        return $this->morphMany(Mention::class, 'mentionable');
     }
 }

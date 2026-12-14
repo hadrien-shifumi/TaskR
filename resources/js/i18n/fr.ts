@@ -187,14 +187,20 @@ const fr: typeof en = {
 
     mentions: {
         title: "Mentions",
-        subtitle: "Les commentaires où vous avez été @mentionné, dans cet espace.",
+        subtitle:
+            "Là où vous avez été @mentionné dans cet espace : commentaires, tickets et pages de la base de connaissance.",
         empty: "Aucune mention pour le moment.",
         emptyHint:
-            "Quand quelqu'un vous @mentionne dans un commentaire, elle apparaît ici.",
+            "Quand quelqu'un vous @mentionne dans un commentaire, un ticket ou une page, elle apparaît ici.",
         markRead: "Marquer comme lue",
         markAllRead: "Tout marquer comme lu",
         unread: "Non lue",
-        mentionedYou: "vous a mentionné sur",
+        // Ce qui sépare l'auteur du titre de la source, selon la source.
+        in: {
+            comment: "vous a mentionné dans un commentaire sur",
+            issue: "vous a mentionné dans le ticket",
+            knowledge_page: "vous a mentionné dans la page",
+        },
         time: {
             justNow: "à l'instant",
             minAgo: "il y a {{count}} min",

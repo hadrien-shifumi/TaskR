@@ -189,13 +189,19 @@ const en = {
 
     mentions: {
         title: "Mentions",
-        subtitle: "Comments where you were @mentioned, in this workspace.",
+        subtitle: "Where you were @mentioned in this workspace: comments, tickets and knowledge pages.",
         empty: "No mention yet.",
-        emptyHint: "When someone @mentions you in a comment, it will appear here.",
+        emptyHint:
+            "When someone @mentions you in a comment, a ticket or a page, it will appear here.",
         markRead: "Mark as read",
         markAllRead: "Mark all as read",
         unread: "Unread",
-        mentionedYou: "mentioned you on",
+        // What sits between the author and the source title, per source.
+        in: {
+            comment: "mentioned you in a comment on",
+            issue: "mentioned you in the ticket",
+            knowledge_page: "mentioned you in the page",
+        },
         time: {
             justNow: "just now",
             minAgo: "{{count}} min ago",

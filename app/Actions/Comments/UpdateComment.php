@@ -3,7 +3,7 @@
 namespace App\Actions\Comments;
 
 use App\Actions\Audit\RecordActivity;
-use App\Actions\Mentions\SyncCommentMentions;
+use App\Actions\Mentions\SyncMentions;
 use App\Enums\AuditEventType;
 use App\Models\Comment;
 use App\Models\Issue;
@@ -54,7 +54,11 @@ class UpdateComment
 
         $comment = $comment->refresh();
 
-        SyncCommentMentions::run($comment);
+        // An unchanged body rewrites nothing: the read state of the
+        // mentions survives a no-op edit. A changed one replaces them.
+        if ($comment->body !== $beforeBody) {
+            SyncMentions::run($comment, $user);
+        }
 
         // A no-op edit (same body) journals nothing. The edit itself is
         // journalled without the body: it lives with the comment.

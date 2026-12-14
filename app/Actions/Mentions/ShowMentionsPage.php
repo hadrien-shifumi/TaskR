@@ -3,10 +3,14 @@
 namespace App\Actions\Mentions;
 
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
-use App\Models\CommentMention;
+use App\Models\Comment;
+use App\Models\Issue;
+use App\Models\KnowledgePage;
+use App\Models\Mention;
 use App\Models\User;
 use App\Presenters\Mentions\MentionPresenter;
 use App\Responders\Mentions\MentionsPageResponder;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
 use Lorisleiva\Actions\Concerns\AsController;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,15 +27,23 @@ class ShowMentionsPage
 
     /**
      * Mentions of the account: unread first, then the most recently read
-     * ones, within the account's reachable perimeter.
+     * ones, within the account's reachable perimeter — every source
+     * included, each loaded with what its row displays.
      *
      * @return array{mentions: list<array<string, mixed>>, unreadCount: int}
      */
     public function handle(User $user): array
     {
-        $mentions = CommentMention::query()
+        $mentions = Mention::query()
             ->forAccount($user)
-            ->with('comment.author', 'comment.issue')
+            ->with([
+                'author',
+                'mentionable' => fn (MorphTo $mentionable) => $mentionable->morphWith([
+                    Comment::class => ['author', 'issue'],
+                    Issue::class => ['creator'],
+                    KnowledgePage::class => ['lastEditor'],
+                ]),
+            ])
             ->orderByRaw('(read_at is null) desc')
             ->orderByDesc('created_at')
             ->limit(50)
@@ -39,9 +51,11 @@ class ShowMentionsPage
 
         return [
             'mentions' => $mentions
-                ->map(fn (CommentMention $mention) => MentionPresenter::detail($mention))
+                ->map(fn (Mention $mention) => MentionPresenter::detail($mention))
+                ->whereNotNull()
+                ->values()
                 ->all(),
-            'unreadCount' => CommentMention::query()
+            'unreadCount' => Mention::query()
                 ->forAccount($user)
                 ->whereNull('read_at')
                 ->count(),

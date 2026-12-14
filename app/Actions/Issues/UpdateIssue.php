@@ -4,6 +4,7 @@ namespace App\Actions\Issues;
 
 use App\Actions\Audit\RecordActivity;
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
+use App\Actions\Mentions\SyncMentions;
 use App\Enums\AuditEventType;
 use App\Enums\Priority;
 use App\Models\Issue;
@@ -66,6 +67,13 @@ class UpdateIssue
         ]);
 
         $this->recordUpdate($issue, $before, $user);
+
+        // The mentions live in the description: an edit that leaves it
+        // untouched rewrites nothing, and the read state survives. A
+        // changed description replaces them, under the editor's name.
+        if (($issue->description ?? null) !== $before['description']) {
+            SyncMentions::run($issue, $user);
+        }
 
         return $issue->refresh();
     }

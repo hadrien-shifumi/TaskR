@@ -4,6 +4,7 @@ namespace App\Actions\Issues;
 
 use App\Actions\Audit\RecordActivity;
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
+use App\Actions\Mentions\SyncMentions;
 use App\Enums\AuditEventType;
 use App\Enums\Priority;
 use App\Models\Issue;
@@ -115,6 +116,8 @@ class CreateIssue
         $issue = $issue->refresh();
 
         $this->recordCreation($issue, $user);
+
+        SyncMentions::run($issue, $user);
 
         return $issue;
     }

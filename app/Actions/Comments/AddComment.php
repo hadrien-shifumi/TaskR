@@ -4,7 +4,7 @@ namespace App\Actions\Comments;
 
 use App\Actions\Audit\RecordActivity;
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
-use App\Actions\Mentions\SyncCommentMentions;
+use App\Actions\Mentions\SyncMentions;
 use App\Enums\AuditEventType;
 use App\Models\Comment;
 use App\Models\Issue;
@@ -47,7 +47,7 @@ class AddComment
             'body' => $body,
         ]);
 
-        SyncCommentMentions::run($comment);
+        SyncMentions::run($comment, $author);
 
         // A comment is not an audit subject: the journal targets the parent
         // issue and only records that a comment was added. The body is not

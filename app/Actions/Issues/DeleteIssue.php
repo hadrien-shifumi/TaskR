@@ -4,6 +4,7 @@ namespace App\Actions\Issues;
 
 use App\Actions\Audit\RecordActivity;
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
+use App\Actions\Mentions\SyncMentions;
 use App\Enums\AuditEventType;
 use App\Models\Issue;
 use App\Models\User;
@@ -54,6 +55,10 @@ class DeleteIssue
             'assignees' => $issue->assignees()->pluck('users.id')->sort()->values()->all(),
             'parent_id' => $issue->parent_id,
         ]);
+
+        // The mention rows are polymorphic: no foreign key follows the
+        // issue, so its own rows and its comments' go first.
+        SyncMentions::forget($issue);
 
         $issue->delete();
 

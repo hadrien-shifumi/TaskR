@@ -2,7 +2,10 @@
 
 namespace App\Presenters\Mentions;
 
-use App\Models\CommentMention;
+use App\Models\Comment;
+use App\Models\Issue;
+use App\Models\KnowledgePage;
+use App\Models\Mention;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
@@ -14,26 +17,59 @@ class MentionPresenter
 {
     /**
      * Row of the mentions page: who mentioned the account, on which
-     * issue, with a one-line preview of the comment.
+     * source, with a one-line preview of its text. The source is named
+     * by its alias — comment, issue, knowledge_page — and by its title:
+     * the issue of a comment, the issue itself, or the page.
      *
-     * @return array{id: string, type: string, commentId: string, authorName: string, issueId: string, issueTitle: string, excerpt: string, readAt: string|null, createdAt: string|null}
+     * Null when the source vanished between its listing and this
+     * presentation: a destroyed or trashed source has no row to show.
+     *
+     * @return array{id: string, type: string, sourceType: string, sourceId: string, sourceTitle: string, authorName: string, excerpt: string, readAt: string|null, createdAt: string|null}|null
      */
-    public static function detail(CommentMention $mention): array
+    public static function detail(Mention $mention): ?array
     {
-        $comment = $mention->comment;
-        $issue = $comment->issue;
+        $source = $mention->source();
+
+        if ($source === null) {
+            return null;
+        }
+
+        // The issue of a comment, the issue itself, or the page.
+        [$title, $body] = match (true) {
+            $source instanceof Comment => [$source->issue->title, $source->body],
+            $source instanceof Issue => [$source->title, $source->description ?? ''],
+            default => [$source->title, $source->body],
+        };
 
         return [
             'id' => $mention->id,
             'type' => $mention->type->value,
-            'commentId' => $comment->id,
-            'authorName' => $comment->author->name ?? 'Unknown',
-            'issueId' => $issue->id,
-            'issueTitle' => $issue->title,
-            'excerpt' => self::excerpt($comment->body),
+            'sourceType' => $source->getMorphClass(),
+            'sourceId' => $source->getKey(),
+            'sourceTitle' => $title,
+            // The `??` reads its left side like isset(): an author that is
+            // missing altogether reads as unknown, without a warning.
+            'authorName' => self::authorOf($mention, $source)->name ?? 'Unknown',
+            'excerpt' => self::excerpt($body),
             'readAt' => $mention->read_at?->toISOString(),
             'createdAt' => $mention->created_at?->toISOString(),
         ];
+    }
+
+    /**
+     * Who wrote the mention: the author the row remembers — the editor
+     * of the last save —, or, for a row without one, the author of the
+     * source itself. Neither may exist: an issue created by nobody.
+     */
+    private static function authorOf(Mention $mention, Comment|Issue|KnowledgePage $source): ?User
+    {
+        $sourceAuthor = match (true) {
+            $source instanceof Comment => $source->author,
+            $source instanceof Issue => $source->creator,
+            default => $source->lastEditor,
+        };
+
+        return $mention->author ?? $sourceAuthor;
     }
 
     /**
@@ -70,11 +106,18 @@ class MentionPresenter
     }
 
     /**
-     * One-line preview of a markdown comment body.
+     * One-line preview of a markdown text.
+     *
+     * A link reads as its label: the destination is plumbing, and a
+     * taskr:// reference URI must never surface. One written bare, as
+     * plain text, is dropped altogether.
      */
     private static function excerpt(string $body): string
     {
-        $text = (string) preg_replace('/[#*_`>~\[\]!]/u', '', $body);
+        $text = (string) preg_replace('/!?\[((?:\\\\.|[^\]\\\\])*)\]\([^)\s]*(?:\s+"[^"]*")?\)/', '$1', $body);
+        $text = str_replace('\\]', ']', $text);
+        $text = (string) preg_replace('~\S*taskr://\S*~i', '', $text);
+        $text = (string) preg_replace('/[#*_`>~\[\]!]/u', '', $text);
         $text = (string) preg_replace('/\s+/u', ' ', trim($text));
 
         return Str::limit($text, 140);

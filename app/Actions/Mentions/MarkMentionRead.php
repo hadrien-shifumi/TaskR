@@ -3,7 +3,9 @@
 namespace App\Actions\Mentions;
 
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
-use App\Models\CommentMention;
+use App\Models\Comment;
+use App\Models\Issue;
+use App\Models\Mention;
 use App\Models\User;
 use App\Responders\Mentions\MentionRedirectResponder;
 use App\Support\WorkspaceContext;
@@ -22,7 +24,7 @@ class MarkMentionRead
         return $this->currentUserCanUseWorkspace();
     }
 
-    public function asController(ActionRequest $request, CommentMention $mention, MentionRedirectResponder $responder): RedirectResponse
+    public function asController(ActionRequest $request, Mention $mention, MentionRedirectResponder $responder): RedirectResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
@@ -30,11 +32,23 @@ class MarkMentionRead
         // Anti-probing: a mention of another account fails exactly like
         // a non-existent one.
         if ($mention->user_id !== $user->getKey()) {
-            throw (new ModelNotFoundException)->setModel(CommentMention::class, [$mention->getKey()]);
+            throw (new ModelNotFoundException)->setModel(Mention::class, [$mention->getKey()]);
         }
 
-        // A shrunken roster must fail like the issue never existed.
-        app(WorkspaceContext::class)->abortUnlessIssueAccessible($user, $mention->comment->issue);
+        // Same refusal, same answer, for a source the account cannot open
+        // any more: destroyed, a shrunken roster, a page in the trash, a
+        // transverse page for a guest. A trashed page already answers
+        // null: its soft-delete scope rides the morph relation.
+        $source = $mention->source()
+            ?? throw (new ModelNotFoundException)->setModel(Mention::class, [$mention->getKey()]);
+
+        $context = app(WorkspaceContext::class);
+
+        if ($source instanceof Comment || $source instanceof Issue) {
+            $context->abortUnlessIssueAccessible($user, $source instanceof Comment ? $source->issue : $source);
+        } else {
+            $context->abortUnlessKnowledgePageAccessible($user, $source);
+        }
 
         if ($mention->read_at === null) {
             $mention->update(['read_at' => now()]);

@@ -3,6 +3,7 @@
 namespace App\Actions\Comments;
 
 use App\Actions\Audit\RecordActivity;
+use App\Actions\Mentions\SyncMentions;
 use App\Enums\AuditEventType;
 use App\Models\Comment;
 use App\Models\Issue;
@@ -48,6 +49,10 @@ class DeleteComment
         // nulls it on delete. The event stays readable through its issue and
         // this loss inventory — the only remaining trace of the body.
         RecordActivity::run(AuditEventType::CommentDeleted, $issue, $user, $snapshot, $comment->id);
+
+        // The mention rows are polymorphic: no foreign key follows the
+        // comment, so they go first.
+        SyncMentions::forget($comment);
 
         $comment->delete();
 

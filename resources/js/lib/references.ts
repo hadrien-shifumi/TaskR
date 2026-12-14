@@ -12,9 +12,79 @@ import type { Mentionable } from "@/types"
 
 export type TaskrReferenceType = "user" | "project" | "issue" | "knowledge"
 
+/** The characters that open the inline reference autocomplete. */
+export type ReferenceTrigger = "@" | "#" | "_"
+
+/** Active autocomplete fragment right before the caret. */
+export type ActiveReferenceFragment = {
+  start: number
+  trigger: ReferenceTrigger
+  query: string
+}
+
 export type TaskrReference = {
   type: TaskrReferenceType
   id: string
+}
+
+/**
+ * A fragment opens at the start of the text or right after anything that is
+ * neither a word character nor a trigger — a space, a newline, `(` — so
+ * `foo@bar`, `snake_case` and `abc#123` never open the menu. Word characters
+ * are unicode-aware: `café@bar` and `été_2026` stay closed. The query
+ * accepts spaces and accents (multi-word titles, `@José`) up to a bound of
+ * 60 characters, past which nothing is searched; a leading space right after
+ * the trigger (`# `, `@ `, `_ `) closes immediately so markdown headings and
+ * standalone punctuation stay untouched.
+ */
+const PREFIX_CLASS = "\\p{L}\\p{N}@#_"
+const QUERY_CLASS = "\\p{L}\\p{N}_ -"
+const QUERY_BOUND = "{0,60}"
+const FRAGMENT_PATTERNS: Record<ReferenceTrigger, RegExp> = {
+  "@": new RegExp(`(^|[^${PREFIX_CLASS}])@([${QUERY_CLASS}]${QUERY_BOUND})$`, "u"),
+  "#": new RegExp(`(^|[^${PREFIX_CLASS}])#([\\p{L}\\p{N}_'’ -]${QUERY_BOUND})$`, "u"),
+  _: new RegExp(`(^|[^${PREFIX_CLASS}])_([\\p{L}\\p{N}_'’ -]${QUERY_BOUND})$`, "u"),
+}
+const REFERENCE_TRIGGERS: ReferenceTrigger[] = ["@", "#", "_"]
+
+/**
+ * Detects an open `@`, `#`, or `_` reference fragment ending at `caret` in
+ * `text`, or returns null when no valid fragment is active.
+ */
+export function detectReferenceFragment(
+  text: string,
+  caret: number,
+): ActiveReferenceFragment | null {
+  const before = text.slice(0, caret)
+
+  // Without the multiline flag "$" also matches right before a final
+  // newline, which would re-open the menu after a line break — reject
+  // that up front instead of fighting the anchor.
+  if (before.endsWith("\n")) {
+    return null
+  }
+
+  for (const trigger of REFERENCE_TRIGGERS) {
+    const match = before.match(FRAGMENT_PATTERNS[trigger])
+
+    if (match !== null) {
+      const query = match[2]
+
+      // A space right after the trigger (`# `, `@ `, `_ `) ends the fragment
+      // immediately: headings (`# Titre`) and loose punctuation stay plain.
+      if (query.startsWith(" ")) {
+        return null
+      }
+
+      return {
+        start: caret - query.length - trigger.length,
+        trigger,
+        query,
+      }
+    }
+  }
+
+  return null
 }
 
 /** A handle: lowercase letters/digits, then letters/digits/dashes/underscores, 2–32 chars. */

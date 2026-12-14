@@ -4,6 +4,7 @@ namespace App\Actions\Knowledge;
 
 use App\Actions\Audit\RecordActivity;
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
+use App\Actions\Mentions\SyncMentions;
 use App\Enums\AuditEventType;
 use App\Jobs\VectorizeKnowledgePage;
 use App\Models\KnowledgePage;
@@ -118,6 +119,8 @@ class CreateKnowledgePage
                 'title' => ['before' => null, 'after' => $page->title],
                 'body' => ['before' => null, 'after' => Str::limit($page->body, 2000)],
             ]);
+
+            SyncMentions::run($page, $editor);
 
             return $page;
         });

@@ -6,7 +6,7 @@ use App\Actions\Auth\RegisterUser;
 use App\Actions\TimeTracking\ShowActiveTimers;
 use App\Enums\WorkspaceRole;
 use App\Models\ActiveTimer;
-use App\Models\CommentMention;
+use App\Models\Mention;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
@@ -97,9 +97,10 @@ class HandleInertiaRequests
                 : [],
             // Lazy: counted when the response renders, so comment mutations
             // that redirect never pay for the query. Scoped to the current
-            // workspace and to the account's reachable perimeter.
+            // workspace and to the account's reachable perimeter — every
+            // source included: a comment, an issue description or a page.
             'unreadMentions' => fn (): int => $user !== null && $workspace !== null
-                ? CommentMention::query()
+                ? Mention::query()
                     ->forAccount($user)
                     ->whereNull('read_at')
                     ->count()

@@ -1,12 +1,17 @@
 <?php
 
+use App\Actions\Comments\AddComment;
 use App\Actions\Issues\CreateIssue;
-use App\Models\CommentMention;
+use App\Actions\Knowledge\CreateKnowledgePage;
+use App\Models\Comment;
+use App\Models\Issue;
 use App\Models\Membership;
+use App\Models\Mention;
 use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
+use Illuminate\Support\Facades\Queue;
 
 /**
  * A second full member of the workspace, the one being mentioned. They
@@ -46,9 +51,9 @@ function seedMentionIssue(Workspace $workspace, User $author, string $title = 'P
     ])->id;
 }
 
-it('test_mention_autocomplete_inserts_handle_in_comment_editor', function () {
+it('test_textarea_autocomplete_inserts_user_reference_by_surname_search', function () {
     [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
-    $member = addMentionedMember($workspace);
+    $member = addMentionedMember($workspace, 'Bob Martin');
     $issueId = seedMentionIssue($workspace, $owner);
     $this->actingAs($owner);
 
@@ -57,14 +62,15 @@ it('test_mention_autocomplete_inserts_handle_in_comment_editor', function () {
     // The comments accordion folds by default: open it to reach the box.
     $page->click('[data-test="comments-accordion-trigger"]');
 
-    // Typing "@" opens the autocomplete of the workspace members.
-    $page->fill('[data-test="comment-body"]', '@');
-    $page->assertVisible('[data-test="mention-autocomplete"]');
-    $page->assertPresent('[data-test="mention-option"][data-handle="'.$member->handle.'"]');
+    // The surname alone finds the member: any word of the name matches.
+    $page->fill('[data-test="comment-body"]', '@Mar');
+    $page->assertVisible('[data-test="mention-option"][data-ref-type="user"][data-ref-id="'.$member->handle.'"]');
 
-    $page->click('[data-test="mention-option"][data-handle="'.$member->handle.'"]');
+    // Picking the option writes the unified taskr:// reference followed by
+    // a space, and the menu stays closed — the caret sits right after.
+    $page->click('[data-test="mention-option"][data-ref-type="user"][data-ref-id="'.$member->handle.'"]');
 
-    $page->assertValue('[data-test="comment-body"]', '@'.$member->handle.' ')
+    $page->assertValue('[data-test="comment-body"]', '[@Bob Martin](taskr://user/'.$member->handle.') ')
         ->assertNotPresent('[data-test="mention-autocomplete"]');
 
     $page->assertNoSmoke();
@@ -116,14 +122,19 @@ it('test_posting_comment_creates_comment_mention', function () {
     $page->assertSee('peux-tu relire ?');
 
     app(WorkspaceContext::class)->set($workspace);
-    $mention = CommentMention::query()
+    $mention = Mention::query()
         ->where('user_id', $member->id)
         ->firstOrFail();
 
+    // A polymorphic row: the comment is addressed by its alias and its id.
     expect($mention->workspace_id)->toBe($workspace->id)
         ->and($mention->read_at)->toBeNull()
-        ->and($mention->comment->issue_id)->toBe($issueId)
-        ->and($mention->comment->author_id)->toBe($owner->id);
+        ->and($mention->mentionable_type)->toBe('comment');
+
+    $comment = Comment::query()->findOrFail($mention->mentionable_id);
+
+    expect($comment->issue_id)->toBe($issueId)
+        ->and($comment->author_id)->toBe($owner->id);
 
     $page->assertNoSmoke();
 });
@@ -210,7 +221,7 @@ it('test_mark_mention_read_and_read_all', function () {
         ->assertCount('[data-test="mention-unread-badge"]', 1);
 
     app(WorkspaceContext::class)->set($workspace);
-    expect(CommentMention::query()->where('user_id', $member->id)->whereNull('read_at')->count())->toBe(1);
+    expect(Mention::query()->where('user_id', $member->id)->whereNull('read_at')->count())->toBe(1);
 
     // Read all clears the remaining unread mention and the sidebar badge.
     $page->click('[data-test="mentions-read-all"]')
@@ -221,7 +232,7 @@ it('test_mark_mention_read_and_read_all', function () {
         ->assertNotPresent('[data-test="mentions-badge"]');
 
     app(WorkspaceContext::class)->set($workspace);
-    expect(CommentMention::query()->where('user_id', $member->id)->whereNull('read_at')->count())->toBe(0);
+    expect(Mention::query()->where('user_id', $member->id)->whereNull('read_at')->count())->toBe(0);
 
     $page->assertNoSmoke();
 });
@@ -244,8 +255,50 @@ it('test_unknown_handle_creates_no_mention', function () {
     $page->assertSee('coucou');
 
     app(WorkspaceContext::class)->set($workspace);
-    expect(CommentMention::query()->count())->toBe(0)
+    expect(Mention::query()->count())->toBe(0)
         ->and($workspace->issues()->findOrFail($issueId)->comments()->count())->toBe(1);
+
+    $page->assertNoSmoke();
+});
+
+it('test_mentions_page_shows_every_source_and_opens_the_page_it_was_written_on', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    $member = addMentionedMember($workspace);
+
+    // A mention on each of the three sources, written by the owner: an
+    // issue description, a knowledge page and a comment.
+    app(WorkspaceContext::class)->set($workspace);
+    Queue::fake();
+    $issue = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => 'Page de profil',
+        'description' => '@'.$member->handle.' regarde le ticket.',
+    ], $owner);
+    $charte = CreateKnowledgePage::run($workspace, $owner, [
+        'title' => 'Charte graphique',
+        'body' => '@'.$member->handle.' lis la page.',
+        'project_id' => $project->id,
+    ]);
+    AddComment::run($issue, $owner, '@'.$member->handle.' relis le commentaire.');
+
+    $this->actingAs($member);
+    $page = visit('/mentions');
+
+    // One row per source, each carrying where the mention was written.
+    $page->assertCount('[data-test="mention-row"][data-source="comment"]', 1)
+        ->assertCount('[data-test="mention-row"][data-source="issue"]', 1)
+        ->assertCount('[data-test="mention-row"][data-source="knowledge_page"]', 1)
+        ->assertCount('[data-test="mention-source-icon"]', 3)
+        ->assertSee('Charte graphique')
+        ->assertSee('regarde le ticket.')
+        ->assertSee('relis le commentaire.')
+        ->assertSee('lis la page.');
+
+    // Opening a row marks it read server-side and lands on its source.
+    $page->click('[data-test="mention-row"][data-source="knowledge_page"]')
+        ->waitForEvent('networkidle');
+
+    $page->assertPathIs('/knowledge/'.$charte->id);
 
     $page->assertNoSmoke();
 });

@@ -2,6 +2,7 @@
 
 use App\Actions\Issues\CreateIssue;
 use App\Models\Workspace;
+use Pest\Browser\Api\PendingAwaitablePage;
 
 /**
  * A Crockford-valid ULID used as a knowledge-page identifier: the renderer
@@ -27,7 +28,7 @@ function seedReferenceIssue(Workspace $workspace, string $projectId): string
  * once the comment thread has re-rendered. `$marker` is a word of the body
  * used to await the round-trip.
  *
- * @param  array<int, mixed>  $page
+ * @param  PendingAwaitablePage  $page
  */
 function postReferenceComment($page, string $body, string $marker): mixed
 {
