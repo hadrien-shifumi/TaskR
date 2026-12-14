@@ -393,7 +393,6 @@ const fr: typeof en = {
         saveWeek: "Enregistrer la semaine",
         nothingToSave: "Remplissez au moins une cellule pour enregistrer.",
         gridTitle: "Grille de la semaine",
-        gridHint: "Les heures déjà déclarées sont en lecture seule ici — modifiez-les depuis la liste ci-dessous.",
         notePlaceholder: "Note (commune à la ligne)…",
         hoursPlaceholder: "0",
         lineTotal: "Total de la ligne",
@@ -414,7 +413,6 @@ const fr: typeof en = {
         note: "Note",
         today: "Aujourd'hui",
         projectTitle: "Temps d'équipe — {{project}}",
-        projectSubtitle: "Les heures saisies par votre équipe sur le projet",
         projectLabel: "Projet",
         collaboratorLabel: "Collaborateur",
         allCollaborators: "Tout le monde",
@@ -485,8 +483,6 @@ const fr: typeof en = {
         archiveCompletedConfirm: "Archiver",
         archiveCompletedCancel: "Annuler",
         headTitle: "Kanban — {{name}}",
-        intro:
-            "Les colonnes suivent les statuts de l'espace, dans leur ordre. Glissez une carte pour changer son statut — les transitions sont toujours libres.",
         moveRefused: "Le déplacement a été refusé.",
         addInColumn: "Ajouter un ticket dans {{name}}",
         moveTo: "Déplacer vers",
@@ -596,7 +592,6 @@ const fr: typeof en = {
 
     home: {
         title: "Accueil",
-        subtitle: "Vue de l'espace de travail",
         newIssue: "Nouveau ticket",
         stats: {
             openIssues: "Tickets ouverts",

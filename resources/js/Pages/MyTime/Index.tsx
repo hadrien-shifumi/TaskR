@@ -156,8 +156,7 @@ export default function Index() {
             <FlashBanner />
 
             <section className="grid gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm text-muted-foreground">{t('myTime.gridHint')}</p>
+                <div className="flex flex-wrap items-center justify-end gap-2">
                     <div className="flex items-center gap-2">
                         <Button variant="outline" size="sm" data-test="add-line" onClick={() => setAddOpen(true)}>
                             <Plus aria-hidden />

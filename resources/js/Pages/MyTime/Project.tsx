@@ -83,7 +83,6 @@ export default function Project() {
     return (
         <AppLayout
             title={t('myTime.projectTitle', { project: project.name })}
-            subtitle={t('myTime.projectSubtitle')}
             actions={
                 <WeekNavigator weekStart={weekStart} weekEnd={weekEnd} atCurrent={atCurrent} atOldest={atOldest} onGo={(week) => go(week)} />
             }

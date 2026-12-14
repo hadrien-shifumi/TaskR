@@ -392,7 +392,6 @@ const en = {
         saveWeek: "Save the week",
         nothingToSave: "Fill at least one cell to save.",
         gridTitle: "Weekly grid",
-        gridHint: "Hours already logged are read-only here — edit them from the list below.",
         notePlaceholder: "Note (shared by the line)…",
         hoursPlaceholder: "0",
         lineTotal: "Line total",
@@ -413,7 +412,6 @@ const en = {
         note: "Note",
         today: "Today",
         projectTitle: "Team time — {{project}}",
-        projectSubtitle: "The hours your team logged on the project",
         projectLabel: "Project",
         collaboratorLabel: "Collaborator",
         allCollaborators: "Everyone",
@@ -483,8 +481,6 @@ const en = {
         archiveCompletedConfirm: "Archive",
         archiveCompletedCancel: "Cancel",
         headTitle: "Board — {{name}}",
-        intro:
-            "Columns follow the workspace statuses, in their order. Drag a card to change its status — transitions are always free.",
         moveRefused: "The move was refused.",
         addInColumn: "Add an issue in {{name}}",
         moveTo: "Move to",
@@ -593,7 +589,6 @@ const en = {
 
     home: {
         title: "Home",
-        subtitle: "Workspace overview",
         newIssue: "New issue",
         stats: {
             openIssues: "Open issues",

@@ -95,7 +95,6 @@ export default function Home() {
     return (
         <AppLayout
             title={t('home.title')}
-            subtitle={t('home.subtitle')}
             actions={
                 projects.length > 0 ? (
                     <Button size="sm" variant="outline" onClick={() => setCreating(true)}>

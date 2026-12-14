@@ -628,10 +628,6 @@ export default function Board() {
         >
             <Head title={t('projectBoard.headTitle', { name: project.name })} />
 
-            <p className="mb-4 text-sm text-muted-foreground">
-                {t('projectBoard.intro')}
-            </p>
-
             <FlashBanner />
 
             <FilterBar
