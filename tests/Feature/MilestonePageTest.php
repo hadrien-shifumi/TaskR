@@ -99,7 +99,7 @@ class MilestonePageTest extends TestCase
             ->get(route('projects.milestones', $project))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Milestones')
+                ->component('Projects/Milestones/milestones-page')
                 ->where('project.id', $project->id)
                 ->has('milestones', 2)
                 ->where('milestones.0.id', $child->id)

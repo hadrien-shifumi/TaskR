@@ -150,7 +150,7 @@ class ProjectMemberActivityTest extends TestCase
             ->get(route('projects.memberActivity', ['project' => $project->id, 'member' => $member->id]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/MemberActivity')
+                ->component('Projects/MemberActivity/member-activity-page')
                 ->where('member.id', $member->id)
                 ->where('member.name', $member->name)
                 ->has('assignedIssues', 2)
@@ -189,7 +189,7 @@ class ProjectMemberActivityTest extends TestCase
             ->get(route('projects.memberActivity', ['project' => $project->id, 'member' => $member->id]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/MemberActivity')
+                ->component('Projects/MemberActivity/member-activity-page')
                 ->has('events', 2)
                 ->where('events.0.type', 'comment.created')
                 ->where('events.0.actor.id', $member->id)
@@ -217,7 +217,7 @@ class ProjectMemberActivityTest extends TestCase
                 ->get(route('projects.memberActivity', ['project' => $project->id, 'member' => $member->id, 'page' => $rawPage]))
                 ->assertOk()
                 ->assertInertia(fn (AssertableInertia $page) => $page
-                    ->component('Projects/MemberActivity')
+                    ->component('Projects/MemberActivity/member-activity-page')
                     ->has('events', 1)
                     ->where('pagination.currentPage', 1));
         }

@@ -13,6 +13,6 @@ class MilestoneListPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Projects/Milestones', $data)->toResponse($request);
+        return Inertia::render('Projects/Milestones/milestones-page', $data)->toResponse($request);
     }
 }

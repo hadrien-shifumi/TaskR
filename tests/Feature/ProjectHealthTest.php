@@ -586,7 +586,7 @@ class ProjectHealthTest extends TestCase
             ->get(route('projects.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Index')
+                ->component('Projects/Index/index-page')
                 ->has('projects.active', 2)
                 // Projects are ordered by name: "AAA Second project" comes first.
                 ->where('projects.active.0.name', 'AAA Second project')

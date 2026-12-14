@@ -13,6 +13,6 @@ class ProjectMemberActivityResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Projects/MemberActivity', $data)->toResponse($request);
+        return Inertia::render('Projects/MemberActivity/member-activity-page', $data)->toResponse($request);
     }
 }

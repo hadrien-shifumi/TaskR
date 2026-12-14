@@ -88,7 +88,7 @@ class ProjectTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Projects/Index')
+                    ->component('Projects/Index/index-page')
                     ->where('projects.active.0.id', $active->id)
                     ->where('projects.archived.0.id', $archived->id)
             );
@@ -111,7 +111,7 @@ class ProjectTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Projects/Index')
+                    ->component('Projects/Index/index-page')
                     ->where('projects.archived.0.id', $project->id)
                     ->where('projects.archived.0.archivedAt', $project->fresh()->archived_at->toISOString())
                     ->where('projects.archived.0.health.totalIssues', 2)

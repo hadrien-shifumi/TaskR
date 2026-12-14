@@ -1,25 +1,19 @@
 import { FlashBanner } from '@/components/flash-banner';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import AppLayout from '@/layouts/app-layout';
-import { Archive } from 'lucide-react';
-import { Head, usePage } from '@inertiajs/react';
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { DeleteProjectDialog } from '@/components/delete-project-dialog';
 import { ProjectFormDialog } from '@/components/project-form-dialog';
-import { ArchivedProjectsDialog } from './Index/components/archived-projects-dialog';
-import { ArchiveProjectDialog } from './Index/components/archive-project-dialog';
-import { ProjectTableRow } from './Index/components/project-table-row';
-import type { ProjectRow } from '@/types';
+import AppLayout from '@/layouts/app-layout';
+import { Head, usePage } from '@inertiajs/react';
+import { Archive } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ArchiveProjectDialog } from './components/archive-project-dialog';
+import { ArchivedProjectsDialog } from './components/archived-projects-dialog';
+import { IndexProjectsTable } from './components/index-projects-table';
+import type { PageProps, ProjectRow } from './index-types';
 
-type PageProps = {
-    projects: {
-        active: ProjectRow[];
-        archived: ProjectRow[];
-    };
-};
-
+/** Workspace projects: the active table plus the archived dialog reachable
+ *  from the pagebar. */
 export default function Index() {
     const { projects } = usePage<PageProps>().props;
     const { t } = useTranslation();
@@ -61,38 +55,12 @@ export default function Index() {
                 {t('projectsPage.intro')}
             </p>
 
-            <div className="overflow-hidden rounded-xl border bg-card">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="w-[34%]">{t('projectsPage.columnProject')}</TableHead>
-                            <TableHead>{t('projectsPage.columnHealth')}</TableHead>
-                            <TableHead className="w-[16%]">{t('projectsPage.columnCompleted')}</TableHead>
-                            <TableHead>{t('projectsPage.columnTargetDate')}</TableHead>
-                            <TableHead className="font-mono">{t('projectsPage.columnIssues')}</TableHead>
-                            <TableHead className="w-10" aria-label={t('common.actions')} />
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {projects.active.map((project) => (
-                            <ProjectTableRow
-                                key={project.id}
-                                project={project}
-                                onEdit={() => setEditing(project)}
-                                onArchive={() => setArchiving(project)}
-                                onDelete={() => setDeleting(project)}
-                            />
-                        ))}
-                        {projects.active.length === 0 ? (
-                            <TableRow>
-                                <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
-                                    {t('projectsPage.empty')}
-                                </TableCell>
-                            </TableRow>
-                        ) : null}
-                    </TableBody>
-                </Table>
-            </div>
+            <IndexProjectsTable
+                projects={projects.active}
+                onEdit={setEditing}
+                onArchive={setArchiving}
+                onDelete={setDeleting}
+            />
 
             <ArchivedProjectsDialog
                 open={showArchived}

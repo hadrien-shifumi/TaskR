@@ -1033,7 +1033,7 @@ class ProjectMemberTest extends TestCase
             ->get(route('projects.members.index', $project->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Projects/Members')
+                ->component('Projects/Members/members-page')
                 ->has('members', 2)
                 ->where('members.0.id', $owner->id)
                 ->where('members.0.role', 'owner')
