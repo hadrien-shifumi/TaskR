@@ -13,6 +13,6 @@ class ProjectArchivesResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Projects/Archives', $data)->toResponse($request);
+        return Inertia::render('Projects/Archives/archives-page', $data)->toResponse($request);
     }
 }

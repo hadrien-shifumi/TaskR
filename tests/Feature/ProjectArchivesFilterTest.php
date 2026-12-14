@@ -83,6 +83,7 @@ class ProjectArchivesFilterTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
+                    ->component('Projects/Archives/archives-page')
                     ->has('issues', 20)
                     ->where('pagination.currentPage', 1)
                     ->where('pagination.lastPage', 2)
