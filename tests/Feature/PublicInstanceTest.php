@@ -159,7 +159,7 @@ class PublicInstanceTest extends TestCase
             ->get('/')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/NoWorkspace')
+                ->component('Auth/NoWorkspace/no-workspace-page')
                 ->where('auth.canCreateWorkspace', true));
 
         $this->actingAs($user)
@@ -183,7 +183,7 @@ class PublicInstanceTest extends TestCase
         $this->get("/invitations/{$invitation->token}/accept")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/AcceptInvitation')
+                ->component('Auth/AcceptInvitation/accept-invitation-page')
                 ->where('invitation.registerUrl', null));
 
         // The bound sign-up does not exist here: both verbs hand over to the

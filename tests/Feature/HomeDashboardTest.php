@@ -89,7 +89,7 @@ class HomeDashboardTest extends TestCase
             ->get(route('home'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Home')
+                ->component('Home/home-page')
                 ->where('stats.loggedHoursThisWeek', $expected));
     }
 
@@ -109,7 +109,7 @@ class HomeDashboardTest extends TestCase
             ->get(route('home'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Home')
+                ->component('Home/home-page')
                 ->where('stats.totalIssues', 4)
                 ->where('stats.openIssues', 2)
                 ->where('stats.overdueIssues', 1));

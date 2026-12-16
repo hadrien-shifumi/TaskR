@@ -25,7 +25,7 @@ class PasswordResetTest extends TestCase
     {
         $this->get(route('password.request'))
             ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->component('Auth/ForgotPassword'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('Auth/ForgotPassword/forgot-password-page'));
     }
 
     public function test_forgot_password_sends_reset_link_for_known_email(): void
@@ -74,7 +74,7 @@ class PasswordResetTest extends TestCase
         $this->get(route('password.reset', ['token' => $token]).'?email='.$user->email)
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/ResetPassword')
+                ->component('Auth/ResetPassword/reset-password-page')
                 ->where('token', $token)
                 ->where('email', $user->email));
     }

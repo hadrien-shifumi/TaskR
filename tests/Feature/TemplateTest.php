@@ -147,7 +147,7 @@ class TemplateTest extends TestCase
             ->get('/settings/templates')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Settings/Templates')
+                ->component('Settings/Templates/templates-page')
                 ->has('templates', 2)
                 ->where('templates.0.name', 'Analyse fonctionnelle')
                 ->where('templates.1.name', 'Bug')

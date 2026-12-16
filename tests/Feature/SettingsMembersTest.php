@@ -83,7 +83,7 @@ class SettingsMembersTest extends TestCase
             ->get(route('settings.members'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Settings/Members')
+                ->component('Settings/Members/members-page')
                 ->has('members', 2)
                 ->where('members.0.id', $owner->id)
                 ->where('members.0.name', $owner->name)
@@ -130,7 +130,7 @@ class SettingsMembersTest extends TestCase
             ->get(route('settings.members'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Settings/Members')
+                ->component('Settings/Members/members-page')
                 ->has('members', 2));
     }
 

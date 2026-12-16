@@ -68,13 +68,13 @@ class ChatbotFeatureFlagTest extends TestCase
             ->get(route('chatbot.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Index'));
+                ->component('Chatbot/Index/index-page'));
 
         $this->actingAs($owner)
             ->get(route('chatbot.show', $thread))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Show'));
+                ->component('Chatbot/Show/show-page'));
     }
 
     public function test_the_chatbot_section_is_404_when_the_flag_is_off(): void
@@ -105,13 +105,13 @@ class ChatbotFeatureFlagTest extends TestCase
             ->get(route('chatbot.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Index'));
+                ->component('Chatbot/Index/index-page'));
 
         $this->actingAs($owner)
             ->get(route('chatbot.show', $thread))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Show'));
+                ->component('Chatbot/Show/show-page'));
     }
 
     public function test_the_feature_flag_travels_to_the_front_as_a_shared_prop(): void

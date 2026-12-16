@@ -188,7 +188,7 @@ class MentionPageTest extends TestCase
         $this->actingAs($alice)->withSession(['workspace_id' => $workspace->id])->get(route('mentions.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $props) => $props
-                ->component('Mentions/Index')
+                ->component('Mentions/Index/index-page')
                 ->has('mentions', 3)
                 ->where('unreadCount', 3)
                 ->where('mentions.0.type', 'user')

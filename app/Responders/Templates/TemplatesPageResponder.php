@@ -13,6 +13,6 @@ class TemplatesPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Settings/Templates', $data)->toResponse($request);
+        return Inertia::render('Settings/Templates/templates-page', $data)->toResponse($request);
     }
 }

@@ -21,7 +21,7 @@ import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MilestoneOption } from '@/types';
-import type { IssueDetail } from '../types';
+import type { IssueDetail } from '../show-types';
 
 type SetMilestoneDialogProps = {
     issue: IssueDetail;

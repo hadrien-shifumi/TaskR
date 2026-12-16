@@ -84,7 +84,7 @@ class HomeScopeTest extends TestCase
             ->get(route('home'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Home')
+                ->component('Home/home-page')
                 ->where('stats.totalIssues', 3)
                 ->where('stats.openIssues', 2)
                 ->where('stats.overdueIssues', 1));

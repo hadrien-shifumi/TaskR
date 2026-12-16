@@ -82,7 +82,7 @@ class AcceptInvitationEmailMismatchTest extends TestCase
             ->get(route('invitations.accept', $invitation->token))
             ->assertStatus(403)
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/InvitationEmailMismatch')
+                ->component('Auth/InvitationEmailMismatch/invitation-email-mismatch-page')
                 ->where('invitation.email', 'c***@example.com'));
 
         app(WorkspaceContext::class)->set($workspace);
@@ -132,7 +132,7 @@ class AcceptInvitationEmailMismatchTest extends TestCase
             ->get(route('invitations.accept', $invitation->token))
             ->assertStatus(403)
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/InvitationEmailMismatch')
+                ->component('Auth/InvitationEmailMismatch/invitation-email-mismatch-page')
                 ->where('invitation.email', 'c***@example.com'));
 
         app(WorkspaceContext::class)->set($workspace);
@@ -171,7 +171,7 @@ class AcceptInvitationEmailMismatchTest extends TestCase
         $this->get(route('invitations.accept', $invitation->token))
             ->assertStatus(403)
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/InvitationEmailMismatch')
+                ->component('Auth/InvitationEmailMismatch/invitation-email-mismatch-page')
                 ->where('invitation.email', 'c***@example.com'));
 
         app(WorkspaceContext::class)->set($workspace);

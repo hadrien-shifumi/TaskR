@@ -6,7 +6,7 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import { ChevronDown, ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CommentItem } from '../types';
+import type { CommentItem } from '../show-types';
 import { commentAnchorId } from './comment-anchor';
 import { timeAgo } from './format';
 import { SectionAccordion } from './section-accordion';

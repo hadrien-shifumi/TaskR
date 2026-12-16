@@ -13,6 +13,6 @@ class LoginPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Auth/Login', $data)->toResponse($request);
+        return Inertia::render('Auth/Login/login-page', $data)->toResponse($request);
     }
 }

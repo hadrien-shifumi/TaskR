@@ -1,11 +1,11 @@
 import { CopyIssueIdButton } from '@/Pages/Issues/Show/components/copy-issue-id-button';
-import { IssueDetail } from '@/Pages/Issues/Show/issue-detail';
+import { IssueDetail } from '@/Pages/Issues/Show/components/issue-detail';
 import type {
     ActivityEvent,
     CommentItem,
     IssueDetail as IssueDetailType,
     TimeEntry,
-} from '@/Pages/Issues/Show/types';
+} from '@/Pages/Issues/Show/show-types';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
 import { XIcon } from 'lucide-react';

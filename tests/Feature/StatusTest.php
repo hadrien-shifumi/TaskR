@@ -107,7 +107,7 @@ class StatusTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Settings/Statuses')
+                    ->component('Settings/Statuses/statuses-page')
                     ->has('statuses', 4)
                     ->where('statuses.0.category', 'backlog')
             );

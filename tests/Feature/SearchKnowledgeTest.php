@@ -220,7 +220,7 @@ class SearchKnowledgeTest extends TestCase
             ->get("/knowledge/{$pending->id}")
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->where('selected.title', 'En attente de vectorisation'));
     }
 
@@ -299,7 +299,7 @@ class SearchKnowledgeTest extends TestCase
             ->get('/knowledge/search?q=facturation')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->where('searchUnavailable', true)
                 ->where('query', 'facturation'));
     }
@@ -440,7 +440,7 @@ class SearchKnowledgeTest extends TestCase
             ->get('/knowledge/search?q=factures')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->where('query', 'factures')
                 ->where('searchMode', 'lexical')
                 ->where('searchUnavailable', true)

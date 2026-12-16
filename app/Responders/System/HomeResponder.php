@@ -13,6 +13,6 @@ class HomeResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Home', $data)->toResponse($request);
+        return Inertia::render('Home/home-page', $data)->toResponse($request);
     }
 }

@@ -220,7 +220,7 @@ class IssueDependencyPresenterTest extends TestCase
             ->get('/issues?blocked=1')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Index')
+                ->component('Issues/Index/index-page')
                 ->where('filters.blocked', '1')
                 ->has('issues', 1)
                 ->where('issues.0.title', 'A')

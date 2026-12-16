@@ -13,6 +13,6 @@ class NotificationSettingsPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Settings/Notifications', $data)->toResponse($request);
+        return Inertia::render('Settings/Notifications/notifications-page', $data)->toResponse($request);
     }
 }

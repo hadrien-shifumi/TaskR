@@ -63,7 +63,7 @@ class NotificationPreferencesTest extends TestCase
             ->get(route('settings.notifications'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Settings/Notifications')
+                ->component('Settings/Notifications/notifications-page')
                 ->where('preferences.enabled', false)
                 ->where('preferences.frequency', 'daily')
                 ->where('preferences.upcomingThresholdDays', 7)

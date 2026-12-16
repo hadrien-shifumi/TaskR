@@ -13,6 +13,6 @@ class ResetPasswordPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Auth/ResetPassword', $data)->toResponse($request);
+        return Inertia::render('Auth/ResetPassword/reset-password-page', $data)->toResponse($request);
     }
 }

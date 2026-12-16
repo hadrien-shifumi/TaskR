@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { IssueDetail } from '../types';
+import type { IssueDetail } from '../show-types';
 
 type SetDependenciesDialogProps = {
     issue: IssueDetail;

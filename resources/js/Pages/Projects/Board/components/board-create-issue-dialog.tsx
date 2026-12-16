@@ -19,7 +19,7 @@ import { lazy, Suspense } from "react";
 import { router, useForm } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
 import type { LabelRef, MilestoneOption, UserRef } from "@/types";
-import type { TemplateOption } from "@/Pages/Issues/Index/types";
+import type { TemplateOption } from "@/Pages/Issues/Index/index-types";
 
 type ProjectOption = { id: string; name: string };
 type StatusOption = { id: string; name: string; category: string };

@@ -13,6 +13,6 @@ class IssuesPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Issues/Index', $data)->toResponse($request);
+        return Inertia::render('Issues/Index/index-page', $data)->toResponse($request);
     }
 }

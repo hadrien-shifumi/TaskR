@@ -13,6 +13,6 @@ class ForgotPasswordPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Auth/ForgotPassword', $data)->toResponse($request);
+        return Inertia::render('Auth/ForgotPassword/forgot-password-page', $data)->toResponse($request);
     }
 }

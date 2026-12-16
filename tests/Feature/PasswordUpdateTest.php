@@ -28,7 +28,7 @@ class PasswordUpdateTest extends TestCase
         $this->actingAs($user)
             ->get(route('settings.account'))
             ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->component('Settings/Account'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('Settings/Account/account-page'));
     }
 
     public function test_guests_are_redirected_to_login_from_the_account_page(): void

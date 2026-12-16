@@ -1,4 +1,4 @@
-import type { ActivityEvent } from '@/Pages/Issues/Show/types';
+import type { ActivityEvent } from '@/Pages/Issues/Show/show-types';
 
 /** A workspace member offered in the actor filter. */
 export interface Actor {

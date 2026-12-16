@@ -44,7 +44,7 @@ class CommentMentionTest extends TestCase
     private function partialMentionables(): array
     {
         return [
-            'X-Inertia-Partial-Component' => 'Home',
+            'X-Inertia-Partial-Component' => 'Home/home-page',
             'X-Inertia-Partial-Data' => 'mentionables',
         ];
     }
@@ -278,7 +278,7 @@ class CommentMentionTest extends TestCase
             ->get(route('mentions.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Mentions/Index')
+                ->component('Mentions/Index/index-page')
                 ->has('mentions', 3)
                 ->where('unreadCount', 2)
                 ->where('mentions.0.type', 'user')

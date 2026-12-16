@@ -200,7 +200,7 @@ class GuestInvitationTest extends TestCase
         $this->get(route('invitations.accept', $invitation->token))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/AcceptInvitation')
+                ->component('Auth/AcceptInvitation/accept-invitation-page')
                 ->where('invitation.role', 'guest'));
 
         // Login with the acceptance URL as return target.
@@ -236,7 +236,7 @@ class GuestInvitationTest extends TestCase
         $this->get(route('invitations.accept', $invitation->token))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/AcceptInvitation')
+                ->component('Auth/AcceptInvitation/accept-invitation-page')
                 ->where('invitation.role', 'guest')
                 ->where('invitation.projects.0.name', 'Alpha')
                 ->where('invitation.projects.0.role', 'member')

@@ -53,7 +53,7 @@ class MentionablesHandleTest extends TestCase
     private function partialMentionables(): array
     {
         return [
-            'X-Inertia-Partial-Component' => 'Home',
+            'X-Inertia-Partial-Component' => 'Home/home-page',
             'X-Inertia-Partial-Data' => 'mentionables',
         ];
     }

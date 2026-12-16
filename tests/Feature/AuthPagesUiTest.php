@@ -32,7 +32,7 @@ class AuthPagesUiTest extends TestCase
             ])
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/Login')
+                ->component('Auth/Login/login-page')
                 ->where('flash.status', __('flash.password.reset_done')));
     }
 

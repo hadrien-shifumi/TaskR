@@ -352,7 +352,7 @@ class KnowledgePageTest extends TestCase
             ->get('/knowledge')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->has('pages', 2)
                 ->where('projectFilter', null));
 
@@ -361,7 +361,7 @@ class KnowledgePageTest extends TestCase
             ->get('/knowledge/'.$root->id)
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->where('selected.body', 'Vocabulaire du domaine.')
                 ->where('projectFilter', 'transverse')
                 ->has('pages', 1));

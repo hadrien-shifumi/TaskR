@@ -42,7 +42,7 @@ class ExportUiTest extends TestCase
 
         // The page is client-rendered (no SSR): the export hooks live in the
         // built Issues/Index bundle, so assert them on the compiled source.
-        $source = file_get_contents(resource_path('js/Pages/Issues/Index.tsx'));
+        $source = file_get_contents(resource_path('js/Pages/Issues/Index/index-page.tsx'));
 
         $this->assertStringContainsString('data-test="issues-export"', $source);
         $this->assertStringContainsString('data-test="issues-export-csv"', $source);
@@ -74,7 +74,7 @@ class ExportUiTest extends TestCase
         // client-side from the column counts, which must therefore be exact.
         $this->actingAs($owner)
             ->get('/issues?view=kanban', [
-                'X-Inertia-Partial-Component' => 'Issues/Index',
+                'X-Inertia-Partial-Component' => 'Issues/Index/index-page',
                 'X-Inertia-Partial-Data' => 'projectBoards',
             ])
             ->assertOk()
@@ -140,7 +140,7 @@ class ExportUiTest extends TestCase
         [$owner, $workspace, $project] = $this->setupWorkspace();
 
         // Client-rendered page: assert the export hooks on the source.
-        $source = file_get_contents(resource_path('js/Pages/Knowledge/Index.tsx'));
+        $source = file_get_contents(resource_path('js/Pages/Knowledge/Index/index-page.tsx'));
 
         $this->assertStringContainsString('data-test="knowledge-export-pdf"', $source);
         $this->assertStringContainsString('data-test="export-error"', $source);

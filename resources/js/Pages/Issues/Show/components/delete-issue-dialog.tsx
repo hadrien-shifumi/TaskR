@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { router } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
-import type { IssueDetail } from '../types';
+import type { IssueDetail } from '../show-types';
 import { formatHours } from './format';
 
 type DeleteIssueDialogProps = {

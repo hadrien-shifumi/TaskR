@@ -247,7 +247,7 @@ class IssueAutoCompletionToggleTest extends TestCase
 
         // Kanban strip surface: the parent sits in the done column.
         $this->actingAs($owner)->get(route('issues.index', ['view' => 'kanban']), [
-            'X-Inertia-Partial-Component' => 'Issues/Index',
+            'X-Inertia-Partial-Component' => 'Issues/Index/index-page',
             'X-Inertia-Partial-Data' => 'projectBoards',
         ])
             ->assertOk()

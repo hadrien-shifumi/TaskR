@@ -16,6 +16,6 @@ class NoWorkspacePageResponder
      */
     public function toResponse(Request $request): Response
     {
-        return Inertia::render('Auth/NoWorkspace')->toResponse($request);
+        return Inertia::render('Auth/NoWorkspace/no-workspace-page')->toResponse($request);
     }
 }

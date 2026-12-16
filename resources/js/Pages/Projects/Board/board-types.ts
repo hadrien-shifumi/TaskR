@@ -1,6 +1,6 @@
 import type { LabelRef, MilestoneOption, TimerState, UserRef } from '@/types';
 import type { DescendantsSummary, HealthData } from '@/types';
-import type { TemplateOption } from '@/Pages/Issues/Index/types';
+import type { TemplateOption } from '@/Pages/Issues/Index/index-types';
 import type { IssueDetailPayload } from './components/board-issue-detail-dialog';
 
 /** One issue card of a board column. */

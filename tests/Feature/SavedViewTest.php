@@ -347,7 +347,8 @@ class SavedViewTest extends TestCase
         // The issues page is client-rendered: the selector hooks are
         // asserted on the page and component sources, per the export
         // dialog convention.
-        $page = file_get_contents(resource_path('js/Pages/Issues/Index.tsx'));
+        $page = file_get_contents(resource_path('js/Pages/Issues/Index/index-page.tsx'))
+            .file_get_contents(resource_path('js/Pages/Issues/Index/components/index-filter-bar.tsx'));
         $picker = file_get_contents(resource_path('js/Pages/Issues/Index/components/saved-views-picker.tsx'));
 
         // The page wires the picker into the filter bar and feeds it the prop.

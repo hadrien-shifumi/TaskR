@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { ActivityEvent, CommentItem } from '../types';
+import type { ActivityEvent, CommentItem } from '../show-types';
 import { ActivityEventRow } from './activity-event-row';
 import { SectionAccordion } from './section-accordion';
 import { SectionHead } from './section-head';

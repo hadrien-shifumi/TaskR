@@ -1,6 +1,6 @@
 import { Card, CardContent } from '@/components/ui/card';
 import { ActivitySection } from '@/Pages/Issues/Show/components/activity-section';
-import type { ActivityEvent } from '@/Pages/Issues/Show/types';
+import type { ActivityEvent } from '@/Pages/Issues/Show/show-types';
 
 type ActivityEventsCardProps = {
     events: ActivityEvent[];

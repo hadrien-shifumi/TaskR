@@ -505,7 +505,8 @@ class IssueTest extends TestCase
 
         // The page is client-rendered (no SSR): the filter hooks live in the
         // built Issues/Index bundle, so assert them on the compiled source.
-        $pageSource = file_get_contents(resource_path('js/Pages/Issues/Index.tsx'));
+        $pageSource = file_get_contents(resource_path('js/Pages/Issues/Index/index-page.tsx'))
+            .file_get_contents(resource_path('js/Pages/Issues/Index/components/index-filter-bar.tsx'));
 
         $this->assertStringContainsString('testId="filter-select-status"', $pageSource);
         $this->assertStringContainsString('testId="filter-labels"', $pageSource);
@@ -727,12 +728,15 @@ class IssueTest extends TestCase
 
         // The page is client-rendered (no SSR): the sortable headers live in
         // the SortableHead component, the pagination bar in the page source.
-        $pageSource = file_get_contents(resource_path('js/Pages/Issues/Index.tsx'));
+        $pageSource = file_get_contents(resource_path('js/Pages/Issues/Index/index-page.tsx'))
+            .file_get_contents(resource_path('js/Pages/Issues/Index/components/index-list-view.tsx'))
+            .file_get_contents(resource_path('js/Pages/Issues/Index/components/index-pagination.tsx'));
         $sortableHeadSource = file_get_contents(resource_path('js/Pages/Issues/Index/components/sortable-head.tsx'));
+        $listViewSource = file_get_contents(resource_path('js/Pages/Issues/Index/components/index-list-view.tsx'));
 
         $this->assertStringContainsString('data-test={`sort-${sortKey.replace', $sortableHeadSource);
         foreach (['project', 'status', 'priority', 'due_date'] as $sortKey) {
-            $this->assertStringContainsString("sortKey=\"{$sortKey}\"", $pageSource);
+            $this->assertStringContainsString("sortKey=\"{$sortKey}\"", $listViewSource);
         }
         $this->assertStringContainsString('data-test="issues-pagination"', $pageSource);
         $this->assertStringContainsString('data-test="issues-pagination-counter"', $pageSource);
@@ -742,7 +746,7 @@ class IssueTest extends TestCase
             ->get('/issues?sort=priority&dir=asc&page=2')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Index')
+                ->component('Issues/Index/index-page')
                 ->has('issues', 2)
                 ->where('issues.0.title', 'Faible')
                 ->where('issues.1.title', 'Urgent')

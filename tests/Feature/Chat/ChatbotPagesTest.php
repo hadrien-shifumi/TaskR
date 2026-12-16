@@ -62,7 +62,7 @@ class ChatbotPagesTest extends TestCase
             ->get(route('chatbot.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Index')
+                ->component('Chatbot/Index/index-page')
                 ->where('threads.0.id', $thread->id)
                 ->where('threads.0.title', $thread->title)
                 ->has('threads.0.createdAt')
@@ -84,7 +84,7 @@ class ChatbotPagesTest extends TestCase
             ->get(route('chatbot.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Index')
+                ->component('Chatbot/Index/index-page')
                 ->where('threads.0.id', $newer->id)
                 ->where('threads.1.id', $older->id));
     }
@@ -106,7 +106,7 @@ class ChatbotPagesTest extends TestCase
             ->get(route('chatbot.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Index')
+                ->component('Chatbot/Index/index-page')
                 ->where('threads.0.id', $mine->id)
                 ->has('threads', 1));
     }
@@ -124,7 +124,7 @@ class ChatbotPagesTest extends TestCase
             ->get(route('chatbot.show', $thread))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Show')
+                ->component('Chatbot/Show/show-page')
                 ->where('thread.id', $thread->id)
                 ->where('thread.title', $thread->title)
                 ->where('messages.0.role', 'user')
@@ -153,7 +153,7 @@ class ChatbotPagesTest extends TestCase
             ->get(route('chatbot.show', $thread))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Show')
+                ->component('Chatbot/Show/show-page')
                 ->where('messages.0.role', 'user')
                 ->where('messages.1.role', 'assistant')
                 ->where('messages.1.status', 'pending')
@@ -193,7 +193,7 @@ class ChatbotPagesTest extends TestCase
             ->get(route('chatbot.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Index')
+                ->component('Chatbot/Index/index-page')
                 ->where('chatEnabled', false));
 
         $thread = ChatThread::factory()->for($workspace)->for($owner, 'user')->create();
@@ -202,7 +202,7 @@ class ChatbotPagesTest extends TestCase
             ->get(route('chatbot.show', $thread))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Show')
+                ->component('Chatbot/Show/show-page')
                 ->where('chatEnabled', false));
     }
 
@@ -224,7 +224,7 @@ class ChatbotPagesTest extends TestCase
             ->get(route('chatbot.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Index')
+                ->component('Chatbot/Index/index-page')
                 ->where('chatEnabled', true)
                 // The key never appears in any payload — not even a hint
                 // of it, only the enabled flag travels.
@@ -238,7 +238,7 @@ class ChatbotPagesTest extends TestCase
             ->get(route('chatbot.show', $thread))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Chatbot/Show')
+                ->component('Chatbot/Show/show-page')
                 ->where('chatEnabled', true)
                 ->missing('apiKey')
                 ->missing('chatApiKey'));

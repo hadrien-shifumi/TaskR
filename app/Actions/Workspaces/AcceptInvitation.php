@@ -148,7 +148,7 @@ class AcceptInvitation
             // landing page then offers the sign-up bound to this invitation
             // (address imposed). A public instance keeps its ordinary flow
             // through the login page's sign-up tab.
-            return Inertia::render('Auth/AcceptInvitation', [
+            return Inertia::render('Auth/AcceptInvitation/accept-invitation-page', [
                 'invitation' => [
                     'workspaceName' => $workspace->name,
                     'inviterName' => $owner->name ?? $workspace->name,
@@ -168,7 +168,7 @@ class AcceptInvitation
         } catch (InvitationEmailMismatchException) {
             // Explicit refusal page: the invited address is shown masked,
             // nothing was created and the workspace stays closed.
-            return Inertia::render('Auth/InvitationEmailMismatch', [
+            return Inertia::render('Auth/InvitationEmailMismatch/invitation-email-mismatch-page', [
                 'invitation' => [
                     'email' => EmailMask::mask($invitation->email),
                 ],

@@ -13,7 +13,7 @@ class KnowledgePageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Knowledge/Index', $data)->toResponse($request);
+        return Inertia::render('Knowledge/Index/index-page', $data)->toResponse($request);
     }
 
     /**
@@ -21,7 +21,7 @@ class KnowledgePageResponder
      */
     public function create(Request $request, array $data): Response
     {
-        return Inertia::render('Knowledge/Create', $data)->toResponse($request);
+        return Inertia::render('Knowledge/Create/create-page', $data)->toResponse($request);
     }
 
     /**
@@ -29,7 +29,7 @@ class KnowledgePageResponder
      */
     public function trash(Request $request, array $data): Response
     {
-        return Inertia::render('Knowledge/Trash', $data)->toResponse($request);
+        return Inertia::render('Knowledge/Trash/trash-page', $data)->toResponse($request);
     }
 
     /**
@@ -37,6 +37,6 @@ class KnowledgePageResponder
      */
     public function versions(Request $request, array $data): Response
     {
-        return Inertia::render('Knowledge/Versions', $data)->toResponse($request);
+        return Inertia::render('Knowledge/Versions/versions-page', $data)->toResponse($request);
     }
 }

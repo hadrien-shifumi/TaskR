@@ -60,7 +60,7 @@ class KnowledgeBreadcrumbTest extends TestCase
             ->get(route('knowledge.show', $page->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $assert) => $assert
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->where('selected.id', $page->id)
                 ->has('selected.parentChain', 2)
                 ->where('selected.parentChain.0.id', $grandParent->id)
@@ -82,7 +82,7 @@ class KnowledgeBreadcrumbTest extends TestCase
             ->get(route('knowledge.show', $page->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $assert) => $assert
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->has('selected.parentChain', 0));
     }
 
@@ -111,7 +111,7 @@ class KnowledgeBreadcrumbTest extends TestCase
             ->get(route('knowledge.show', $page->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $assert) => $assert
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->where('selected.parentId', null)
                 ->has('selected.parentChain', 0));
     }
@@ -134,7 +134,7 @@ class KnowledgeBreadcrumbTest extends TestCase
             ->get(route('knowledge.show', $page->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $assert) => $assert
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->where('selected.projectId', null)
                 ->has('selected.parentChain', 1)
                 ->where('selected.parentChain.0.id', $root->id)

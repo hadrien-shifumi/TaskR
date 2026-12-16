@@ -13,6 +13,6 @@ class RegisterPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Auth/Register', $data)->toResponse($request);
+        return Inertia::render('Auth/Register/register-page', $data)->toResponse($request);
     }
 }

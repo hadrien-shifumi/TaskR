@@ -69,12 +69,12 @@ class IssueDependencyPageTest extends TestCase
 
         $this->actingAs($owner)
             ->get("/issues/{$a->id}", [
-                'X-Inertia-Partial-Component' => 'Issues/Show',
+                'X-Inertia-Partial-Component' => 'Issues/Show/show-page',
                 'X-Inertia-Partial-Data' => 'issue,dependencyCandidates',
             ])
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Show')
+                ->component('Issues/Show/show-page')
                 ->has('issue.blockedBy', 2)
                 ->has('issue.blocks', 0)
                 ->where('issue.blockedBy.0.statusName', 'In Progress')
@@ -140,7 +140,7 @@ class IssueDependencyPageTest extends TestCase
 
         $this->actingAs($guest)
             ->get("/issues/{$x->id}", [
-                'X-Inertia-Partial-Component' => 'Issues/Show',
+                'X-Inertia-Partial-Component' => 'Issues/Show/show-page',
                 'X-Inertia-Partial-Data' => 'dependencyCandidates',
             ])
             ->assertOk()

@@ -13,6 +13,6 @@ class MembersPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Settings/Members', $data)->toResponse($request);
+        return Inertia::render('Settings/Members/members-page', $data)->toResponse($request);
     }
 }

@@ -13,6 +13,6 @@ class MyTimePageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('MyTime/Index', $data)->toResponse($request);
+        return Inertia::render('MyTime/Index/index-page', $data)->toResponse($request);
     }
 }

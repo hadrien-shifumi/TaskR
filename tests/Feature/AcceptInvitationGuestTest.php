@@ -49,7 +49,7 @@ class AcceptInvitationGuestTest extends TestCase
         $this->get("/invitations/{$invitation->token}/accept")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/AcceptInvitation')
+                ->component('Auth/AcceptInvitation/accept-invitation-page')
                 ->where('invitation.workspaceName', 'Studio Nova')
                 ->where('invitation.inviterName', 'Camille Riva')
                 ->where('invitation.email', 'guest@example.com')

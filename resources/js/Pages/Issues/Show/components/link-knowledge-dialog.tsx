@@ -16,7 +16,7 @@ import { router } from '@inertiajs/react';
 import { Globe } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { IssueDetail } from '../types';
+import type { IssueDetail } from '../show-types';
 
 type ProjectOption = { id: string; name: string };
 

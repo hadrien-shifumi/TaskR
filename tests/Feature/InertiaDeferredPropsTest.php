@@ -63,11 +63,11 @@ class InertiaDeferredPropsTest extends TestCase
             ->get('/issues')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Index')
+                ->component('Issues/Index/index-page')
                 ->missing('mentionables'));
 
         $this->actingAs($owner)
-            ->get('/issues', $this->partial('Issues/Index', ['mentionables']))
+            ->get('/issues', $this->partial('Issues/Index/index-page', ['mentionables']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('mentionables')
@@ -92,14 +92,14 @@ class InertiaDeferredPropsTest extends TestCase
             ->get("/issues/{$issue->id}")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Show')
+                ->component('Issues/Show/show-page')
                 ->has('issue')
                 ->missing('comments')
                 ->missing('activity')
                 ->missing('dependencyCandidates'));
 
         $this->actingAs($owner)
-            ->get("/issues/{$issue->id}", $this->partial('Issues/Show', ['comments', 'activity', 'dependencyCandidates']))
+            ->get("/issues/{$issue->id}", $this->partial('Issues/Show/show-page', ['comments', 'activity', 'dependencyCandidates']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('comments', 0)
@@ -123,13 +123,13 @@ class InertiaDeferredPropsTest extends TestCase
             ->get('/issues?view=kanban')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Index')
+                ->component('Issues/Index/index-page')
                 ->where('view', 'kanban')
                 ->has('statuses')
                 ->missing('projectBoards'));
 
         $this->actingAs($owner)
-            ->get('/issues?view=kanban', $this->partial('Issues/Index', ['projectBoards']))
+            ->get('/issues?view=kanban', $this->partial('Issues/Index/index-page', ['projectBoards']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('projectBoards', 1)

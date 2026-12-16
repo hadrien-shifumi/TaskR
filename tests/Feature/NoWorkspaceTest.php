@@ -29,7 +29,7 @@ class NoWorkspaceTest extends TestCase
             ->get('/')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/NoWorkspace')
+                ->component('Auth/NoWorkspace/no-workspace-page')
                 ->where('auth.user.email', $user->email)
                 ->where('auth.canCreateWorkspace', false));
     }
@@ -66,7 +66,7 @@ class NoWorkspaceTest extends TestCase
             ->get('/')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/NoWorkspace')
+                ->component('Auth/NoWorkspace/no-workspace-page')
                 ->where('auth.canCreateWorkspace', true));
 
         $this->actingAs($admin)
@@ -81,7 +81,7 @@ class NoWorkspaceTest extends TestCase
             ->get('/')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Home')
+                ->component('Home/home-page')
                 ->where('workspace.id', $workspace->id));
     }
 }

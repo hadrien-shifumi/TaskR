@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { CreateIssueDialog } from '@/components/create-issue-dialog';
 import { Button } from '@/components/ui/button';
 import type { LabelRef } from '@/types';
-import type { TemplateOption } from '@/Pages/Issues/Index/types';
+import type { TemplateOption } from '@/Pages/Issues/Index/index-types';
 
 const PROJECTS = [
     { id: '01J9X8K2M4N6Q8R0T2V4X6Z8B0', name: 'Website redesign' },

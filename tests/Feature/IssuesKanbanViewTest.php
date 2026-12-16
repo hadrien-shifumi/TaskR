@@ -51,7 +51,7 @@ class IssuesKanbanViewTest extends TestCase
     private function partial(array $only = ['projectBoards', 'view', 'filters']): array
     {
         return [
-            'X-Inertia-Partial-Component' => 'Issues/Index',
+            'X-Inertia-Partial-Component' => 'Issues/Index/index-page',
             'X-Inertia-Partial-Data' => implode(',', $only),
         ];
     }
@@ -70,7 +70,7 @@ class IssuesKanbanViewTest extends TestCase
             ->get('/issues')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Index')
+                ->component('Issues/Index/index-page')
                 ->where('view', 'list')
                 ->has('issues', 1)
                 ->where('issues.0.title', 'Une issue')
@@ -96,7 +96,7 @@ class IssuesKanbanViewTest extends TestCase
             ->get('/issues?view=kanban', $this->partial())
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Index')
+                ->component('Issues/Index/index-page')
                 ->where('view', 'kanban')
                 ->has('projectBoards', 1)
                 ->where('projectBoards.0.project.id', $project->id)
@@ -445,7 +445,7 @@ class IssuesKanbanViewTest extends TestCase
             ->get('/issues?view=kanban&page=2&sort=priority&dir=asc', $this->partial())
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Index')
+                ->component('Issues/Index/index-page')
                 ->missing('issues')
                 ->missing('page')
                 ->missing('perPage')

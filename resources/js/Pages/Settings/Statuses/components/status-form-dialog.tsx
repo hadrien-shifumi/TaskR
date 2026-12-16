@@ -11,7 +11,7 @@ import {
 import { useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { StatusRow } from '../types';
+import type { StatusRow } from '../statuses-types';
 
 const CATEGORIES = ['backlog', 'in_progress', 'done', 'cancelled'];
 

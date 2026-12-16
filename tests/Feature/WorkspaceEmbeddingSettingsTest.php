@@ -84,7 +84,7 @@ class WorkspaceEmbeddingSettingsTest extends TestCase
 
         $response->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Settings/Embeddings')
+                ->component('Settings/Embeddings/embeddings-page')
                 ->where('settings.baseUrl', self::PROBE_HOST)
                 ->where('settings.model', 'mistral-embed')
                 ->where('settings.chatModel', 'mistral-large-latest')

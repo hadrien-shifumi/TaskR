@@ -13,6 +13,6 @@ class MilestoneShowPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Milestones/Show', $data)->toResponse($request);
+        return Inertia::render('Milestones/Show/show-page', $data)->toResponse($request);
     }
 }

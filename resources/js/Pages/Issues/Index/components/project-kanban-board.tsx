@@ -16,7 +16,7 @@ import { memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatShortDate } from '@/lib/format-date';
 import { CascadeMoveDialog, pendingDescendantsCount } from '@/components/cascade-move-dialog';
-import type { KanbanIssue, ProjectBoard } from '../types';
+import type { KanbanIssue, ProjectBoard } from '../index-types';
 
 type ProjectKanbanBoardProps = {
     board: ProjectBoard;

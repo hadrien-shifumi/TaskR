@@ -56,7 +56,7 @@ class MyTimePageTest extends TestCase
             ->get(route('my-time.show'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Index')
+                ->component('MyTime/Index/index-page')
                 ->where('weekStart', '2026-11-02')
                 ->where('weekEnd', '2026-11-08')
                 ->where('weekTotal', 2.5)
@@ -76,7 +76,7 @@ class MyTimePageTest extends TestCase
             ->get(route('my-time.show', ['week' => '2026-09-07']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Index')
+                ->component('MyTime/Index/index-page')
                 ->where('weekStart', '2026-09-07')
                 ->where('weekEnd', '2026-09-13')
                 ->where('weekTotal', 1.5)
@@ -92,7 +92,7 @@ class MyTimePageTest extends TestCase
             ->get(route('my-time.show', ['week' => 'not-a-date']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Index')
+                ->component('MyTime/Index/index-page')
                 ->where('weekStart', '2026-11-02')
                 ->where('weekEnd', '2026-11-08')
                 ->where('weekTotal', 2.5)
@@ -108,7 +108,7 @@ class MyTimePageTest extends TestCase
             ->get(route('my-time.show', ['week' => '2026-11-09']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Index')
+                ->component('MyTime/Index/index-page')
                 ->where('weekStart', '2026-11-02')
                 ->where('warning', __('flash.time_entry.week_clamped')));
     }
@@ -122,7 +122,7 @@ class MyTimePageTest extends TestCase
             ->get(route('my-time.show', ['week' => '2026-08-31']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Index')
+                ->component('MyTime/Index/index-page')
                 ->where('weekStart', '2026-11-02')
                 ->where('warning', __('flash.time_entry.week_clamped')));
     }
@@ -142,7 +142,7 @@ class MyTimePageTest extends TestCase
             ->get(route('my-time.show'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Index')
+                ->component('MyTime/Index/index-page')
                 ->where('weekStart', '2026-11-02')
                 ->where('weekTotal', fn (int|float $total) => (float) $total === 0.0)
                 ->where('grid', [])

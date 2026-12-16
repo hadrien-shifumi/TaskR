@@ -24,7 +24,7 @@ class WorkspaceGeneralSettingsTest extends TestCase
             ->get(route('settings.general'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Settings/General')
+                ->component('Settings/General/general-page')
                 ->where('parentsAsContainers', false));
     }
 

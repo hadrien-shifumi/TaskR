@@ -58,7 +58,7 @@ class CommentTest extends TestCase
     private function partialComments(): array
     {
         return [
-            'X-Inertia-Partial-Component' => 'Issues/Show',
+            'X-Inertia-Partial-Component' => 'Issues/Show/show-page',
             'X-Inertia-Partial-Data' => 'comments',
         ];
     }

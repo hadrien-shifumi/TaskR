@@ -12,7 +12,7 @@ import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ParentAutocomplete, type ParentSearchResult } from '@/components/parent-autocomplete';
-import type { IssueDetail } from '../types';
+import type { IssueDetail } from '../show-types';
 
 type SetParentDialogProps = {
     issue: IssueDetail;

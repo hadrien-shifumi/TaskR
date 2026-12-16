@@ -42,7 +42,7 @@ class KnowledgeCreatePageTest extends TestCase
             ->get(route('knowledge.create'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Knowledge/Create')
+                ->component('Knowledge/Create/create-page')
                 ->has('projects')
             );
     }

@@ -13,6 +13,6 @@ class TokensPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Settings/Tokens', $data)->toResponse($request);
+        return Inertia::render('Settings/Tokens/tokens-page', $data)->toResponse($request);
     }
 }

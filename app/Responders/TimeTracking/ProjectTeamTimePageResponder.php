@@ -13,6 +13,6 @@ class ProjectTeamTimePageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('MyTime/Project', $data)->toResponse($request);
+        return Inertia::render('MyTime/Project/project-page', $data)->toResponse($request);
     }
 }

@@ -15,6 +15,6 @@ class GeneralSettingsPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Settings/General', $data)->toResponse($request);
+        return Inertia::render('Settings/General/general-page', $data)->toResponse($request);
     }
 }

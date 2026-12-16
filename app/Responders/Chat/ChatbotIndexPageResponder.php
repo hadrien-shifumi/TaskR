@@ -13,6 +13,6 @@ class ChatbotIndexPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Chatbot/Index', $data)->toResponse($request);
+        return Inertia::render('Chatbot/Index/index-page', $data)->toResponse($request);
     }
 }

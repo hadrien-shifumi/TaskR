@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useForm } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
-import type { IssueDetail } from '../types';
+import type { IssueDetail } from '../show-types';
 
 type EditDatesDialogProps = {
     issue: IssueDetail;

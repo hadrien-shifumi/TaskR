@@ -42,7 +42,7 @@ class KnowledgeRoutesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 // Page component created in T14 — skip file existence check.
-                ->component('Knowledge/Trash', false)
+                ->component('Knowledge/Trash/trash-page', false)
                 ->has('trashedPages')
                 ->has('pages')
                 ->has('projects'));
@@ -78,7 +78,7 @@ class KnowledgeRoutesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 // Page component created in T14 — skip file existence check.
-                ->component('Knowledge/Trash', false)
+                ->component('Knowledge/Trash/trash-page', false)
                 ->has('trashedPages', 1)
                 ->where('trashedPages.0.id', $trashed->id)
                 ->where('trashedPages.0.title', 'Trashed page'));
@@ -226,7 +226,7 @@ class KnowledgeRoutesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 // Page component created in T15 — skip file existence check.
-                ->component('Knowledge/Versions', false)
+                ->component('Knowledge/Versions/versions-page', false)
                 ->has('page')
                 ->has('versions')
                 ->has('pages')
@@ -252,7 +252,7 @@ class KnowledgeRoutesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 // Page component created in T15 — skip file existence check.
-                ->component('Knowledge/Versions', false)
+                ->component('Knowledge/Versions/versions-page', false)
                 ->has('versions', 2));
     }
 

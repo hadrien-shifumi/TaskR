@@ -163,7 +163,7 @@ class PrivateWorkspaceCreationTest extends TestCase
         [$owner, $workspace] = $this->ownerWithWorkspace();
 
         $this->actingAs($owner)->get('/')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Home')
+            ->component('Home/home-page')
             ->where('workspace.id', $workspace->id)
             ->where('workspace.role', 'owner'));
 

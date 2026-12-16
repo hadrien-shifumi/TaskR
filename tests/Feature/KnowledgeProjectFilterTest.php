@@ -56,7 +56,7 @@ class KnowledgeProjectFilterTest extends TestCase
             ->get(route('knowledge.index', ['project' => $projectA->id]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->has('pages', 1)
                 ->where('pages.0.title', 'Page Alpha')
                 ->where('projectFilter', $projectA->id));
@@ -70,7 +70,7 @@ class KnowledgeProjectFilterTest extends TestCase
             ->get(route('knowledge.index', ['project' => 'transverse']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->has('pages', 1)
                 ->where('pages.0.title', 'Page transverse')
                 ->where('projectFilter', 'transverse'));
@@ -86,7 +86,7 @@ class KnowledgeProjectFilterTest extends TestCase
             ->get(route('knowledge.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->has('pages', 3)
                 ->has('projects', 2)
                 ->where('projectFilter', null));
@@ -100,7 +100,7 @@ class KnowledgeProjectFilterTest extends TestCase
             ->get(route('knowledge.index', ['project' => '']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->has('pages', 3)
                 ->where('projectFilter', null));
     }
@@ -113,7 +113,7 @@ class KnowledgeProjectFilterTest extends TestCase
             ->get(route('knowledge.show', $pageA->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->where('projectFilter', $projectA->id)
                 ->has('pages', 1)
                 ->where('pages.0.title', 'Page Alpha')
@@ -128,7 +128,7 @@ class KnowledgeProjectFilterTest extends TestCase
             ->get(route('knowledge.show', $transverse->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->where('projectFilter', 'transverse')
                 ->has('pages', 1)
                 ->where('pages.0.title', 'Page transverse')
@@ -143,7 +143,7 @@ class KnowledgeProjectFilterTest extends TestCase
             ->get(route('knowledge.versions', $pageA->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Knowledge/Versions', false)
+                ->component('Knowledge/Versions/versions-page', false)
                 ->where('page.id', $pageA->id)
                 ->where('pages.0.title', 'Page Alpha')
                 ->has('pages', 1));
@@ -157,7 +157,7 @@ class KnowledgeProjectFilterTest extends TestCase
             ->get(route('knowledge.versions', $transverse->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Knowledge/Versions', false)
+                ->component('Knowledge/Versions/versions-page', false)
                 ->where('page.id', $transverse->id)
                 ->where('pages.0.title', 'Page transverse')
                 ->has('pages', 1));
@@ -207,7 +207,7 @@ class KnowledgeProjectFilterTest extends TestCase
             ->get(route('knowledge.show', ['page' => $pageB->id, 'project' => $projectA->id]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Knowledge/Index')
+                ->component('Knowledge/Index/index-page')
                 ->has('pages', 1)
                 ->where('pages.0.title', 'Page Alpha')
                 ->where('selected.title', 'Page Beta'));

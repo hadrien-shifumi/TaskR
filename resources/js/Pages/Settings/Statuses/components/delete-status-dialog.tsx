@@ -19,7 +19,7 @@ import {
 import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { StatusRow } from '../types';
+import type { StatusRow } from '../statuses-types';
 
 type DeleteStatusDialogProps = {
     /** Status being deleted, or null when the dialog is closed. */

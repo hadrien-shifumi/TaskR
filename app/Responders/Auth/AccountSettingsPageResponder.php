@@ -11,6 +11,6 @@ class AccountSettingsPageResponder
 {
     public function toResponse(Request $request, User $user): Response
     {
-        return Inertia::render('Settings/Account')->toResponse($request);
+        return Inertia::render('Settings/Account/account-page')->toResponse($request);
     }
 }

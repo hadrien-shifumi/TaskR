@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { GripVertical, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { StatusRow } from '../types';
+import type { StatusRow } from '../statuses-types';
 
 type StatusRowItemProps = {
     status: StatusRow;

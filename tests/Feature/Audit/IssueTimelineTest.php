@@ -51,7 +51,7 @@ class IssueTimelineTest extends TestCase
     private function partial(array $only): array
     {
         return [
-            'X-Inertia-Partial-Component' => 'Issues/Show',
+            'X-Inertia-Partial-Component' => 'Issues/Show/show-page',
             'X-Inertia-Partial-Data' => implode(',', $only),
         ];
     }
@@ -110,7 +110,7 @@ class IssueTimelineTest extends TestCase
             ->get(route('issues.show', $issue->id), $this->partial(['activity', 'issue']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Show')
+                ->component('Issues/Show/show-page')
                 // Descending: the latest journalled event comes first, the
                 // setup's issue.created is last.
                 ->has('activity', 4)

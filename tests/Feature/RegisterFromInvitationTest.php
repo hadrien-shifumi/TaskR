@@ -75,7 +75,7 @@ class RegisterFromInvitationTest extends TestCase
         $this->get("/invitations/{$invitation->token}/accept")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/AcceptInvitation')
+                ->component('Auth/AcceptInvitation/accept-invitation-page')
                 ->where('invitation.registerUrl', "/invitations/{$invitation->token}/register"));
     }
 
@@ -87,7 +87,7 @@ class RegisterFromInvitationTest extends TestCase
         $this->get("/invitations/{$invitation->token}/register")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/RegisterFromInvitation')
+                ->component('Auth/RegisterFromInvitation/register-from-invitation-page')
                 ->where('invitation.email', 'newcomer@test.dev')
                 ->where('invitation.workspaceName', 'Studio Nova')
                 ->where('invitation.acceptUrl', "/invitations/{$invitation->token}/accept"));

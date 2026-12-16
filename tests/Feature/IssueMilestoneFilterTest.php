@@ -172,7 +172,7 @@ class IssueMilestoneFilterTest extends TestCase
         // Beta board is empty.
         $this->actingAs($fixture['user'])
             ->get(route('issues.index', ['view' => 'kanban', 'milestone' => $fixture['attached']->id]), [
-                'X-Inertia-Partial-Component' => 'Issues/Index',
+                'X-Inertia-Partial-Component' => 'Issues/Index/index-page',
                 'X-Inertia-Partial-Data' => 'projectBoards',
             ])
             ->assertOk()

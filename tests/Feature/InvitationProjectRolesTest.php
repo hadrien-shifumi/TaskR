@@ -412,7 +412,7 @@ class InvitationProjectRolesTest extends TestCase
         $this->get(route('invitations.accept', $invitation->token))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Auth/AcceptInvitation')
+                ->component('Auth/AcceptInvitation/accept-invitation-page')
                 ->where('invitation.projects.0.name', 'Alpha')
                 ->where('invitation.projects.0.role', 'manager')
                 ->where('invitation.projects.1.name', 'Beta')

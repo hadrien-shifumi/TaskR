@@ -79,7 +79,7 @@ class IssueDependencyListTest extends TestCase
             ->get('/issues?blocked=1')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Index')
+                ->component('Issues/Index/index-page')
                 ->has('issues', 1)
                 ->where('issues.0.id', $fixtures['blocked']->id)
                 ->where('issues.0.blocked', true)
@@ -150,12 +150,12 @@ class IssueDependencyListTest extends TestCase
 
         $this->actingAs($owner)
             ->get('/issues?view=kanban&blocked=1', [
-                'X-Inertia-Partial-Component' => 'Issues/Index',
+                'X-Inertia-Partial-Component' => 'Issues/Index/index-page',
                 'X-Inertia-Partial-Data' => 'projectBoards',
             ])
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Index')
+                ->component('Issues/Index/index-page')
                 ->where('projectBoards.0.columns.0.issuesCount', 1)
                 ->where('projectBoards.0.columns.0.issues.0.title', 'Bloquee')
                 ->where('projectBoards.0.columns.0.issues.0.blocked', true)

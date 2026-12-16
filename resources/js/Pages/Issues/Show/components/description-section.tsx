@@ -4,7 +4,7 @@ import { MentionAutocomplete } from '@/components/mention-autocomplete';
 import { useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { IssueDetail } from '../types';
+import type { IssueDetail } from '../show-types';
 import { SectionHead } from './section-head';
 
 type DescriptionSectionProps = {

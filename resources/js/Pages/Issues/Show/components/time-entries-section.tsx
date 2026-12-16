@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDuration } from '@/lib/format-duration';
 import { parseDuration } from '@/lib/parse-duration';
-import type { IssueDetail, TimeEntry } from '../types';
+import type { IssueDetail, TimeEntry } from '../show-types';
 import { formatDate, formatHours } from './format';
 import { LogTimeDialog } from './log-time-dialog';
 import { SectionHead } from './section-head';

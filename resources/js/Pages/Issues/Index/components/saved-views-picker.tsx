@@ -26,7 +26,7 @@ import { router, usePage, useForm } from '@inertiajs/react';
 import { BookmarkPlus, ChevronDown, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SavedViewOption } from '../types';
+import type { SavedViewOption } from '../index-types';
 
 type SavedViewsPickerProps = {
     /** Workspace views, alphabetical — one click applies one. */

@@ -13,6 +13,6 @@ class MentionsPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Mentions/Index', $data)->toResponse($request);
+        return Inertia::render('Mentions/Index/index-page', $data)->toResponse($request);
     }
 }

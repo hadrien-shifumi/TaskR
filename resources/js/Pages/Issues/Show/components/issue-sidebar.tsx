@@ -25,7 +25,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { CascadeMoveDialog, pendingDescendantsCount } from '@/components/cascade-move-dialog';
 import type { LabelRef, MilestoneOption, UserRef } from '@/types';
-import type { BlocksRef, IssueDetail } from '../types';
+import type { BlocksRef, IssueDetail } from '../show-types';
 import { EditDatesDialog } from './edit-dates-dialog';
 import { formatDate, formatHours, overdueDays } from './format';
 import { KnowledgeProjectBadge, LinkKnowledgeDialog } from './link-knowledge-dialog';

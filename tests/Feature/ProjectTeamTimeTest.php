@@ -103,7 +103,7 @@ class ProjectTeamTimeTest extends TestCase
             ->get(route('my-time.project', $project))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Project')
+                ->component('MyTime/Project/project-page')
                 ->where('weekStart', '2026-11-02')
                 ->where('weekEnd', '2026-11-08')
                 ->where('weekTotal', 3.5)
@@ -138,7 +138,7 @@ class ProjectTeamTimeTest extends TestCase
             ->get(route('my-time.project', $project))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Project')
+                ->component('MyTime/Project/project-page')
                 ->where('weekTotal', 2.25)
                 ->where('entries.0.authorId', $member->id));
     }
@@ -212,7 +212,7 @@ class ProjectTeamTimeTest extends TestCase
             ->get(route('my-time.project', ['project' => $project, 'week' => '2026-11-09']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Project')
+                ->component('MyTime/Project/project-page')
                 ->where('weekStart', '2026-11-02')
                 ->where('weekTotal', 1.5)
                 ->where('warning', __('flash.time_entry.week_clamped')));
@@ -231,7 +231,7 @@ class ProjectTeamTimeTest extends TestCase
             ->get(route('my-time.project', ['project' => $project, 'author' => $member->id]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Project')
+                ->component('MyTime/Project/project-page')
                 ->where('weekTotal', 2)
                 ->where('authorId', $member->id)
                 ->where('entries.0.authorId', $member->id)
@@ -252,7 +252,7 @@ class ProjectTeamTimeTest extends TestCase
             ->get(route('my-time.project', ['project' => $project, 'author' => $stranger->id]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Project')
+                ->component('MyTime/Project/project-page')
                 ->where('weekTotal', 1.5)
                 ->where('authorId', null));
     }
@@ -288,7 +288,7 @@ class ProjectTeamTimeTest extends TestCase
             ->get(route('my-time.project', $project))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Project')
+                ->component('MyTime/Project/project-page')
                 // The full sorted list, no gap tolerated: the week author
                 // (ex-roster) first, then the roster by name — including
                 // the project owner "Zoe", auto-onboarded by CreateProject.
@@ -322,7 +322,7 @@ class ProjectTeamTimeTest extends TestCase
             ->get(route('my-time.project', $project))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Project')
+                ->component('MyTime/Project/project-page')
                 ->where('weekTotal', 1.5)
                 ->where('navManagedProjects', []));
     }
@@ -377,7 +377,7 @@ class ProjectTeamTimeTest extends TestCase
             ->get(route('my-time.show'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Index')
+                ->component('MyTime/Index/index-page')
                 ->where('weekTotal', 1.5)
                 ->where('entries.0.authorId', $owner->id)
                 ->has('entries', 1));
@@ -411,7 +411,7 @@ class ProjectTeamTimeTest extends TestCase
             ->get(route('my-time.project', $project))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('MyTime/Project')
+                ->component('MyTime/Project/project-page')
                 ->where('weekTotal', 1.5)
                 ->has('entries', 1)
                 ->has('grid', 1));

@@ -23,7 +23,7 @@ class ApiTokenTest extends TestCase
             ->get(route('settings.tokens'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Settings/Tokens')
+                ->component('Settings/Tokens/tokens-page')
                 ->has('tokens', 1)
                 ->where('tokens.0.name', 'Agent Claude'));
     }

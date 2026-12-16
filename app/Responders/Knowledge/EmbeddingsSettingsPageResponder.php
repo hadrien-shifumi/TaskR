@@ -17,6 +17,6 @@ class EmbeddingsSettingsPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Settings/Embeddings', $data)->toResponse($request);
+        return Inertia::render('Settings/Embeddings/embeddings-page', $data)->toResponse($request);
     }
 }

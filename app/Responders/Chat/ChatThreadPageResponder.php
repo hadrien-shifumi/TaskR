@@ -13,6 +13,6 @@ class ChatThreadPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Chatbot/Show', $data)->toResponse($request);
+        return Inertia::render('Chatbot/Show/show-page', $data)->toResponse($request);
     }
 }

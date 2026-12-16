@@ -3,7 +3,7 @@ import { MarkdownView } from '@/components/ui/markdown-view';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ActivityChange, ActivityEvent, CommentItem } from '../types';
+import type { ActivityChange, ActivityEvent, CommentItem } from '../show-types';
 import { scrollToComment } from './comment-anchor';
 import { formatDate } from './format';
 

@@ -13,6 +13,6 @@ class StatusesPageResponder
      */
     public function toResponse(Request $request, array $data): Response
     {
-        return Inertia::render('Settings/Statuses', $data)->toResponse($request);
+        return Inertia::render('Settings/Statuses/statuses-page', $data)->toResponse($request);
     }
 }

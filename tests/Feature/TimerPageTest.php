@@ -84,7 +84,7 @@ class TimerPageTest extends TestCase
             ->get(route('issues.show', $issue->id))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Issues/Show')
+                ->component('Issues/Show/show-page')
                 ->has('timers', 1)
                 ->where('timers.0.issueId', $issue->id)
                 ->where('timers.0.issueTitle', 'Page de profil')

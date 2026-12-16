@@ -1,4 +1,4 @@
-import type { ActivityEvent } from '@/Pages/Issues/Show/types';
+import type { ActivityEvent } from '@/Pages/Issues/Show/show-types';
 
 /** An open issue assigned to the member on the project. */
 export interface AssignedIssue {
