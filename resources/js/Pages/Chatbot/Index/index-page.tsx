@@ -18,10 +18,7 @@ export default function Index() {
     const { t } = useTranslation();
 
     return (
-        <AppLayout
-            title={t('chatbotPage.title')}
-            subtitle={t('chatbotPage.subtitle')}
-        >
+        <AppLayout title={t('chatbotPage.title')}>
             <Head title={t('chatbotPage.title')} />
 
             <ChatbotDisabledBanner chatEnabled={chatEnabled} />

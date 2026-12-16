@@ -187,8 +187,6 @@ const fr: typeof en = {
 
     mentions: {
         title: "Mentions",
-        subtitle:
-            "Là où vous avez été @mentionné dans cet espace : commentaires, tickets et pages de la base de connaissance.",
         empty: "Aucune mention pour le moment.",
         emptyHint:
             "Quand quelqu'un vous @mentionne dans un commentaire, un ticket ou une page, elle apparaît ici.",
@@ -232,7 +230,6 @@ const fr: typeof en = {
         overdueSuffix: " · en retard",
         dueDateLabel: "Date d'échéance",
         milestone: "Échéance",
-        milestoneHint: "Une échéance du projet du ticket, au plus une.",
         milestoneTitle: "Définir l'échéance",
         milestoneDialogHint: "Choisissez une échéance du projet — ou aucune pour détacher.",
         noMilestone: "Aucune échéance",
@@ -299,12 +296,10 @@ const fr: typeof en = {
         preview: "Aperçu",
         editedBy: "Modifié par {{name}} · à l'instant",
         noDescription: "Pas encore de description — utilisez Modifier pour en ajouter une.",
-        statusHint: "Changement libre : Backlog → Terminé directement est autorisé.",
         moveRefused: "Le déplacement a été refusé.",
         statusAria: "Statut — changement libre, aucune transition imposée",
         allAssigned: "Tous les membres sont assignés",
         addAssignee: "Ajouter un assigné",
-        assigneesHint: "Chaque assigné est ajouté et retiré indépendamment.",
         remove: "Retirer {{name}}",
         removeLabel: "Retirer l'étiquette {{name}}",
         labelsHint: "Libre — créé à la volée.",
@@ -312,7 +307,6 @@ const fr: typeof en = {
         add: "Ajouter",
         overdueFor: "En retard de {{count}} jour.",
         overdueForDays: "En retard de {{count}} jours.",
-        softHierarchyHint: "Hiérarchie souple — même espace uniquement, toute profondeur.",
         setAction: "Définir",
         autoComplete: "Complétion automatique",
         autoCompleteHint:
@@ -320,7 +314,6 @@ const fr: typeof en = {
         autoCompleteNoChildren:
             "Ce ticket n'a pas encore de sous-tickets — l'option restera sans effet.",
         dependencies: "Dépendances",
-        dependenciesHint: "La dépendance alerte, elle n'interdit pas — le workflow reste libre.",
         blocked: "Bloqué",
         unblockable: "Déblocable",
         addBlocker: "Ajouter",
@@ -336,7 +329,6 @@ const fr: typeof en = {
         saveDependencies: "Enregistrer",
         linkPages: "Lier des pages",
         noKnowledgePages: "Aucune page liée.",
-        knowledgeHint: "La mémoire documentaire de l'espace — liez les pages utiles à ce ticket.",
         knowledgeDialogTitle: "Gérer les pages liées",
         knowledgeDialogHint:
             "Recherchez sémantiquement et cochez les pages à lier — décocher retire le lien. L'enregistrement remplace la liste complète.",
@@ -883,8 +875,6 @@ const fr: typeof en = {
         statusesDescription:
             "Définis une seule fois pour tous les projets. L'ordre ci-dessous s'applique dans toute l'interface.",
         newStatus: "Nouveau statut",
-        statusesNote:
-            "Le nom est libre ; la catégorie sémantique — affichée à côté — porte la couleur et le sens (4 catégories fixes : backlog, en cours, terminé, annulé).",
         statusEditTitle: "Modifier le statut",
         statusNewTitle: "Nouveau statut",
         statusEditDescription: "Renommez ou changez la catégorie.",
@@ -959,7 +949,6 @@ const fr: typeof en = {
 
     chatbotPage: {
         title: "Chatbot",
-        subtitle: "Vos conversations avec l'assistant de l'espace de travail.",
         untitledThread: "Nouvelle conversation",
         threadsListLabel: "Conversations",
         composerLabel: "Votre message",

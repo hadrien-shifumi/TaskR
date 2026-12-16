@@ -32,6 +32,13 @@ type Story = StoryObj<typeof meta>;
 export const WithFlash: Story = {
     name: 'Flash message present',
     decorators: [withFlash('Label « Documentation » created.')],
+    parameters: {
+        docs: {
+            description: {
+                story: 'The banner fades out and leaves the DOM 5 seconds after it appears, like every FlashBanner on the app. Reload the story to see it again.',
+            },
+        },
+    },
     render: () => <FlashBanner />,
 };
 

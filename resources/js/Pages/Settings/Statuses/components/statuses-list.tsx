@@ -63,10 +63,6 @@ export function StatusesList({ statuses, isOwner, onEdit, onDelete }: StatusesLi
                     />
                 ))}
             </div>
-
-            <p className="mt-3.5 text-sm text-muted-foreground">
-                {t('settings.statusesNote')}
-            </p>
         </>
     );
 }

@@ -264,7 +264,7 @@ export function IssueSidebar({
         <aside data-test="issue-sidebar" className={cn(sticky && 'lg:sticky lg:top-[calc(76px+env(safe-area-inset-top))]')}>
             <Card className="py-5">
                 <CardContent className="flex flex-col px-5">
-                    <PropRow label={t('issues.fields.status')} hint={t('issueShow.statusHint')}>
+                    <PropRow label={t('issues.fields.status')}>
                         {canContribute ? (
                             <>
                                 <Select value={issue.status.id} onValueChange={(value) => value && requestMove(value)}>
@@ -337,7 +337,6 @@ export function IssueSidebar({
                                 </DropdownMenu>
                             ) : undefined
                         }
-                        hint={t('issueShow.assigneesHint')}
                     >
                         <span className="flex items-center">
                             {issue.assignees.map((assignee, index) =>
@@ -497,7 +496,6 @@ export function IssueSidebar({
                                 </PropAction>
                             ) : undefined
                         }
-                        hint={t('issueShow.milestoneHint')}
                     >
                         {issue.milestone ? (
                             <Link
@@ -521,7 +519,6 @@ export function IssueSidebar({
                                 </PropAction>
                             ) : undefined
                         }
-                        hint={t('issueShow.softHierarchyHint')}
                     >
                         {issue.parent ? (
                             <Link
@@ -574,7 +571,6 @@ export function IssueSidebar({
                                 </PropAction>
                             ) : undefined
                         }
-                        hint={t('issueShow.dependenciesHint')}
                     >
                         {issue.isBlocked || issue.isUnblockable ? (
                             <span className="flex flex-wrap gap-1.5">
@@ -687,7 +683,6 @@ export function IssueSidebar({
                                 </PropAction>
                             ) : undefined
                         }
-                        hint={t('issueShow.knowledgeHint')}
                     >
                         {issue.knowledgePages.length > 0 ? (
                             <ul className="flex flex-col gap-1.5">

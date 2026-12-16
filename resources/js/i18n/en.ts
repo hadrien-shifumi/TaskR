@@ -189,7 +189,6 @@ const en = {
 
     mentions: {
         title: "Mentions",
-        subtitle: "Where you were @mentioned in this workspace: comments, tickets and knowledge pages.",
         empty: "No mention yet.",
         emptyHint:
             "When someone @mentions you in a comment, a ticket or a page, it will appear here.",
@@ -233,7 +232,6 @@ const en = {
         overdueSuffix: " · overdue",
         dueDateLabel: "Due date",
         milestone: "Milestone",
-        milestoneHint: "One milestone of the issue's project, at most.",
         milestoneTitle: "Set milestone",
         milestoneDialogHint: "Pick a milestone of the project — or none to detach.",
         noMilestone: "No milestone",
@@ -298,12 +296,10 @@ const en = {
         preview: "Preview",
         editedBy: "Edited by {{name}} · just now",
         noDescription: "No description yet — use Edit to add one.",
-        statusHint: "Free change: Backlog → Done directly is allowed.",
         moveRefused: "The move was refused.",
         statusAria: "Status — free change, no imposed transition",
         allAssigned: "All members are assigned",
         addAssignee: "Add assignee",
-        assigneesHint: "Each assignee is added and removed independently.",
         remove: "Remove {{name}}",
         removeLabel: "Remove label {{name}}",
         labelsHint: "Free-form — created on the fly.",
@@ -311,7 +307,6 @@ const en = {
         add: "Add",
         overdueFor: "Overdue for {{count}} day.",
         overdueForDays: "Overdue for {{count}} days.",
-        softHierarchyHint: "Soft hierarchy — same workspace only, any depth.",
         setAction: "Set",
         autoComplete: "Auto-completion",
         autoCompleteHint:
@@ -319,7 +314,6 @@ const en = {
         autoCompleteNoChildren:
             "This issue has no child issues yet — the option will have no effect.",
         dependencies: "Dependencies",
-        dependenciesHint: "The dependency alerts, it never forbids — the workflow stays free.",
         blocked: "Blocked",
         unblockable: "Unblockable",
         addBlocker: "Add",
@@ -335,7 +329,6 @@ const en = {
         saveDependencies: "Save",
         linkPages: "Link pages",
         noKnowledgePages: "No linked pages.",
-        knowledgeHint: "The workspace's documentation memory — link the pages relevant to this issue.",
         knowledgeDialogTitle: "Manage linked pages",
         knowledgeDialogHint:
             "Search semantically and check the pages to link — unchecking removes the link. Saving replaces the whole list.",
@@ -877,8 +870,6 @@ const en = {
         statusesTitle: "Workspace statuses",
         statusesDescription: "Defined once for every project. The order below applies across the UI.",
         newStatus: "New status",
-        statusesNote:
-            "The name is free; the semantic category — shown next to it — carries the color and the meaning (4 fixed categories: backlog, in progress, done, cancelled).",
         statusEditTitle: "Edit status",
         statusNewTitle: "New status",
         statusEditDescription: "Rename or change category.",
@@ -951,7 +942,6 @@ const en = {
 
     chatbotPage: {
         title: "Chatbot",
-        subtitle: "Your conversations with the workspace's assistant.",
         untitledThread: "New conversation",
         threadsListLabel: "Conversations",
         composerLabel: "Your message",

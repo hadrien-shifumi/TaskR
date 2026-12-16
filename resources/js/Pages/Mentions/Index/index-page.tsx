@@ -23,7 +23,6 @@ export default function Index() {
     return (
         <AppLayout
             title={t('mentions.title')}
-            subtitle={t('mentions.subtitle')}
             actions={
                 unreadCount > 0 ? (
                     <Button
