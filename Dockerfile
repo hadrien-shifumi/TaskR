@@ -12,13 +12,19 @@ FROM --platform=$BUILDPLATFORM composer:2 AS vendor
 WORKDIR /app
 
 COPY composer.json composer.lock ./
+# setasign/fpdf 1.9 declares ext-gd as a hard requirement — the knowledge
+# export merge builds on it (FPDI's Fpdi extends FpdfTpl, which extends
+# \FPDF). The composer:2 image carries no GD and needs none: this stage
+# only materialises pure-PHP files, and the runtime stage installs GD for
+# real. Without the flag, composer install refuses the lock.
 RUN composer install \
     --no-dev \
     --no-scripts \
     --no-interaction \
     --no-progress \
     --prefer-dist \
-    --optimize-autoloader
+    --optimize-autoloader \
+    --ignore-platform-req=ext-gd
 
 # ---------------------------------------------------------------------------
 # Stage 2: Frontend assets (Vite build)
@@ -49,6 +55,8 @@ RUN npm run build
 # publishing. A digest pin would freeze those fixes out until bumped by hand.
 FROM dunglas/frankenphp:1.13-php8.5 AS app
 
+# GD is not in the base image: WebpConverter and AppIconFactory (the
+# images:webp command) call it directly, and setasign/fpdf declares it too.
 RUN install-php-extensions \
     pcntl \
     intl \
@@ -56,6 +64,7 @@ RUN install-php-extensions \
     pgsql \
     zip \
     bcmath \
+    gd \
     opcache
 
 COPY --from=vendor /app/vendor/ /app/vendor/

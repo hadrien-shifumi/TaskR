@@ -172,6 +172,13 @@ run --rm --entrypoint sh "$image" -ec '
         [ -s "$path" ] || { echo "missing from the image: /app/$path"; exit 1; }
     done
 '
+# The frankenphp base carries no GD: WebpConverter and AppIconFactory (the
+# images:webp command) call it directly, and setasign/fpdf declares it too.
+# A missing extension only shows up when someone runs that command — check
+# it here instead, WebP included.
+run --rm --entrypoint php "$image" -r \
+    'exit(extension_loaded("gd") && function_exists("imagewebp") ? 0 : 1);' \
+    || fail "the image cannot run GD with WebP support (images:webp would fail)"
 versions="$(run --rm --entrypoint frankenphp "$image" version | head -n 1)"
 echo "$versions"
 # On the record of each release run: what the floating base tag resolved to.
