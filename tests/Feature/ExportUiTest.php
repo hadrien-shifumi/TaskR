@@ -135,23 +135,26 @@ class ExportUiTest extends TestCase
         $this->assertStringContainsString('application/json', $source);
     }
 
-    public function test_knowledge_page_offers_a_pdf_export_action_for_a_project_scope(): void
+    public function test_knowledge_page_offers_a_pdf_export_request_for_a_project_scope(): void
     {
         [$owner, $workspace, $project] = $this->setupWorkspace();
 
         // Client-rendered page: assert the export hooks on the source.
         $source = file_get_contents(resource_path('js/Pages/Knowledge/Index/index-page.tsx'));
-
         $this->assertStringContainsString('data-test="knowledge-export-pdf"', $source);
         $this->assertStringContainsString('data-test="export-error"', $source);
         $this->assertStringContainsString("route('knowledge.export')", $source);
 
-        // The action rides the existing file-delivery channel: the refusals
-        // (a project without a page) are read from the JSON body and shown
-        // through the translated texts, never as raw JSON.
-        $this->assertStringContainsString('downloadExport(', $source);
+        // The button poses the request instead of downloading: the scope
+        // rides the body, the button waits for the answer (processing) and
+        // the refusal (a project without a page) is read from the Inertia
+        // error bag — the confirmation itself rides the standard flash the
+        // banner already shows.
+        $this->assertStringContainsString(".post(route('knowledge.export')", $source);
+        $this->assertStringContainsString('disabled={exportForm.processing || exportInProgress}', $source);
+        $this->assertStringContainsString('exportForm.errors.project', $source);
+        $this->assertStringContainsString('<FlashBanner />', $source);
         $this->assertStringContainsString("t('knowledge.export.button')", $source);
-        $this->assertStringContainsString("t('knowledge.export.failed')", $source);
 
         // The scope a project page feeds the action is the one the sidebar
         // filter already carries.
@@ -164,6 +167,47 @@ class ExportUiTest extends TestCase
                 ->where('projects.0.id', $project->id));
     }
 
+    public function test_knowledge_page_sources_wire_the_exports_panel(): void
+    {
+        [$owner, $workspace, $project] = $this->setupWorkspace();
+
+        // Client-rendered page: the panel, its delete dialog and the
+        // helpers live in sibling files — assert them across the sources.
+        $folder = resource_path('js/Pages/Knowledge/Index');
+        $source = file_get_contents($folder.'/index-page.tsx')
+            .file_get_contents($folder.'/components/index-exports-panel.tsx')
+            .file_get_contents($folder.'/components/index-export-delete-dialog.tsx')
+            .file_get_contents($folder.'/index-methods.ts');
+
+        $this->assertStringContainsString('data-test="knowledge-exports-panel"', $source);
+        $this->assertStringContainsString('data-test="knowledge-export-row"', $source);
+        $this->assertStringContainsString('data-test="knowledge-export-download"', $source);
+        $this->assertStringContainsString('data-test="knowledge-export-delete"', $source);
+        $this->assertStringContainsString('data-test="knowledge-export-progress"', $source);
+        $this->assertStringContainsString('data-test="confirm-delete-export"', $source);
+
+        // The deletion rides the dedicated endpoint, the download rides the
+        // blob helper (the only channel the browser can capture in E2E).
+        $this->assertStringContainsString("route('knowledge.export.delete'", $source);
+        $this->assertStringContainsString('downloadExport(', $source);
+
+        // The panel refreshes only the exports prop while an export runs:
+        // the rest of the shell stays behind.
+        $this->assertStringContainsString("router.reload({ only: ['exports']", $source);
+
+        // The request button is locked while an export of the project is
+        // pending or rendering, with the explanation beside it.
+        $this->assertStringContainsString('exportInProgress', $source);
+        $this->assertStringContainsString("t('knowledge.export.inProgress')", $source);
+
+        // A project scope without any export yet: the key exists, empty —
+        // the panel renders with its empty state.
+        $this->actingAs($owner)
+            ->get(route('knowledge.index', ['project' => $project->id]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('exports', 0));
+    }
+
     public function test_the_export_texts_exist_in_french_and_english(): void
     {
         $needles = [
@@ -174,6 +218,21 @@ class ExportUiTest extends TestCase
                 'workedAfter: "Du"',
                 'workedBefore: "Au"',
                 'button: "Exporter en PDF"',
+                'title: "Exports PDF"',
+                'pending: "En préparation"',
+                'rendering: "Génération en cours"',
+                'ready: "Prêt"',
+                'failed: "Échec"',
+                'progress: "{{done}} / {{total}} sections"',
+                'inProgress: "Un export est déjà en cours"',
+                'download: "Télécharger"',
+                'downloadError: "Le téléchargement a échoué."',
+                'delete: "Supprimer"',
+                'deleteTitle: "Supprimer cet export ?"',
+                'deleteBody: "Le fichier PDF sera définitivement supprimé."',
+                'confirmDelete: "Supprimer"',
+                'empty: "Aucun export pour ce projet."',
+                'requestedAt: "Demandé {{date}}"',
             ],
             'en' => [
                 'button: "Export ({{count}})"',
@@ -182,6 +241,21 @@ class ExportUiTest extends TestCase
                 'workedAfter: "From"',
                 'workedBefore: "To"',
                 'button: "Export as PDF"',
+                'title: "PDF exports"',
+                'pending: "Preparing"',
+                'rendering: "Generating"',
+                'ready: "Ready"',
+                'failed: "Failed"',
+                'progress: "{{done}} / {{total}} sections"',
+                'inProgress: "An export is already in progress"',
+                'download: "Download"',
+                'downloadError: "The download failed."',
+                'delete: "Delete"',
+                'deleteTitle: "Delete this export?"',
+                'deleteBody: "The PDF file will be permanently deleted."',
+                'confirmDelete: "Delete"',
+                'empty: "No export for this project yet."',
+                'requestedAt: "Requested {{date}}"',
             ],
         ];
 

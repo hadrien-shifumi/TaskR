@@ -347,14 +347,31 @@ cross-project, i.e. shared across the whole workspace).
 - **Link to an issue**: from an issue's page, you can link one or more
   relevant knowledge pages (built-in search). A badge shows how many pages
   are linked to an issue.
-- **Export as PDF**: when the Knowledge page's filter is set to a project,
-  an "Export as PDF" button downloads that project's knowledge base: a
+- **Export as PDF (request)**: when the Knowledge page's filter is set to a
+  project, an "Export as PDF" button asks for the document's preparation: a
   cover (page count, extraction date, number of knowledge pages exported),
   the glossary as an introduction when the project has one, a numbered
   summary, one section per page in the order of the tree, a "Page N of T"
-  footer. Any workspace member can export, within their project scope.
-  Images are never carried over — the document says so explicitly. A
-  project without a knowledge page is refused with a message.
+  footer. Images are never carried over — the document says so explicitly.
+  Preparation takes a few moments: a message confirms the request ("PDF
+  export requested: it will be available shortly in the exports list.") and
+  the export appears in the page's "PDF exports" panel. Anyone with access
+  to the project can export; a project without a knowledge page is refused
+  with a message, and a second request is refused while an export is
+  already in progress ("A PDF export is already in progress for this
+  project.").
+- **Tracking PDF exports**: the "PDF exports" panel lists the 20 most
+  recent exports of the project, each with its status — "Preparing",
+  "Generating" (with the "X / Y sections" progress), "Ready" or "Failed"
+  (with the failure reason) —, the request date and the file size. The list
+  refreshes automatically every 3 seconds while an export is active.
+- **Download and deletion**: a "Ready" export downloads in one click, as
+  `base-connaissance-<project>-<YYYY-MM-DD>.pdf` (the date is the request
+  date: a given export always matches the same document). "Delete" removes
+  the file after a confirmation, whatever the status. Exports are then
+  deleted automatically: 7 days after the request for a successful export,
+  48 hours after for a failure; an export stuck for more than 24 hours
+  without progress automatically becomes "Failed".
 
 ## Notifications and mentions
 
@@ -391,7 +408,9 @@ comment.
   chosen period (one month by default) — useful for billing.
 - **Export a project's knowledge base as PDF**: see "[Knowledge
   base](#knowledge-base)" — the "Export as PDF" button appears when that
-  page's scope filter is set to a project.
+  page's scope filter is set to a project; the export is prepared in the
+  background and downloads from that page's "PDF exports" panel once
+  ready.
 - **Full workspace backup** (reserved to the Owner): downloads an archive
   containing every project, issue, logged time, comment and the entire
   knowledge base (with its tree structure). A simple way to keep a copy of

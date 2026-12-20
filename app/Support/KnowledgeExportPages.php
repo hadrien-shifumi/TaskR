@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\KnowledgePage;
 use App\Models\Project;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 
 /**
@@ -30,6 +31,33 @@ class KnowledgeExportPages
             ->get();
 
         return self::ordered($pages);
+    }
+
+    /**
+     * One page in the flat shape the documents read, its living ancestors
+     * spelled out: a page whose ancestor left the tree (trashed) is read
+     * at the root level, like the document rendered in one piece. Shared
+     * by the queued jobs, which render and assemble each section of the
+     * asynchronous export with the exact same rule.
+     *
+     * @return array{id: string, title: string, body: string, ancestors: list<string>, ancestorIds: list<string>}
+     */
+    public static function ofPage(KnowledgePage $page): array
+    {
+        try {
+            $chain = $page->ancestorChain();
+        } catch (ModelNotFoundException) {
+            // An ancestor sits in the trash: the page reads at the root.
+            $chain = [];
+        }
+
+        return [
+            'id' => $page->id,
+            'title' => $page->title,
+            'body' => $page->body,
+            'ancestors' => array_column($chain, 'title'),
+            'ancestorIds' => array_column($chain, 'id'),
+        ];
     }
 
     /**

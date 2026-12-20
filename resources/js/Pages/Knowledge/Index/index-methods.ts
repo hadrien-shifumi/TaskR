@@ -1,4 +1,6 @@
+import i18n from '@/i18n';
 import type { ProjectOption } from '@/components/knowledge-sidebar';
+import type { KnowledgeExportRow } from './index-types';
 
 /** Sentinel value of the project select for the transverse scope. */
 export const NO_PROJECT = '__none__';
@@ -53,4 +55,33 @@ export function discardDraft(pageId: string): void {
 /** Name of a project option — null without an id (the transverse scope). */
 export function projectName(projects: ProjectOption[], projectId: string | null): string | null {
     return projectId ? (projects.find((project) => project.id === projectId)?.name ?? null) : null;
+}
+
+/** True while the export still moves — request recorded or rendering. */
+export function isExportActive(row: KnowledgeExportRow): boolean {
+    return row.status === 'pending' || row.status === 'rendering';
+}
+
+/**
+ * Compact human file size in the active UI language
+ * ("1,4 Mo" / "1.4 MB", "512 o" / "512 B").
+ */
+export function formatBytes(bytes: number): string {
+    const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
+
+    if (bytes < 1024) {
+        return i18n.language === 'fr' ? `${format.format(bytes)} o` : `${format.format(bytes)} B`;
+    }
+
+    const units = i18n.language === 'fr' ? ['Ko', 'Mo', 'Go'] : ['KB', 'MB', 'GB'];
+
+    let value = bytes;
+    let unit = -1;
+
+    do {
+        value /= 1024;
+        unit += 1;
+    } while (value >= 1024 && unit < units.length - 1);
+
+    return `${format.format(value)} ${units[unit]}`;
 }

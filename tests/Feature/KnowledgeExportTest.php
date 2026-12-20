@@ -5,24 +5,28 @@ namespace Tests\Feature;
 use App\Actions\Knowledge\CreateKnowledgePage;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Workspaces\CreateWorkspace;
+use App\Enums\KnowledgeExportStatus;
+use App\Jobs\RenderKnowledgeExportSection;
+use App\Models\KnowledgeExport;
 use App\Models\KnowledgePage;
 use App\Models\Membership;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\KnowledgeExportPages;
 use App\Support\WorkspaceContext;
-use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
-use Tests\Support\PdfText;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /**
- * The download of a project's knowledge base as a PDF. The contract of the
- * route is read on the response; the structure of the file is read back
- * from the PDF text itself (PdfText): a page missing from the export, a
- * trashed page leaking in, or a glossary printed twice all show there.
+ * The request of a project's knowledge base PDF export. The route no
+ * longer builds a file: it records the request (a frozen snapshot of the
+ * pages), dispatches one render job per page and answers a redirect with
+ * a flash. A second request while an export is still active answers
+ * "already running" and creates nothing.
  */
 class KnowledgeExportTest extends TestCase
 {
@@ -33,10 +37,9 @@ class KnowledgeExportTest extends TestCase
         parent::setUp();
 
         // Knowledge pages vectorize asynchronously: the job never runs here.
+        // The render jobs are asserted through the fake too.
         Queue::fake();
 
-        // The file name and the cover carry the extraction date.
-        $this->travelTo(new CarbonImmutable('2026-12-05 10:00:00', 'UTC'));
         $this->app->setLocale('fr');
     }
 
@@ -99,64 +102,22 @@ class KnowledgeExportTest extends TestCase
         return $user;
     }
 
-    /**
-     * The sheets of the PDF carried by a response.
-     *
-     * @return list<string>
-     */
-    private function sheetsDownloaded(User $user, string $projectId): array
-    {
-        $response = $this->actingAs($user)->get(route('knowledge.export', ['project' => $projectId]));
-
-        $response->assertOk();
-
-        return PdfText::sheets($response->streamedContent());
-    }
-
-    /**
-     * The entries of the summary, as "title · sheet", in printed order.
-     *
-     * @param  list<string>  $sheets
-     * @return list<string>
-     */
-    private function summary(array $sheets, string $heading = 'Sommaire'): array
-    {
-        foreach ($sheets as $sheet) {
-            $lines = explode("\n", $sheet);
-            $at = array_search($heading, $lines, true);
-
-            if ($at === false) {
-                continue;
-            }
-
-            $entries = [];
-
-            for ($i = $at + 1; $i < count($lines); $i++) {
-                if (preg_match('~^(.+) (\d+)$~u', $lines[$i], $match) !== 1) {
-                    break;
-                }
-
-                $entries[] = $match[1].' · '.$match[2];
-            }
-
-            return $entries;
-        }
-
-        $this->fail("The document carries no summary headed « {$heading} ».");
-    }
-
-    // ── Access ───────────────────────────────────────────────────────────
+    // ── The route ────────────────────────────────────────────────────────
 
     public function test_export_requires_authentication(): void
     {
-        $this->get(route('knowledge.export', ['project' => '01HXYPAGE0000000000000000A']))
+        $this->post(route('knowledge.export', ['project' => '01HXYPAGE0000000000000000A']))
             ->assertRedirect(route('login'));
     }
 
-    public function test_export_route_is_not_captured_by_the_page_route(): void
+    public function test_export_route_answers_post_only_and_is_not_captured_by_the_page_route(): void
     {
         // A static segment ahead of /knowledge/{page}: "export" is never
-        // taken for a page id.
+        // taken for a page id. The old synchronous GET download is gone.
+        $route = Route::getRoutes()->getByName('knowledge.export');
+
+        $this->assertNotNull($route);
+        $this->assertSame(['POST'], $route->methods());
         $this->assertSame('/knowledge/export', parse_url(route('knowledge.export'), PHP_URL_PATH));
     }
 
@@ -165,11 +126,11 @@ class KnowledgeExportTest extends TestCase
         [$owner] = $this->setupWorkspaceWithPages();
 
         // The scope is mandatory, and cannot be the transverse sentinel.
-        $this->actingAs($owner)->getJson(route('knowledge.export'))
+        $this->actingAs($owner)->postJson(route('knowledge.export'))
             ->assertStatus(422)
             ->assertJsonValidationErrors(['project']);
 
-        $this->actingAs($owner)->getJson(route('knowledge.export', ['project' => 'transverse']))
+        $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => 'transverse']))
             ->assertStatus(422)
             ->assertJsonValidationErrors(['project']);
     }
@@ -179,9 +140,11 @@ class KnowledgeExportTest extends TestCase
         [$owner] = $this->setupWorkspaceWithPages();
 
         $this->actingAs($owner)
-            ->getJson(route('knowledge.export', ['project' => '01HXYPAGE0000000000000000Z']))
+            ->postJson(route('knowledge.export', ['project' => '01HXYPAGE0000000000000000Z']))
             ->assertNotFound();
     }
+
+    // ── Access ───────────────────────────────────────────────────────────
 
     public function test_export_is_invisible_for_a_member_without_access_to_the_project(): void
     {
@@ -191,27 +154,30 @@ class KnowledgeExportTest extends TestCase
         // project that does not exist — never a confirmation it exists.
         $member = $this->memberOf($workspace, 'member', [$beta->id]);
 
-        $response = $this->actingAs($member)->get(route('knowledge.export', ['project' => $alpha->id]));
+        $this->actingAs($member)
+            ->post(route('knowledge.export', ['project' => $alpha->id]))
+            ->assertNotFound();
 
-        $response->assertNotFound();
-        $this->assertStringNotContainsString('MARKER-', $response->getContent());
-        $this->assertNull($response->headers->get('Content-Disposition'), 'No file is handed over.');
+        $this->assertSame(0, KnowledgeExport::count(), 'No export request is recorded.');
     }
 
-    public function test_export_serves_a_guest_the_project_of_its_team_only(): void
+    public function test_export_accepts_a_guest_on_the_project_team(): void
     {
-        [$owner, $workspace, , $beta] = $this->setupWorkspaceWithPages();
-
-        $guest = $this->memberOf($workspace, 'guest', [$beta->id]);
-
-        $sheets = $this->sheetsDownloaded($guest, $beta->id);
+        [$owner, $workspace, $alpha, $beta, , $pageBeta] = $this->setupWorkspaceWithPages();
 
         // The guest reads the same pages as the project's scope filter: the
-        // ones of its team, nothing else.
-        $this->assertStringContainsString('MARKER-AUTRE-PROJET', implode("\n", $sheets));
-        $this->assertStringNotContainsString('MARKER-LEXIQUE', implode("\n", $sheets));
-        $this->assertStringNotContainsString('MARKER-TRANSVERSE', implode("\n", $sheets));
-        $this->assertSame(['Page Bêta · 3'], $this->summary($sheets));
+        // ones of its team, nothing else — the request follows the same rule.
+        $guest = $this->memberOf($workspace, 'guest', [$beta->id]);
+
+        $this->actingAs($guest)
+            ->post(route('knowledge.export', ['project' => $beta->id]))
+            ->assertRedirect(route('knowledge.index', ['project' => $beta->id]));
+
+        $export = KnowledgeExport::withoutWorkspaceScope()->sole();
+
+        $this->assertSame([$pageBeta->id], $export->page_ids, 'The snapshot holds the pages of the guest\'s project only.');
+        $this->assertSame($beta->id, $export->project_id);
+        $this->assertSame($guest->id, $export->requested_by);
     }
 
     public function test_export_stays_inside_the_current_workspace(): void
@@ -228,186 +194,120 @@ class KnowledgeExportTest extends TestCase
         ]);
         app(WorkspaceContext::class)->set($workspace);
 
-        $response = $this->actingAs($owner)->get(route('knowledge.export', ['project' => $foreignProject->id]));
+        $this->actingAs($owner)
+            ->post(route('knowledge.export', ['project' => $foreignProject->id]))
+            ->assertNotFound();
 
-        $response->assertNotFound();
-        $this->assertStringNotContainsString('MARKER-ETRANGER', $response->getContent());
-        $this->assertStringNotContainsString('Projet étranger', $response->getContent());
+        $this->assertSame(0, KnowledgeExport::count(), 'No export request is recorded.');
     }
 
-    public function test_export_serves_the_file_to_a_json_accepting_client(): void
-    {
-        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
+    // ── The request ──────────────────────────────────────────────────────
 
-        // The UI download channel fetches with a JSON accept header: the
-        // file must be served as-is, never reinterpreted as JSON.
-        $response = $this->actingAs($owner)->getJson(route('knowledge.export', ['project' => $alpha->id]));
-
-        $response->assertOk();
-        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
-        $this->assertStringStartsWith('%PDF', $response->streamedContent());
-    }
-
-    // ── The file ─────────────────────────────────────────────────────────
-
-    public function test_export_downloads_a_valid_pdf_named_after_the_project_and_the_date(): void
-    {
-        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
-
-        $response = $this->actingAs($owner)->get(route('knowledge.export', ['project' => $alpha->id]));
-
-        $response->assertOk();
-        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
-        $this->assertStringContainsString('attachment', (string) $response->headers->get('Content-Disposition'));
-        $this->assertStringContainsString(
-            'filename=base-connaissance-site-vitrine-2026-12-05.pdf',
-            (string) $response->headers->get('Content-Disposition'),
-        );
-        $this->assertStringStartsWith('%PDF', $response->streamedContent());
-    }
-
-    public function test_export_names_the_file_after_a_readable_version_of_the_project(): void
-    {
-        [$owner, $workspace] = $this->setupWorkspaceWithPages();
-
-        $accented = CreateProject::run($workspace, $owner, ['name' => 'Projet Élite & Co']);
-        CreateKnowledgePage::run($workspace, $owner, ['title' => 'Une page', 'body' => 'Corps.', 'project_id' => $accented->id]);
-        $unsluggable = CreateProject::run($workspace, $owner, ['name' => 'プロジェクト']);
-        CreateKnowledgePage::run($workspace, $owner, ['title' => '別のページ', 'body' => '本文。', 'project_id' => $unsluggable->id]);
-
-        $name = fn (string $projectId): string => (string) $this->actingAs($owner)
-            ->get(route('knowledge.export', ['project' => $projectId]))
-            ->headers->get('Content-Disposition');
-
-        $this->assertStringContainsString('filename=base-connaissance-projet-elite-co-2026-12-05.pdf', $name($accented->id));
-
-        // A name with nothing slugifiable falls back on the end of the
-        // identifier: two such projects never share a file name.
-        $this->assertMatchesRegularExpression(
-            '~filename=base-connaissance-projet-[0-9a-z]{6}-2026-12-05\.pdf~',
-            $name($unsluggable->id),
-        );
-    }
-
-    public function test_export_carries_exactly_one_section_per_live_page_in_the_tree_order(): void
-    {
-        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
-
-        $pdf = $this->actingAs($owner)->get(route('knowledge.export', ['project' => $alpha->id]))->streamedContent();
-        $sheets = PdfText::sheets($pdf);
-
-        // Six live pages in the project: six summary entries, each a link
-        // to its section — the glossary leads as the introduction, then
-        // the tree, roots first, siblings alphabetically.
-        $this->assertSame(
-            ['Lexique métier · 2', 'Alpha · 4', 'Bêta · 5', 'Milieu · 6', 'Feuille · 7', 'Zèbre · 8'],
-            $this->summary($sheets),
-        );
-        $this->assertSame(6, preg_match_all('~/Subtype\s*/Link~', $pdf));
-
-        // Each entry points at the sheet where its page really starts, and
-        // the deeply nested page carries its whole path.
-        foreach (['Lexique métier', 'Alpha', 'Bêta', 'Milieu', 'Feuille', 'Zèbre'] as $title) {
-            $this->assertContains($title, explode("\n", $sheets[$this->sheetOf($sheets, $title)]), "« {$title} » must start its own sheet.");
-        }
-        $this->assertStringContainsString('Site vitrine › Alpha › Milieu', $sheets[6]);
-        $this->assertStringContainsString('Le corps de la feuille, profondément imbriqué.', $sheets[6]);
-    }
-
-    /**
-     * The sheet (0-based) carrying a line.
-     *
-     * @param  list<string>  $sheets
-     */
-    private function sheetOf(array $sheets, string $title): int
-    {
-        foreach ($sheets as $index => $sheet) {
-            if (in_array($title, explode("\n", $sheet), true)) {
-                return $index;
-            }
-        }
-
-        $this->fail("No sheet carries the line « {$title} ».");
-    }
-
-    public function test_export_leaves_out_the_trashed_transverse_and_other_projects_pages(): void
-    {
-        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
-
-        $all = implode("\n", $this->sheetsDownloaded($owner, $alpha->id));
-
-        $this->assertStringContainsString('MARKER-LEXIQUE', $all);
-        $this->assertStringContainsString('Le corps du zèbre.', $all);
-
-        $this->assertStringNotContainsString('MARKER-CORBEILLE', $all);
-        $this->assertStringNotContainsString('Corbeille', $all);
-        $this->assertStringNotContainsString('MARKER-TRANSVERSE', $all);
-        $this->assertStringNotContainsString('MARKER-AUTRE-PROJET', $all);
-        $this->assertStringNotContainsString('Page Bêta', $all);
-    }
-
-    public function test_export_prints_the_cover_the_glossary_and_numbered_sheets(): void
-    {
-        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
-
-        $sheets = $this->sheetsDownloaded($owner, $alpha->id);
-
-        // Cover: project, workspace, page count, extraction date.
-        $this->assertStringContainsString('Site vitrine', $sheets[0]);
-        $this->assertStringContainsString('Studio Nova', $sheets[0]);
-        $this->assertStringContainsString('6 pages de connaissance exportées', $sheets[0]);
-        $this->assertStringContainsString('5 décembre 2026', $sheets[0]);
-
-        // The glossary opens the document, once, and is not repeated in
-        // the body.
-        $this->assertStringContainsString('LEXIQUE', $sheets[1]);
-        $this->assertSame(1, preg_match_all('~MARKER-LEXIQUE~', implode("\n", $sheets)));
-
-        // Every sheet carries the running header and its number.
-        foreach ($sheets as $index => $sheet) {
-            $rank = $index + 1;
-
-            $this->assertStringContainsString('Site vitrine — Base de connaissance', $sheet);
-            $this->assertStringContainsString("Page {$rank} sur ".count($sheets), $sheet);
-        }
-    }
-
-    public function test_export_goes_without_a_glossary_when_no_page_qualifies(): void
-    {
-        [$owner, , , $beta] = $this->setupWorkspaceWithPages();
-
-        $sheets = $this->sheetsDownloaded($owner, $beta->id);
-
-        $this->assertStringNotContainsString('LEXIQUE', implode("\n", $sheets));
-        $this->assertSame(['Page Bêta · 3'], $this->summary($sheets));
-    }
-
-    public function test_export_prints_the_document_in_the_language_of_the_user(): void
+    public function test_export_creates_a_pending_request_snapshotting_the_pages_in_document_order(): void
     {
         [$owner, $workspace, $alpha] = $this->setupWorkspaceWithPages();
 
-        $english = $this->memberOf($workspace, 'member', [$alpha->id]);
-        $english->update(['locale' => 'en']);
+        $response = $this->actingAs($owner)->post(route('knowledge.export', ['project' => $alpha->id]));
 
-        $all = implode("\n", $this->sheetsDownloaded($english, $alpha->id));
+        // Back to the knowledge index on the project scope, with the
+        // confirmation flash the banner shows.
+        $response->assertRedirect(route('knowledge.index', ['project' => $alpha->id]));
+        $response->assertSessionHas('status', __('flash.knowledge_export.requested'));
 
-        $this->assertStringContainsString('Knowledge base', $all);
-        $this->assertStringContainsString('6 knowledge pages exported', $all);
-        $this->assertStringContainsString('December 5, 2026', $all);
-        $this->assertStringContainsString('GLOSSARY', $all);
-        $this->assertStringContainsString('Page 1 of 8', $all);
-        $this->assertSame(
-            ['Lexique métier · 2', 'Alpha · 4', 'Bêta · 5', 'Milieu · 6', 'Feuille · 7', 'Zèbre · 8'],
-            $this->summary(PdfText::sheets($this->actingAs($english)->get(route('knowledge.export', ['project' => $alpha->id]))->streamedContent()), 'Contents'),
+        $export = KnowledgeExport::withoutWorkspaceScope()->sole();
+
+        $this->assertSame($workspace->id, $export->workspace_id);
+        $this->assertSame($alpha->id, $export->project_id);
+        $this->assertSame($owner->id, $export->requested_by);
+        $this->assertSame(KnowledgeExportStatus::Pending, $export->status, 'The request starts pending, jobs faked or not.');
+
+        // The snapshot freezes the pages exactly in the document order the
+        // renderer will consume: the trashed page and the pages of the other
+        // scopes are left out.
+        $expectedIds = array_map(
+            fn (array $page): string => $page['id'],
+            KnowledgeExportPages::of($alpha),
         );
 
-        // In French.
-        $french = implode("\n", $this->sheetsDownloaded($owner, $alpha->id));
+        $this->assertSame($expectedIds, $export->page_ids);
+        $this->assertCount(6, $export->page_ids);
+        $this->assertSame(6, $export->sections_total);
+        $this->assertSame(0, $export->sections_done);
+        $this->assertNull($export->sections);
+    }
 
-        $this->assertStringContainsString('Base de connaissance', $french);
-        $this->assertStringContainsString('6 pages de connaissance exportées', $french);
-        $this->assertStringContainsString('LEXIQUE', $french);
-        $this->assertStringContainsString('Page 1 sur 8', $french);
+    public function test_export_dispatches_one_render_job_per_page(): void
+    {
+        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
+
+        $this->actingAs($owner)->post(route('knowledge.export', ['project' => $alpha->id]));
+
+        $exportId = KnowledgeExport::withoutWorkspaceScope()->sole()->id;
+
+        $indices = [];
+        Queue::assertPushed(RenderKnowledgeExportSection::class, 6);
+        Queue::assertPushed(RenderKnowledgeExportSection::class, function (RenderKnowledgeExportSection $job) use ($exportId, &$indices): bool {
+            $this->assertSame($exportId, $job->exportId);
+            $indices[] = $job->index;
+
+            return true;
+        });
+
+        sort($indices);
+        $this->assertSame([0, 1, 2, 3, 4, 5], $indices, 'One job per snapshot page, indexed from zero.');
+    }
+
+    // ── The deduplication ────────────────────────────────────────────────
+
+    public function test_a_second_request_while_an_export_is_active_creates_no_second_export(): void
+    {
+        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
+
+        $this->actingAs($owner)->post(route('knowledge.export', ['project' => $alpha->id]));
+
+        $second = $this->actingAs($owner)->post(route('knowledge.export', ['project' => $alpha->id]));
+
+        // Still exactly one request: the second answer points at it.
+        $second->assertRedirect(route('knowledge.index', ['project' => $alpha->id]));
+        $second->assertSessionHas('status', __('flash.knowledge_export.already_running'));
+
+        $this->assertSame(1, KnowledgeExport::count());
+        Queue::assertPushed(RenderKnowledgeExportSection::class, 6);
+    }
+
+    public function test_an_export_in_rendering_state_also_blocks_a_new_request(): void
+    {
+        [$owner, $workspace, $alpha] = $this->setupWorkspaceWithPages();
+
+        KnowledgeExport::factory()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => $alpha->id,
+            'requested_by' => $owner->id,
+            'status' => 'rendering',
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('knowledge.export', ['project' => $alpha->id]))
+            ->assertSessionHas('status', __('flash.knowledge_export.already_running'));
+
+        $this->assertSame(1, KnowledgeExport::count());
+    }
+
+    public function test_a_failed_export_does_not_block_a_new_request(): void
+    {
+        [$owner, $workspace, $alpha] = $this->setupWorkspaceWithPages();
+
+        KnowledgeExport::factory()->failed()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => $alpha->id,
+            'requested_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('knowledge.export', ['project' => $alpha->id]))
+            ->assertSessionHas('status', __('flash.knowledge_export.requested'));
+
+        $this->assertSame(2, KnowledgeExport::count(), 'A settled export never blocks a new request.');
     }
 
     // ── The refusal ──────────────────────────────────────────────────────
@@ -418,16 +318,16 @@ class KnowledgeExportTest extends TestCase
 
         $empty = CreateProject::run($workspace, $owner, ['name' => 'Projet vide']);
 
-        // Never a PDF without content: the refusal follows the standard
-        // validation contract, so the download channel reads its message.
+        // Never a request without content: the refusal follows the standard
+        // validation contract, so the form channel reads its message.
         $this->actingAs($owner)
-            ->getJson(route('knowledge.export', ['project' => $empty->id]))
+            ->postJson(route('knowledge.export', ['project' => $empty->id]))
             ->assertStatus(422)
             ->assertJsonValidationErrors(['project']);
 
         $this->assertSame(
             "Ce projet ne contient encore aucune page de connaissance : il n'y a rien à exporter.",
-            $this->actingAs($owner)->getJson(route('knowledge.export', ['project' => $empty->id]))->json('errors.project.0'),
+            $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $empty->id]))->json('errors.project.0'),
         );
 
         $english = $this->memberOf($workspace, 'member', [$empty->id]);
@@ -435,7 +335,7 @@ class KnowledgeExportTest extends TestCase
 
         $this->assertSame(
             'This project holds no knowledge page yet: there is nothing to export.',
-            $this->actingAs($english)->getJson(route('knowledge.export', ['project' => $empty->id]))->json('errors.project.0'),
+            $this->actingAs($english)->postJson(route('knowledge.export', ['project' => $empty->id]))->json('errors.project.0'),
         );
     }
 
@@ -447,7 +347,9 @@ class KnowledgeExportTest extends TestCase
         CreateKnowledgePage::run($workspace, $owner, ['title' => 'Partie', 'body' => 'Corps.', 'project_id' => $project->id])->delete();
 
         $this->actingAs($owner)
-            ->getJson(route('knowledge.export', ['project' => $project->id]))
+            ->postJson(route('knowledge.export', ['project' => $project->id]))
             ->assertStatus(422);
+
+        $this->assertSame(0, KnowledgeExport::count());
     }
 }

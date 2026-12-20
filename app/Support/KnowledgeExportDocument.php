@@ -20,7 +20,7 @@ use Carbon\CarbonImmutable;
  */
 class KnowledgeExportDocument
 {
-    private const ANCHOR_PREFIX = 'page-';
+    public const ANCHOR_PREFIX = 'page-';
 
     /** A glossary page: "Glossaire" or "Lexique" in its title, whatever the case. */
     private const GLOSSARY_TITLE_PATTERN = '~glossaire|lexique~i';
@@ -28,7 +28,7 @@ class KnowledgeExportDocument
     /** Two renderings settle the numbers; the third one only confirms. */
     private const RENDERING_ATTEMPTS = 3;
 
-    private const SUMMARY_INDENT_PT = 14;
+    public const SUMMARY_INDENT_PT = 14;
 
     public function __construct(private readonly PdfRenderer $renderer) {}
 
@@ -82,9 +82,51 @@ class KnowledgeExportDocument
      */
     public function html(string $workspaceName, string $projectName, array $pages, array $summaryNumbers = [], ?int $totalPages = null): string
     {
-        $glossary = self::glossaryOf($pages);
+        $summary = self::summary($pages);
         $body = [];
-        $summary = [];
+
+        foreach ($pages as $page) {
+            if ($summary['glossary'] === null || $page['id'] !== $summary['glossary']['id']) {
+                $body[] = self::section($page, $projectName);
+            }
+        }
+
+        $toc = array_map(
+            fn (array $entry): array => [...$entry, 'number' => $summaryNumbers[$entry['id']] ?? null],
+            $summary['entries'],
+        );
+
+        return view('pdf.knowledge-export', [
+            'title' => __('knowledge_export.document').' — '.$projectName,
+            'header' => $projectName.' — '.__('knowledge_export.document'),
+            'workspace' => $workspaceName,
+            'project' => $projectName,
+            'extractedOnLabel' => __('knowledge_export.extracted_on'),
+            'extractedOn' => self::extractedOn(),
+            'exportedPages' => self::exportedPages(count($pages)),
+            'labels' => self::labels($totalPages),
+            'glossary' => $summary['glossary'] === null ? null : self::section($summary['glossary'], $projectName),
+            'toc' => $toc,
+            'tocIndentPt' => self::SUMMARY_INDENT_PT,
+            'pages' => $body,
+            'totalPages' => $totalPages,
+        ])->render();
+    }
+
+    /**
+     * The entries of the summary: the glossary page first — it opens the
+     * document as the introduction —, then every other page in the
+     * document order, each at the depth it is read at. Shared with the
+     * assembled export, whose summary prints the same pages at the same
+     * indents, with the global sheet numbers.
+     *
+     * @param  array<int, array{id: string, title: string, body: string, ancestors: list<string>, ancestorIds: list<string>}>  $pages
+     * @return array{glossary: array{id: string, title: string, body: string, ancestors: list<string>, ancestorIds: list<string>}|null, entries: list<array{id: string, title: string, depth: int}>}
+     */
+    public static function summary(array $pages): array
+    {
+        $glossary = self::glossaryOf($pages);
+        $entries = [];
         $glossaryEntry = null;
 
         foreach ($pages as $page) {
@@ -96,7 +138,6 @@ class KnowledgeExportDocument
             $entry = [
                 'id' => $page['id'],
                 'title' => $page['title'],
-                'number' => $summaryNumbers[$page['id']] ?? null,
                 'depth' => $isGlossary ? 0 : count($page['ancestors']) - ($underGlossary ? 1 : 0),
             ];
 
@@ -106,38 +147,49 @@ class KnowledgeExportDocument
                 continue;
             }
 
-            $summary[] = $entry;
-            $body[] = self::section($page, $projectName);
+            $entries[] = $entry;
         }
 
         if ($glossaryEntry !== null) {
-            array_unshift($summary, $glossaryEntry);
+            array_unshift($entries, $glossaryEntry);
         }
 
-        $count = count($pages);
+        return ['glossary' => $glossary, 'entries' => $entries];
+    }
 
-        return view('pdf.knowledge-export', [
-            'title' => __('knowledge_export.document').' — '.$projectName,
-            'header' => $projectName.' — '.__('knowledge_export.document'),
-            'workspace' => $workspaceName,
-            'project' => $projectName,
-            'extractedOnLabel' => __('knowledge_export.extracted_on'),
-            'extractedOn' => CarbonImmutable::now()->locale(app()->getLocale())->isoFormat('LL'),
-            'exportedPages' => __($count === 1 ? 'knowledge_export.cover_pages' : 'knowledge_export.cover_pages_plural', ['count' => $count]),
-            'labels' => [
-                'document' => __('knowledge_export.document'),
-                'glossary' => __('knowledge_export.glossary'),
-                'contents' => __('knowledge_export.contents'),
-                'pageCount' => __('knowledge_export.page_count'),
-                'page' => __('knowledge_export.page'),
-                'pageOf' => __('knowledge_export.page_of', ['total' => $totalPages]),
-            ],
-            'glossary' => $glossary === null ? null : self::section($glossary, $projectName),
-            'toc' => $summary,
-            'tocIndentPt' => self::SUMMARY_INDENT_PT,
-            'pages' => $body,
-            'totalPages' => $totalPages,
-        ])->render();
+    /**
+     * The labels the document prints, in the language of the requester.
+     *
+     * @param  int|null  $totalSheets  The total printed after each sheet number; null while the document is still being measured.
+     * @return array{document: string, glossary: string, contents: string, pageCount: string, page: string, pageOf: string}
+     */
+    public static function labels(?int $totalSheets): array
+    {
+        return [
+            'document' => __('knowledge_export.document'),
+            'glossary' => __('knowledge_export.glossary'),
+            'contents' => __('knowledge_export.contents'),
+            'pageCount' => __('knowledge_export.page_count'),
+            'page' => __('knowledge_export.page'),
+            'pageOf' => __('knowledge_export.page_of', ['total' => $totalSheets]),
+        ];
+    }
+
+    /**
+     * The extraction date, as the cover prints it: the moment the document
+     * is produced.
+     */
+    public static function extractedOn(): string
+    {
+        return CarbonImmutable::now()->locale(app()->getLocale())->isoFormat('LL');
+    }
+
+    /**
+     * The number of exported pages, counted aloud on the cover.
+     */
+    public static function exportedPages(int $count): string
+    {
+        return __($count === 1 ? 'knowledge_export.cover_pages' : 'knowledge_export.cover_pages_plural', ['count' => $count]);
     }
 
     /**
@@ -149,7 +201,7 @@ class KnowledgeExportDocument
     private static function glossaryOf(array $pages): ?array
     {
         foreach ($pages as $page) {
-            if (preg_match(self::GLOSSARY_TITLE_PATTERN, $page['title']) === 1) {
+            if (self::isGlossaryTitle($page['title'])) {
                 return $page;
             }
         }
@@ -158,14 +210,27 @@ class KnowledgeExportDocument
     }
 
     /**
+     * Whether a page title names a glossary ("Glossaire", "Lexique"),
+     * whatever the case. The queued export renders those pages with the
+     * same glossary variant as this document, so the merge can place them
+     * in the preface without re-rendering them.
+     */
+    public static function isGlossaryTitle(string $title): bool
+    {
+        return preg_match(self::GLOSSARY_TITLE_PATTERN, $title) === 1;
+    }
+
+    /**
      * A page ready for the template: its body rendered, its breadcrumb
      * spelled out (the project, then every ancestor; the title comes as
-     * the section heading right below, it is not repeated).
+     * the section heading right below, it is not repeated). Shared with
+     * the queued jobs, which render each section of the asynchronous
+     * export with the exact same rule.
      *
      * @param  array{id: string, title: string, body: string, ancestors: list<string>, ancestorIds: list<string>}  $page
      * @return array{id: string, title: string, html: string, breadcrumb: string}
      */
-    private static function section(array $page, string $projectName): array
+    public static function section(array $page, string $projectName): array
     {
         return [
             'id' => $page['id'],

@@ -47,13 +47,15 @@ use App\Actions\Issues\ShowIssuesPage;
 use App\Actions\Issues\UpdateIssue;
 use App\Actions\Knowledge\CompareKnowledgePageVersions;
 use App\Actions\Knowledge\CreateKnowledgePage;
+use App\Actions\Knowledge\DeleteKnowledgeExport;
 use App\Actions\Knowledge\DeleteKnowledgePage;
-use App\Actions\Knowledge\ExportKnowledgePages;
+use App\Actions\Knowledge\DownloadKnowledgeExport;
 use App\Actions\Knowledge\ForceDeleteKnowledgePage;
 use App\Actions\Knowledge\GetKnowledgePageVersion;
 use App\Actions\Knowledge\ListEmbeddingsModels;
 use App\Actions\Knowledge\MoveKnowledgePage;
 use App\Actions\Knowledge\ReembedWorkspaceKnowledge;
+use App\Actions\Knowledge\RequestKnowledgeExport;
 use App\Actions\Knowledge\RestoreKnowledgePage;
 use App\Actions\Knowledge\RestoreKnowledgePageVersion;
 use App\Actions\Knowledge\SearchKnowledge;
@@ -346,9 +348,18 @@ Route::middleware(['auth', 'workspace'])->group(function (): void {
     // "create" is never captured as a page id.
     Route::get('/knowledge/create', ShowKnowledgeCreatePage::class)->name('knowledge.create');
     Route::post('/knowledge', CreateKnowledgePage::class)->name('knowledge.store');
-    // PDF export of a project's knowledge base (?project=<id>). Declared
-    // before /knowledge/{page} so "export" is never captured as a page id.
-    Route::get('/knowledge/export', ExportKnowledgePages::class)->name('knowledge.export');
+    // PDF export request of a project's knowledge base (body `project=<id>`).
+    // Declared before /knowledge/{page} so "export" is never captured as a
+    // page id.
+    Route::post('/knowledge/export', RequestKnowledgeExport::class)->name('knowledge.export');
+    // Download of a stored export (streamed from the private disk as a
+    // dated attachment) and deletion of an export — stored file, scratch
+    // chunks and record together, at any status. Both declared before
+    // /knowledge/{page} so "exports" is never taken for a page id.
+    Route::get('/knowledge/exports/{export}/download', DownloadKnowledgeExport::class)
+        ->name('knowledge.export.download');
+    Route::delete('/knowledge/exports/{export}', DeleteKnowledgeExport::class)
+        ->name('knowledge.export.delete');
     // Live knowledge autocomplete for the inline references (the `_`
     // trigger): fast LIKE title search within the reader's perimeter,
     // never the semantic engine. Declared before /knowledge/{page} so

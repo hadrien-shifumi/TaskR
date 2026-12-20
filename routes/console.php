@@ -85,5 +85,8 @@ Artisan::command('notifications:send-digests', function (): void {
 // Purge knowledge trash daily at 3 AM.
 Schedule::command('knowledge:purge-trash')->dailyAt('03:00');
 
+// Purge old knowledge exports daily at 3:30 AM.
+Schedule::command('knowledge:prune-exports')->dailyAt('03:30');
+
 // Digests: the command only queues jobs; the job decides whether to send.
 Schedule::command('notifications:send-digests')->hourly();

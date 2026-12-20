@@ -30,4 +30,24 @@ return [
         'dimensions' => (int) env('KNOWLEDGE_EMBEDDINGS_DIMENSIONS', 1024),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Knowledge base PDF exports (scheduled purge)
+    |--------------------------------------------------------------------------
+    |
+    | The daily `knowledge:prune-exports` command sweeps what the finished
+    | exports leave behind: a merged PDF stays downloadable for
+    | `retention_days`, a failed request keeps its trace for
+    | `failed_retention_hours` — both counted from the moment the export
+    | was requested. Active exports stuck for more than 24 hours are failed
+    | first, and orphan chunks follow the same 24-hour window (a fixed
+    | constant of the command).
+    |
+    */
+
+    'export' => [
+        'retention_days' => (int) env('KNOWLEDGE_EXPORT_RETENTION_DAYS', 7),
+        'failed_retention_hours' => (int) env('KNOWLEDGE_EXPORT_FAILED_RETENTION_HOURS', 48),
+    ],
+
 ];

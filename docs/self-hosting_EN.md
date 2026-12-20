@@ -165,6 +165,65 @@ instead of the bundled database:
    database, migrations run as usual. Backups are then managed provider-side
    (the compose `pg_dump` only applies to the bundled database).
 
+### Scheduled tasks (trash, PDF exports, digests)
+
+Three tasks run on a schedule: a daily purge of the knowledge base's trash
+at 3:00 AM, a daily purge of PDF exports at 3:30 AM
+(`knowledge:prune-exports`) and hourly sending of the e-mail digests.
+**They only run while Laravel's scheduler runs continuously** — without
+it, the trash fills up without emptying and PDF exports pile up:
+
+```bash
+php artisan schedule:work   # dedicated process (container, supervisor…), or in crontab:
+* * * * * cd /path/to/taskr && php artisan schedule:run >> /dev/null 2>&1
+```
+
+The provided `docker-compose.yml` only starts the `web` and `worker` roles
+— no service runs the scheduler. Add one, modeled on the `worker`:
+
+```yaml
+  scheduler:
+    image: ghcr.io/hadrien-shifumi/taskr:${TASKR_VERSION:-latest}
+    pull_policy: always
+    container_name: taskr-scheduler
+    command: ["php", "artisan", "schedule:work"]
+    env_file: .env
+    environment:
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+    volumes:
+      - ./storage:/app/storage
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+```
+
+PDF exports purge (`knowledge:prune-exports`): a successful export stays
+downloadable for `KNOWLEDGE_EXPORT_RETENTION_DAYS` days and a failure's
+trace is kept for `KNOWLEDGE_EXPORT_FAILED_RETENTION_HOURS` hours, both
+counted from the moment the export was requested. An export without
+progress for 24 hours is also marked "failed" (fixed threshold, not
+configurable). Final PDFs live in `storage/app/private` — the `./storage`
+mount, already persistent: include it in your backups; the rendering's
+temporary chunks go through `storage/app/tmp`, safe to wipe. The command
+accepts `--dry-run` to list what would be purged without deleting
+anything:
+
+```bash
+php artisan knowledge:prune-exports --dry-run
+```
+
+Retention durations, to adjust in the `.env`:
+
+```bash
+# PDF export retention durations (daily purge at 3:30 AM):
+#   KNOWLEDGE_EXPORT_RETENTION_DAYS=7           # a "ready" PDF stays downloadable for 7 days
+#   KNOWLEDGE_EXPORT_FAILED_RETENTION_HOURS=48  # a failure's trace is kept for 48 hours
+# (both counted from the moment the export was requested)
+```
+
 ## 2. `composer create-project` (self-hosted, no Docker)
 
 Same installer as [`installation_EN.md`](installation_EN.md) above —

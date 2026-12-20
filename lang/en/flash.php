@@ -127,6 +127,12 @@ return [
         'read_all' => 'All mentions marked as read.',
     ],
 
+    'knowledge_export' => [
+        'requested' => 'PDF export requested: it will be available shortly in the exports list.',
+        'already_running' => 'A PDF export is already in progress for this project.',
+        'deleted' => 'PDF export deleted.',
+    ],
+
     'page' => [
         'created' => 'Page ":title" created.',
         'updated' => 'Page ":title" updated.',

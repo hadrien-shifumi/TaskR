@@ -372,15 +372,34 @@ l'espace).
 - **Lien avec un ticket** : depuis la fiche d'un ticket, vous pouvez lier une
   ou plusieurs pages de connaissance pertinentes (recherche intégrée). Un
   badge indique combien de pages sont liées à un ticket.
-- **Export PDF** : quand le filtre de la page Connaissance est réglé sur un
-  projet, un bouton « Exporter en PDF » télécharge la base de connaissance
-  de ce projet : couverture (nombre de pages, date d'extraction, nombre de
+- **Export PDF (demande)** : quand le filtre de la page Connaissance est
+  réglé sur un projet, un bouton « Exporter en PDF » demande la préparation
+  du document : couverture (nombre de pages, date d'extraction, nombre de
   pages de connaissance exportées), lexique en introduction si le projet en
   a un, sommaire numéroté, une section par page dans l'ordre de l'arbre,
-  pied de page « Page N sur T ». Tout membre de l'espace peut exporter, dans
-  son périmètre de projets. Les images ne sont jamais reprises — le document
-  le mentionne explicitement. Un projet sans page de connaissance est refusé
-  avec un message.
+  pied de page « Page N sur T ». Les images ne sont jamais reprises — le
+  document le mentionne explicitement. La préparation prend quelques
+  instants : un message confirme la demande (« Export PDF demandé : il sera
+  disponible dans quelques instants dans la liste des exports. ») et
+  l'export apparaît dans le panneau « Exports PDF » de la page. Toute
+  personne ayant accès au projet peut exporter ; un projet sans page de
+  connaissance est refusé avec un message, et une seconde demande est
+  refusée tant qu'un export est déjà en cours (« Un export PDF est déjà en
+  cours pour ce projet. »).
+- **Suivi des exports PDF** : le panneau « Exports PDF » liste les 20
+  exports les plus récents du projet, chacun avec son statut — « En
+  préparation », « Génération en cours » (avec l'avancement « X / Y
+  sections »), « Prêt » ou « Échec » (avec la raison de l'échec) —, la date
+  de la demande et la taille du fichier. La liste se rafraîchit
+  automatiquement toutes les 3 secondes tant qu'un export est actif.
+- **Téléchargement et suppression** : un export « Prêt » se télécharge d'un
+  clic, sous le nom `base-connaissance-<projet>-<AAAA-MM-JJ>.pdf` (la date
+  est celle de la demande : un export donné correspond toujours au même
+  document). « Supprimer » efface le fichier après confirmation, quel que
+  soit le statut. Les exports sont ensuite effacés automatiquement : 7
+  jours après la demande pour un export réussi, 48 heures après pour un
+  échec ; un export bloqué plus de 24 heures sans progression passe
+  automatiquement en « Échec ».
 
 ## Notifications et mentions
 
@@ -420,7 +439,9 @@ l'écran, ou le contenu d'un commentaire supprimé.
   facturation.
 - **Exporter la base de connaissance d'un projet en PDF** : voir « [Base de
   connaissance](#base-de-connaissance) » — le bouton « Exporter en PDF »
-  apparaît quand le filtre de portée de cette page est réglé sur un projet.
+  apparaît quand le filtre de portée de cette page est réglé sur un projet ;
+  l'export se prépare en arrière-plan et se télécharge depuis le panneau
+  « Exports PDF » de cette même page une fois prêt.
 - **Sauvegarde complète de l'espace de travail** (réservée à l'Owner) :
   télécharge une archive contenant tous les projets, tickets, temps saisi,
   commentaires et toute la base de connaissance (avec son arborescence). Une

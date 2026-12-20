@@ -21,8 +21,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | Below you may configure as many filesystem disks as necessary, and you
-    | may even configure multiple disks for the same driver. Examples for
-    | most supported storage drivers are configured here for reference.
+    | may even configure multiple disks for the same driver as necessary.
+    | Examples for most supported storage drivers are configured here for
+    | reference.
     |
     | Supported drivers: "local", "ftp", "sftp", "s3"
     |
@@ -60,6 +61,16 @@ return [
             'report' => false,
         ],
 
+        // Scratch space of the asynchronous knowledge exports: each section
+        // job drops its PDF chunk here, the merge job assembles them, the
+        // scheduled purge wipes the directory. Never served, never public.
+        'tmp' => [
+            'driver' => 'local',
+            'root' => storage_path('app/tmp'),
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*
@@ -67,9 +78,9 @@ return [
     | Symbolic Links
     |--------------------------------------------------------------------------
     |
-    | Here you may configure the symbolic links that will be created when the
-    | `storage:link` Artisan command is executed. The array keys should be
-    | the locations of the links and the values should be their targets.
+    | Here you may configure the symbolic links that should be created when
+    | the "storage:link" Artisan command is executed. The array keys should
+    | be the locations of the links and the values should be their targets.
     |
     */
 

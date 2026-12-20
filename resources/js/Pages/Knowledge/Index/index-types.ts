@@ -23,6 +23,19 @@ export interface SearchResult {
     parentChain: { id: string; title: string }[];
 }
 
+/** One row of the exports panel, as the backend presenter shapes it. */
+export interface KnowledgeExportRow {
+    id: string;
+    status: 'pending' | 'rendering' | 'ready' | 'failed';
+    sectionsDone: number;
+    sectionsTotal: number;
+    pageCount: number | null;
+    fileSize: number | null;
+    requestedAt: string | null;
+    downloadUrl: string | null;
+    error: string | null;
+}
+
 /** 409 edit-conflict payload returned by the update endpoint. */
 export interface ConflictInfo {
     lastEditor: string | null;
@@ -40,4 +53,6 @@ export type PageProps = {
     results?: SearchResult[];
     searchUnavailable?: boolean;
     searchMode?: 'semantic' | 'lexical';
+    /** Present only while the sidebar filter is a real project scope. */
+    exports?: KnowledgeExportRow[];
 };

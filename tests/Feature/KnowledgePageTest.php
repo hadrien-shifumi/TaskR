@@ -6,6 +6,8 @@ use App\Actions\Knowledge\CreateKnowledgePage;
 use App\Actions\Knowledge\GetKnowledgePage;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Workspaces\CreateWorkspace;
+use App\Enums\KnowledgeExportStatus;
+use App\Models\KnowledgeExport;
 use App\Models\KnowledgePage;
 use App\Models\Membership;
 use App\Models\Project;
@@ -365,5 +367,89 @@ class KnowledgePageTest extends TestCase
                 ->where('selected.body', 'Vocabulaire du domaine.')
                 ->where('projectFilter', 'transverse')
                 ->has('pages', 1));
+    }
+
+    public function test_the_project_scope_exposes_the_exports_panel_payload(): void
+    {
+        Queue::fake();
+        [$owner, $workspace, $project] = $this->setupWorkspace();
+
+        // Two exports on the filtered project — a running request and a
+        // stored PDF — plus one on a sibling project that must stay away.
+        $older = KnowledgeExport::factory()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => $project->id,
+            'requested_by' => $owner->id,
+            'sections_total' => 5,
+            'sections_done' => 2,
+        ]);
+        KnowledgeExport::query()->whereKey($older->getKey())
+            ->update(['created_at' => now()->subHour()]);
+        $newer = KnowledgeExport::factory()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => $project->id,
+            'requested_by' => $owner->id,
+            'status' => KnowledgeExportStatus::Ready,
+            'sections_total' => 3,
+            'sections_done' => 3,
+            'file_size' => 2048,
+        ]);
+        $sibling = CreateProject::run($workspace, $owner, ['name' => 'Autre']);
+        KnowledgeExport::factory()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => $sibling->id,
+            'requested_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('knowledge.index', ['project' => $project->id]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Knowledge/Index/index-page')
+                ->has('exports', 2)
+                ->where('exports.0.id', $newer->id)
+                ->where('exports.0.status', 'ready')
+                ->where('exports.0.sectionsDone', 3)
+                ->where('exports.0.sectionsTotal', 3)
+                ->where('exports.0.downloadUrl', route('knowledge.export.download', ['export' => $newer->id]))
+                ->where('exports.0.error', null)
+                ->where('exports.1.id', $older->id)
+                ->where('exports.1.status', 'pending')
+                ->where('exports.1.sectionsDone', 2)
+                ->where('exports.1.sectionsTotal', 5)
+                ->where('exports.1.downloadUrl', null));
+    }
+
+    public function test_the_exports_payload_stays_away_without_a_project_scope(): void
+    {
+        Queue::fake();
+        [$owner, $workspace, $project] = $this->setupWorkspace();
+
+        KnowledgeExport::factory()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => $project->id,
+            'requested_by' => $owner->id,
+        ]);
+
+        // The bare index: no scope at all.
+        $this->actingAs($owner)
+            ->get('/knowledge')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->missing('exports'));
+
+        // The transverse scope has no document of its own.
+        $this->actingAs($owner)
+            ->get('/knowledge?project=transverse')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->missing('exports'));
+
+        // A transverse page open: the deep link carries no project scope.
+        $page = CreateKnowledgePage::run($workspace, $owner, ['title' => 'Glossaire', 'body' => 'Corps.']);
+        $this->actingAs($owner)
+            ->get('/knowledge/'.$page->id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('projectFilter', 'transverse')
+                ->missing('exports'));
     }
 }

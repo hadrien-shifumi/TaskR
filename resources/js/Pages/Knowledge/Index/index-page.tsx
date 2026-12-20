@@ -4,16 +4,17 @@ import { FilterBar } from '@/components/filter-bar';
 import { FlashBanner } from '@/components/flash-banner';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Download, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { downloadExport } from '@/lib/download-export';
 import type { PageSharedProps } from '@/types';
 import { IndexDeleteDialog } from './components/index-delete-dialog';
 import { IndexEmptyStates } from './components/index-empty-states';
+import { IndexExportsPanel } from './components/index-exports-panel';
 import { IndexPageContent } from './components/index-page-content';
 import { IndexSearchResults } from './components/index-search-results';
+import { isExportActive } from './index-methods';
 import type { PageProps } from './index-types';
 
 /**
@@ -22,14 +23,12 @@ import type { PageProps } from './index-types';
  * partial reloads and the project-scoped PDF export.
  */
 export default function KnowledgeIndex() {
-    const { pages, projects, selected, projectFilter, query, results, searchUnavailable, searchMode } = usePage<PageProps>().props;
+    const { pages, projects, selected, projectFilter, query, results, searchUnavailable, searchMode, exports } = usePage<PageProps>().props;
     const { workspace } = usePage<PageSharedProps>().props;
     const { t } = useTranslation();
 
     const [deleting, setDeleting] = useState(false);
     const [search, setSearch] = useState(query ?? '');
-    const [exportingPdf, setExportingPdf] = useState(false);
-    const [exportError, setExportError] = useState<string | null>(null);
 
     const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -61,7 +60,7 @@ export default function KnowledgeIndex() {
         router.get(route('knowledge.index'), params, {
             preserveState: true,
             preserveScroll: true,
-            only: ['pages', 'selected', 'projectFilter'],
+            only: ['pages', 'selected', 'projectFilter', 'exports'],
         });
     };
 
@@ -73,26 +72,28 @@ export default function KnowledgeIndex() {
         ? projects.find((project) => project.id === projectFilter)
         : undefined;
 
-    /** Downloads the knowledge base of the scoped project as a PDF
-     *  document. A refusal (a project without any page) shows the server's
-     *  localized message through the file-delivery channel. */
-    const exportPdf = async () => {
+    // One export at a time per project (server dedup): the button locks
+    // while a request is pending or rendering, the panel follows the work.
+    const exportInProgress = (exports ?? []).some(isExportActive);
+
+    // The export request is a one-field form: the scope rides the body and
+    // stays in step with the sidebar filter, the Inertia error bag carries
+    // the server's refusal message.
+    const exportForm = useForm<{ project: string }>({ project: exportProject?.id ?? '' });
+
+    useEffect(() => {
+        exportForm.setData('project', exportProject?.id ?? '');
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- useForm returns a stable instance.
+    }, [exportProject?.id]);
+
+    /** Asks for the knowledge base of the scoped project to be exported as
+     *  a PDF document: the request is recorded server-side, the rendering
+     *  runs in the background. A refusal (a project without any page)
+     *  shows the server's localized message through the error bag. */
+    const requestExport = () => {
         if (!exportProject) return;
 
-        setExportError(null);
-        setExportingPdf(true);
-
-        const result = await downloadExport(
-            route('knowledge.export'),
-            { project: exportProject.id },
-            t('knowledge.export.failed'),
-        );
-
-        setExportingPdf(false);
-
-        if (!result.ok) {
-            setExportError(result.error);
-        }
+        exportForm.post(route('knowledge.export'), { preserveScroll: true });
     };
 
     // Debounced semantic search: fires 400 ms after the last keystroke, with
@@ -190,16 +191,26 @@ export default function KnowledgeIndex() {
             actions={
                 <>
                     {exportProject ? (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={exportPdf}
-                            disabled={exportingPdf}
-                            data-test="knowledge-export-pdf"
-                        >
-                            <Download aria-hidden />
-                            {t('knowledge.export.button')}
-                        </Button>
+                        <span className="flex items-center gap-2">
+                            {exportInProgress ? (
+                                <span
+                                    data-test="knowledge-export-in-progress"
+                                    className="text-xs text-muted-foreground"
+                                >
+                                    {t('knowledge.export.inProgress')}
+                                </span>
+                            ) : null}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={requestExport}
+                                disabled={exportForm.processing || exportInProgress}
+                                data-test="knowledge-export-pdf"
+                            >
+                                <Download aria-hidden />
+                                {t('knowledge.export.button')}
+                            </Button>
+                        </span>
                     ) : null}
                     <Button size="sm" onClick={() => router.get(route('knowledge.create'))}>
                         <Plus />
@@ -212,9 +223,9 @@ export default function KnowledgeIndex() {
 
             <FlashBanner />
 
-            {exportError ? (
+            {exportForm.errors.project ? (
                 <p role="alert" data-test="export-error" className="mb-4 text-sm text-destructive">
-                    {exportError}
+                    {exportForm.errors.project}
                 </p>
             ) : null}
 
@@ -228,6 +239,8 @@ export default function KnowledgeIndex() {
                 visible={results !== undefined ? results.length : pages.length}
                 total={pages.length}
             />
+
+            {exports !== undefined && exportProject ? <IndexExportsPanel exports={exports} /> : null}
 
             {searchUnavailable ? (
                 <Banner variant="warning" className="mb-4">

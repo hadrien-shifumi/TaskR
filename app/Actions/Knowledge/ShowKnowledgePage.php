@@ -3,13 +3,16 @@
 namespace App\Actions\Knowledge;
 
 use App\Actions\Concerns\AuthorizesWorkspaceAccess;
+use App\Models\KnowledgeExport;
 use App\Models\KnowledgePage;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Presenters\Knowledge\KnowledgeExportPresenter;
 use App\Presenters\Projects\ProjectPresenter;
 use App\Responders\Knowledge\KnowledgePageResponder;
 use App\Support\WorkspaceContext;
 use Illuminate\Support\Fluent;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Lorisleiva\Actions\ActionRequest;
 use Lorisleiva\Actions\Concerns\AsController;
@@ -54,7 +57,7 @@ class ShowKnowledgePage
     }
 
     /**
-     * @return array{pages: array<int, array<string, mixed>>, projects: array<int, array<string, mixed>>, selected: array<string, mixed>|null, projectFilter: string|null}
+     * @return array{pages: array<int, array<string, mixed>>, projects: array<int, array<string, mixed>>, selected: array<string, mixed>|null, projectFilter: string|null, exports?: list<array<string, mixed>>}
      */
     public function handle(Workspace $workspace, ?KnowledgePage $selected = null, ?User $user = null, ?string $projectFilter = null): array
     {
@@ -69,7 +72,7 @@ class ShowKnowledgePage
             app(WorkspaceContext::class)->abortUnlessKnowledgePageAccessible($user, $selected);
         }
 
-        return [
+        $data = [
             'pages' => ListKnowledgePages::run($workspace, $user, $projectFilter),
             'projects' => $workspace->projects()
                 ->when($scope !== null, fn ($query) => $query->whereIn('id', $scope))
@@ -80,6 +83,21 @@ class ShowKnowledgePage
             'selected' => $selected !== null ? GetKnowledgePage::run($selected, $user) : null,
             'projectFilter' => $projectFilter,
         ];
+
+        // The exports panel only exists for a real project scope: the
+        // transverse scope (and the scope-less index) ship no `exports`
+        // key at all, so the panel never renders there.
+        if ($projectFilter !== null && Str::isUlid($projectFilter)) {
+            $data['exports'] = KnowledgeExportPresenter::collection(
+                KnowledgeExport::query()
+                    ->where('project_id', $projectFilter)
+                    ->latest()
+                    ->limit(20)
+                    ->get(),
+            );
+        }
+
+        return $data;
     }
 
     public function asController(ActionRequest $request, KnowledgePageResponder $responder, ?KnowledgePage $page = null): Response

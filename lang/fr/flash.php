@@ -126,6 +126,12 @@ return [
         'read_all' => 'Toutes les mentions ont été marquées comme lues.',
     ],
 
+    'knowledge_export' => [
+        'requested' => 'Export PDF demandé : il sera disponible dans quelques instants dans la liste des exports.',
+        'already_running' => 'Un export PDF est déjà en cours pour ce projet.',
+        'deleted' => 'Export PDF supprimé.',
+    ],
+
     'page' => [
         'created' => 'Page « :title » créée.',
         'updated' => 'Page « :title » mise à jour.',
