@@ -158,3 +158,31 @@ function seedProjectWithHealth(Workspace $workspace, User $owner): Project
 
     return $project;
 }
+
+/**
+ * Chart views registered in the project trends card, read from the registry
+ * source (resources/js/components/project-trends-views.ts): view key =>
+ * whether it is a time series (it then follows the period selector). The
+ * rail renders exactly this list, so the health browser scenarios iterate
+ * it — a view is covered the moment it is registered.
+ *
+ * @return array<string, bool>
+ */
+function registeredChartViews(): array
+{
+    $source = file_get_contents(resource_path('js/components/project-trends-views.ts'));
+
+    preg_match_all('/\{\s*key:\s*\'([^\']+)\'[^}]*?timeSeries:\s*(true|false)/', (string) $source, $matches, PREG_SET_ORDER);
+
+    $views = [];
+
+    foreach ($matches as $match) {
+        $views[$match[1]] = $match[2] === 'true';
+    }
+
+    Assert::assertSame(count($matches), substr_count((string) $source, 'key: \''), 'Every registered chart view declares a key and its timeSeries flag on one entry.');
+
+    Assert::assertNotEmpty($views, 'The project trends card registers no chart view.');
+
+    return $views;
+}

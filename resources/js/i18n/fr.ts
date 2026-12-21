@@ -552,6 +552,10 @@ const fr: typeof en = {
             "Fermés et déplacés sont suivis depuis le {{date}} (mise en place du journal d'activité) : avant, chaque jour vaut zéro.",
         issuesByType: "Tickets par type",
         issuesByTypeEmpty: "Aucun ticket",
+        trendsViews: "Graphiques",
+        charts: {
+            legend: "Légende",
+        },
         export: {
             button: "Exporter le temps",
             title: "Exporter les saisies de temps",

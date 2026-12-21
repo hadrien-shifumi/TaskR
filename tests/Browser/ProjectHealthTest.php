@@ -5,6 +5,37 @@ use App\Models\Invitation;
 use App\Models\User;
 use App\Support\WorkspaceContext;
 use Illuminate\Support\Str;
+use Pest\Browser\Api\PendingAwaitablePage;
+
+/**
+ * Waits (bounded) for a client-side JS predicate: recharts only draws a
+ * chart once its container has reported a size, a frame after the click
+ * that mounts the pane, and Inertia updates a prop after its round trip.
+ */
+function waitForProjectHealthPredicate(PendingAwaitablePage $page, string $expectation, string $subject): void
+{
+    $deadline = 5000;
+
+    $result = $page->script(<<<JS
+        (async () => {
+            const deadline = Date.now() + {$deadline};
+
+            while (Date.now() < deadline) {
+                if ({$expectation}) {
+                    return true;
+                }
+
+                await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+
+            return false;
+        })()
+        JS);
+
+    if ($result !== true) {
+        throw new RuntimeException("Project health condition not met: {$subject}");
+    }
+}
 
 it('shows the project health overview badge and the health page indicators', function () {
     [$owner, $workspace] = setupBrowserWorkspace();
@@ -182,48 +213,294 @@ it('shows the daily trend chart with its period selector', function () {
     $page->assertNoSmoke();
 });
 
-it('splits the trends card with an issues-by-type pie chart excluding cancelled', function () {
+it('switches the trends card between the trend chart and the issues-by-type pie with an icon rail', function () {
     [$owner, $workspace] = setupBrowserWorkspace();
     $project = seedProjectWithHealth($workspace, $owner);
     $this->actingAs($owner);
 
     $page = visit('/projects/'.$project->id.'/health');
 
-    // The trends card splits vertically: the line chart keeps its pane, the
-    // pie chart renders beside it with the visible categories only.
+    // Scenario "Graphiques d'évolution": one chart at a time. The card
+    // opens on the trend view — the rail's line icon is pressed and the pie
+    // pane is not rendered at all.
     $page->assertVisible('@trends')
         ->assertVisible('@trends-chart')
-        ->assertVisible('@trends-type-chart');
+        ->assertMissing('@trends-type-chart')
+        ->assertAttribute('@trends-view-trends', 'aria-pressed', 'true')
+        ->assertAttribute('@trends-view-type', 'aria-pressed', 'false');
 
-    // The pie actually draws its three visible slices (backlog / in progress /
-    // done — cancelled excluded): recharts 3 renders no SVG at all when the
-    // chart never reports a container size.
-    $page->assertCount('[data-test="trends-type-chart"] .recharts-pie-sector', 3);
-
-    // Seeded distribution: 3 backlog, 2 in progress, 4 done — the pie legend
-    // carries the same counts.
-    $page->assertSeeIn('@pie-legend-backlog', '3')
-        ->assertSeeIn('@pie-legend-in_progress', '2')
-        ->assertSeeIn('@pie-legend-done', '4');
-
-    // The legend sits on a single horizontal row, mirroring the line chart's
-    // legend: every item shares the same vertical position.
+    // The switcher is a vertical icon rail on the left of the chart: its
+    // two icons stack (same horizontal position) and sit left of the chart.
     $page->assertScript(
-        'Array.from(document.querySelectorAll(\'[data-test="trends-type-legend"] li\')).every((item) => item.offsetTop === document.querySelector(\'[data-test="trends-type-legend"] li\').offsetTop)',
+        '(() => { const [first, second] = document.querySelectorAll(\'[data-test="trends-views"] button\'); return first.offsetLeft === second.offsetLeft && second.offsetTop > first.offsetTop; })()',
+    );
+    $page->assertScript(
+        'document.querySelector(\'[data-test="trends-views"]\').getBoundingClientRect().right < document.querySelector(\'[data-test="trends-chart"]\').getBoundingClientRect().left',
     );
 
-    // Cancelled tickets never appear in the pie (archived ones are already
-    // absent from the payload).
-    $page->assertDontSeeIn('@trends-type', 'Cancelled');
+    // The pie icon swaps the pane for the issues-by-type view: the line
+    // chart is gone, the pressed state moves, and the pie draws its three
+    // visible slices (backlog / in progress / done — cancelled excluded).
+    $page->click('@trends-view-type');
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelectorAll(\'[data-test="trends-type-chart"] .recharts-pie-sector\').length === 3',
+        'the pie draws its three sectors',
+    );
+
+    $page->assertAttribute('@trends-view-type', 'aria-pressed', 'true')
+        ->assertAttribute('@trends-view-trends', 'aria-pressed', 'false')
+        ->assertSee('Issues by type')
+        ->assertVisible('@trends-type-chart')
+        ->assertMissing('@trends-chart')
+        ->assertCount('[data-test="trends-type-chart"] .recharts-pie-sector', 3);
+
+    // Seeded distribution: 3 backlog, 2 in progress, 4 done — the pie legend
+    // carries the same counts, on a single horizontal row mirroring the line
+    // chart's legend.
+    $page->assertSeeIn('@pie-legend-backlog', '3')
+        ->assertSeeIn('@pie-legend-in_progress', '2')
+        ->assertSeeIn('@pie-legend-done', '4')
+        ->assertScript(
+            'Array.from(document.querySelectorAll(\'[data-test="trends-type-legend"] li\')).every((item) => item.offsetTop === document.querySelector(\'[data-test="trends-type-legend"] li\').offsetTop)',
+        )
+        ->assertDontSeeIn('@trends-type', 'Cancelled');
+
+    // The line icon swaps back: the trend chart draws its three curves
+    // again and the pie pane is gone.
+    $page->click('@trends-view-trends');
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelectorAll(\'[data-test="trends-chart"] .recharts-line-curve\').length === 3',
+        'the trend chart draws its three curves',
+    );
+
+    $page->assertVisible('@trends-chart')
+        ->assertMissing('@trends-type-chart')
+        ->assertCount('[data-test="trends-chart"] .recharts-line-curve', 3)
+        ->assertAttribute('@trends-view-trends', 'aria-pressed', 'true');
 
     // The period selector still reloads the trends only: the pie is a
     // current snapshot and survives the switch — sectors and all.
     $page->click('@trends-period')
-        ->click('[role="option"]:has-text("Last 90 days")')
-        ->wait(1)
-        ->assertSeeIn('@trends-period', 'Last 90 days')
-        ->assertVisible('@trends-type-chart')
-        ->assertCount('[data-test="trends-type-chart"] .recharts-pie-sector', 3);
+        ->click('[role="option"]:has-text("Last 90 days")');
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelector(\'[data-test="trends-period"]\').textContent.includes("Last 90 days")',
+        'the period selector shows the new period',
+    );
+
+    $page->click('@trends-view-type');
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelectorAll(\'[data-test="trends-type-chart"] .recharts-pie-sector\').length === 3',
+        'the pie still draws its three sectors after the period switch',
+    );
 
     $page->assertNoSmoke();
+});
+
+it('keeps every trends card test hook after the chart views split', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    $project = seedProjectWithHealth($workspace, $owner);
+    $this->actingAs($owner);
+
+    $page = visit('/projects/'.$project->id.'/health');
+
+    // T1 — socle des graphiques: splitting the card into a shell and one
+    // component per view moves no hook. Card, rail, view buttons and the
+    // trend view first.
+    $page->assertVisible('@trends')
+        ->assertVisible('@trends-views')
+        ->assertVisible('@trends-view-trends')
+        ->assertVisible('@trends-view-type')
+        ->assertVisible('@trends-chart')
+        ->assertVisible('@trends-period');
+
+    // The issues-by-type view keeps its pane, chart and legend hooks.
+    $page->click('@trends-view-type');
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelectorAll(\'[data-test="trends-type-chart"] .recharts-pie-sector\').length === 3',
+        'the pie draws its three sectors',
+    );
+
+    $page->assertVisible('@trends-type')
+        ->assertVisible('@trends-type-chart')
+        ->assertVisible('@trends-type-legend')
+        ->assertVisible('@pie-legend-backlog')
+        ->assertVisible('@pie-legend-in_progress')
+        ->assertVisible('@pie-legend-done')
+        ->assertNoSmoke();
+});
+
+it('renders one rail button per registered chart view and mounts only the pressed pane', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    $project = seedProjectWithHealth($workspace, $owner);
+    $this->actingAs($owner);
+
+    $views = array_keys(registeredChartViews());
+    $page = visit('/projects/'.$project->id.'/health');
+
+    $page->assertVisible('@trends-views')
+        ->assertCount('[data-test="trends-views"] button', count($views));
+
+    foreach ($views as $key) {
+        // Hovering the icon opens its tooltip, with the view title — the
+        // same text as the accessible name, never a raw i18n key.
+        $page->assertAttributeDoesntContain("@trends-view-{$key}", 'aria-label', 'projectHealth.');
+        $page->hover("@trends-view-{$key}");
+        waitForProjectHealthPredicate(
+            $page,
+            'Array.from(document.querySelectorAll(\'[data-slot="tooltip-content"]\')).some((node) => node.textContent.trim() === document.querySelector(\'[data-test="trends-view-'.$key.'"]\').getAttribute(\'aria-label\'))',
+            "the {$key} rail icon shows its tooltip",
+        );
+
+        // Pressing the icon mounts its pane and moves the pressed state: the
+        // other icons release.
+        $page->click("@trends-view-{$key}");
+        $page->assertAttribute("@trends-view-{$key}", 'aria-pressed', 'true');
+
+        foreach ($views as $other) {
+            if ($other !== $key) {
+                $page->assertAttribute("@trends-view-{$other}", 'aria-pressed', 'false');
+            }
+        }
+
+        // The pane heading carries the view title.
+        waitForProjectHealthPredicate(
+            $page,
+            'document.querySelector(\'[data-test="trends-pane"] h2\') !== null && document.querySelector(\'[data-test="trends-pane"] h2\').textContent.trim() === document.querySelector(\'[data-test="trends-view-'.$key.'"]\').getAttribute(\'aria-label\')',
+            "the {$key} pane heading names the view",
+        );
+
+        // One chart at a time: the pressed view draws its graph and no
+        // other view is mounted in the card.
+        waitForProjectHealthPredicate(
+            $page,
+            'document.querySelectorAll(\'[data-test="trends"] svg.recharts-surface[role="application"]\').length === 1',
+            "the {$key} view draws one chart and no other view is mounted",
+        );
+    }
+
+    $page->assertNoSmoke();
+});
+
+it('renders the period selector only on the time series views', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    $project = seedProjectWithHealth($workspace, $owner);
+    $this->actingAs($owner);
+
+    $page = visit('/projects/'.$project->id.'/health');
+
+    // Time series views share the period selector in their pane header —
+    // it reloads the series prop only. Snapshots ignore the period: their
+    // header carries the title alone.
+    foreach (registeredChartViews() as $key => $timeSeries) {
+        $page->click("@trends-view-{$key}");
+        waitForProjectHealthPredicate(
+            $page,
+            'document.querySelector(\'[data-test="trends-pane"] h2\') !== null && document.querySelector(\'[data-test="trends-pane"] h2\').textContent.trim() === document.querySelector(\'[data-test="trends-view-'.$key.'"]\').getAttribute(\'aria-label\')',
+            "the {$key} pane is on display",
+        );
+
+        $page->assertScript(
+            'document.querySelector(\'[data-test="trends-pane-header"] [data-test="trends-period"]\') !== null',
+            $timeSeries,
+        );
+    }
+
+    $page->assertNoSmoke();
+});
+
+it('wraps the chart rail into a new column instead of hiding icons', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    $project = seedProjectWithHealth($workspace, $owner);
+    $this->actingAs($owner);
+
+    $page = visit('/projects/'.$project->id.'/health');
+
+    $page->assertVisible('@trends-chart')
+        ->assertNoSmoke();
+
+    // The rail never grows taller than the chart zone (h-64): an icon that
+    // does not fit stacks in a second column instead of overflowing or
+    // being clipped. The registry holds two views today — clone the
+    // pressed icon until the rail outgrows the chart zone.
+    $laidOut = $page->script(<<<'JS'
+        (() => {
+            const rail = document.querySelector('[data-test="trends-views"]');
+            const zone = document.querySelector('[data-test="trends-chart"]').getBoundingClientRect();
+            const prototype = rail.querySelector('button');
+
+            for (let index = 0; index < 12; index += 1) {
+                rail.appendChild(prototype.cloneNode(true));
+            }
+
+            const buttons = Array.from(rail.querySelectorAll('button'));
+            const railBox = rail.getBoundingClientRect();
+            const columns = new Set(buttons.map((button) => button.offsetLeft));
+            const inside = (box) => box.top >= railBox.top && box.bottom <= railBox.bottom + 1 && box.left >= railBox.left && box.right <= railBox.right + 1;
+
+            // Icons keep stacking top to bottom: each column holds several of them.
+            const stacked = Array.from(columns).every((left) => buttons.filter((button) => button.offsetLeft === left).length > 1);
+
+            return railBox.height <= zone.height
+                && columns.size >= 2
+                && stacked
+                && buttons.every((button) => inside(button.getBoundingClientRect()));
+        })()
+        JS);
+
+    expect($laidOut)->toBeTrue();
+});
+
+it('shows a localized empty state with an icon when a chart has nothing to plot', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    $this->actingAs($owner);
+
+    // An empty project: the issues-by-type view has no slice to draw.
+    $page = visit('/projects/'.$project->id.'/health');
+    $page->click('@trends-view-type');
+
+    // English: an icon and one sentence, centered inside the chart zone
+    // height (h-64) — never an empty chart nor a misleading zero.
+    $page->assertVisible('@chart-empty')
+        ->assertSeeIn('@chart-empty', 'No issues')
+        ->assertPresent('[data-test="chart-empty"] svg')
+        ->assertMissing('[data-test="trends-type-chart"] .recharts-surface');
+
+    $centered = $page->script(<<<'JS'
+        (() => {
+            const zone = document.querySelector('[data-test="trends-type-chart"]').getBoundingClientRect();
+            const empty = document.querySelector('[data-test="chart-empty"]').getBoundingClientRect();
+            const center = (box) => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
+            const zoneCenter = center(zone);
+            const emptyCenter = center(empty);
+
+            return zone.height === 256
+                && empty.top >= zone.top
+                && empty.bottom <= zone.bottom
+                && Math.abs(emptyCenter.x - zoneCenter.x) <= 1
+                && Math.abs(emptyCenter.y - zoneCenter.y) <= 1;
+        })()
+        JS);
+
+    expect($centered)->toBeTrue();
+
+    $page->assertNoSmoke();
+
+    // French: the same view reads in the user's locale — the rail name and
+    // the empty sentence alike.
+    $owner->update(['locale' => 'fr']);
+    app(WorkspaceContext::class)->set($workspace);
+    $this->actingAs($owner);
+
+    $page = visit('/projects/'.$project->id.'/health');
+    $page->click('@trends-view-type');
+
+    $page->assertAttribute('@trends-view-type', 'aria-label', 'Tickets par type')
+        ->assertAttribute('@trends-view-trends', 'aria-label', 'Évolution des tickets')
+        ->assertSeeIn('@chart-empty', 'Aucun ticket')
+        ->assertNoSmoke();
 });

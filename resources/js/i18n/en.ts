@@ -550,6 +550,10 @@ const en = {
             "Closed and moved are tracked since {{date}} (activity journal introduction): before that, days read as zero.",
         issuesByType: "Issues by type",
         issuesByTypeEmpty: "No issues",
+        trendsViews: "Charts",
+        charts: {
+            legend: "Legend",
+        },
         export: {
             button: "Export time",
             title: "Export time entries",
