@@ -29,7 +29,7 @@ export interface ProjectOption {
     name: string;
 }
 
-type TreeNode = PageRef & { children: TreeNode[] };
+export type TreeNode = PageRef & { children: TreeNode[] };
 
 /**
  * Drag & drop context threaded down to the tree rows: which page is
@@ -78,7 +78,7 @@ type KnowledgeSidebarProps = {
     onMovePage?: (pageId: string, parentId: string | null) => void;
 };
 
-function buildTree(pages: PageRef[]): TreeNode[] {
+export function buildTree(pages: PageRef[]): TreeNode[] {
     const byId = new Map<string, TreeNode>();
     pages.forEach((page) => byId.set(page.id, { ...page, children: [] }));
 
@@ -99,7 +99,7 @@ function buildTree(pages: PageRef[]): TreeNode[] {
  * the subtree a drag can never be dropped onto, or a hierarchy cycle
  * would appear before the server even gets a say.
  */
-function descendantIdsOf(pages: PageRef[], pageId: string): Set<string> {
+export function descendantIdsOf(pages: PageRef[], pageId: string): Set<string> {
     const childrenByParent = new Map<string | null, PageRef[]>();
     pages.forEach((page) => {
         const list = childrenByParent.get(page.parentId) ?? [];

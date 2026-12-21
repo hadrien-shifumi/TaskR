@@ -117,6 +117,9 @@ return [
         'project_guest_read_only' => 'Les pages de connaissance du projet sont réservées aux contributeurs de son équipe : le rôle Invité ne permet pas de les créer ni de les modifier.',
         'conflict_detected' => 'Cette page a été modifiée par :editor pendant votre édition.',
         'export_empty' => "Ce projet ne contient encore aucune page de connaissance : il n'y a rien à exporter.",
+        'export_pages_empty' => 'Sélectionne au moins une page à embarquer dans le PDF.',
+        'export_pages_unknown' => 'Au moins une page sélectionnée est inconnue, corbeillée ou hors du projet.',
+        'export_pages_parent' => 'Une sous-page ne peut pas être exportée sans sa page parente : sélectionne aussi les pages parentes concernées.',
     ],
 
     'project_member' => [

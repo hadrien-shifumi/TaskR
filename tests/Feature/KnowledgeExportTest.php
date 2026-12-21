@@ -352,4 +352,234 @@ class KnowledgeExportTest extends TestCase
 
         $this->assertSame(0, KnowledgeExport::count());
     }
+
+    // ── Cherry-picking ───────────────────────────────────────────────────
+
+    /**
+     * A page of a project by its title — the setup fixture keeps the titles
+     * unique inside a project.
+     */
+    private function page(Project $project, string $title): KnowledgePage
+    {
+        return KnowledgePage::query()
+            ->where('project_id', $project->getKey())
+            ->where('title', $title)
+            ->sole();
+    }
+
+    public function test_export_snapshots_a_cherry_picked_subset_in_document_order(): void
+    {
+        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
+
+        $response = $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => [
+                $this->page($alpha, 'Zèbre')->id,
+                $this->page($alpha, 'Alpha')->id,
+                $this->page($alpha, 'Milieu')->id,
+                $this->page($alpha, 'Feuille')->id,
+            ],
+        ]);
+
+        $response->assertRedirect(route('knowledge.index', ['project' => $alpha->id]));
+
+        $export = KnowledgeExport::withoutWorkspaceScope()->sole();
+
+        // The snapshot keeps the document order of the full export, narrowed
+        // to the selection: Alpha before Milieu, Feuille right after Milieu,
+        // Zèbre last — the request order never leaks into the document.
+        $this->assertSame([
+            $this->page($alpha, 'Alpha')->id,
+            $this->page($alpha, 'Milieu')->id,
+            $this->page($alpha, 'Feuille')->id,
+            $this->page($alpha, 'Zèbre')->id,
+        ], $export->page_ids);
+        $this->assertSame(4, $export->sections_total);
+        $this->assertSame(0, $export->sections_done);
+        Queue::assertPushed(RenderKnowledgeExportSection::class, 4);
+    }
+
+    public function test_export_accepts_a_full_chain_selection(): void
+    {
+        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
+
+        $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => [
+                $this->page($alpha, 'Alpha')->id,
+                $this->page($alpha, 'Milieu')->id,
+                $this->page($alpha, 'Feuille')->id,
+            ],
+        ])->assertRedirect();
+
+        $export = KnowledgeExport::withoutWorkspaceScope()->sole();
+
+        $this->assertSame([
+            $this->page($alpha, 'Alpha')->id,
+            $this->page($alpha, 'Milieu')->id,
+            $this->page($alpha, 'Feuille')->id,
+        ], $export->page_ids);
+        $this->assertSame(3, $export->sections_total);
+    }
+
+    public function test_export_refuses_a_sub_page_whose_parent_is_not_selected(): void
+    {
+        [$owner, $workspace, $alpha] = $this->setupWorkspaceWithPages();
+
+        $response = $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => [$this->page($alpha, 'Feuille')->id],
+        ]);
+
+        $response->assertStatus(422)->assertJsonValidationErrors(['pages']);
+
+        $this->assertSame(
+            'Une sous-page ne peut pas être exportée sans sa page parente : sélectionne aussi les pages parentes concernées.',
+            $response->json('errors.pages.0'),
+        );
+
+        $this->assertSame(0, KnowledgeExport::count(), 'No export request is recorded.');
+
+        // The rule holds in the other locale too.
+        $english = $this->memberOf($workspace, 'member', [$alpha->id]);
+        $english->update(['locale' => 'en']);
+
+        $this->assertSame(
+            'A sub-page cannot be exported without its parent page: select the concerned parent pages too.',
+            $this->actingAs($english)
+                ->postJson(route('knowledge.export', ['project' => $alpha->id]), ['pages' => [$this->page($alpha, 'Feuille')->id]])
+                ->json('errors.pages.0'),
+        );
+    }
+
+    public function test_export_refuses_a_selection_missing_a_middle_ancestor(): void
+    {
+        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
+
+        // Feuille rides Milieu, which rides Alpha: picking the grandparent
+        // without the parent is refused all the same.
+        $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => [
+                $this->page($alpha, 'Alpha')->id,
+                $this->page($alpha, 'Feuille')->id,
+            ],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['pages']);
+
+        $this->assertSame(0, KnowledgeExport::count(), 'No export request is recorded.');
+    }
+
+    public function test_export_refuses_pages_outside_the_project(): void
+    {
+        [$owner, $workspace, $alpha, , , $pageBeta] = $this->setupWorkspaceWithPages();
+
+        // The page of another project of the same workspace.
+        $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => [$pageBeta->id],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['pages']);
+
+        // A page of another workspace, out of reach by its id alone.
+        $stranger = User::factory()->create();
+        $otherWorkspace = CreateWorkspace::run($stranger, ['name' => 'Autre espace']);
+        app(WorkspaceContext::class)->set($otherWorkspace);
+        $foreignProject = CreateProject::run($otherWorkspace, $stranger, ['name' => 'Projet étranger']);
+        $foreignPage = CreateKnowledgePage::run($otherWorkspace, $stranger, [
+            'title' => 'Page étrangère', 'body' => 'MARKER-ETRANGER : le corps étranger.', 'project_id' => $foreignProject->id,
+        ]);
+        app(WorkspaceContext::class)->set($workspace);
+
+        $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => [$foreignPage->id],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['pages']);
+
+        // An id that matches no page at all.
+        $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => ['01HXYPAGE0000000000000000Z'],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['pages']);
+
+        $this->assertSame(0, KnowledgeExport::count(), 'No export request is recorded.');
+    }
+
+    public function test_export_refuses_an_empty_selection(): void
+    {
+        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
+
+        $response = $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => [],
+        ]);
+
+        $response->assertStatus(422)->assertJsonValidationErrors(['pages']);
+
+        $this->assertSame(
+            'Sélectionne au moins une page à embarquer dans le PDF.',
+            $response->json('errors.pages.0'),
+        );
+
+        $this->assertSame(0, KnowledgeExport::count(), 'No export request is recorded.');
+    }
+
+    public function test_export_deduplicates_the_selected_pages(): void
+    {
+        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
+
+        $alphaId = $this->page($alpha, 'Alpha')->id;
+
+        $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => [$alphaId, $alphaId],
+        ])->assertRedirect();
+
+        $export = KnowledgeExport::withoutWorkspaceScope()->sole();
+
+        $this->assertSame([$alphaId], $export->page_ids, 'A twice-selected page ships once.');
+        $this->assertSame(1, $export->sections_total);
+        Queue::assertPushed(RenderKnowledgeExportSection::class, 1);
+    }
+
+    public function test_export_accepts_a_page_whose_parent_sits_in_the_trash(): void
+    {
+        [$owner, $workspace, $alpha] = $this->setupWorkspaceWithPages();
+
+        // A trashed page with children cannot go through the trash action
+        // (it refuses), so the parent is trashed at the model level: the
+        // child reads at the root level, like the document rendered in one
+        // piece — and the selection follows the same rule.
+        $parent = CreateKnowledgePage::run($workspace, $owner, [
+            'title' => 'Parent corbeillé', 'body' => 'Corps du parent.', 'project_id' => $alpha->id,
+        ]);
+        $child = CreateKnowledgePage::run($workspace, $owner, [
+            'title' => 'Enfant orphelin', 'body' => 'Corps de l\'enfant.', 'project_id' => $alpha->id, 'parent_id' => $parent->id,
+        ]);
+        $parent->delete();
+
+        $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => [$child->id],
+        ])->assertRedirect();
+
+        $export = KnowledgeExport::withoutWorkspaceScope()->sole();
+
+        $this->assertSame([$child->id], $export->page_ids, 'The orphaned child ships on its own, at the root level.');
+    }
+
+    public function test_export_refuses_a_malformed_pages_payload(): void
+    {
+        [$owner, , $alpha] = $this->setupWorkspaceWithPages();
+
+        // Not a list at all.
+        $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => 'Alpha',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['pages']);
+
+        // A list of non-ULID values.
+        $this->actingAs($owner)->postJson(route('knowledge.export', ['project' => $alpha->id]), [
+            'pages' => [123],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['pages.0']);
+    }
 }

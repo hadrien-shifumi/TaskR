@@ -1219,6 +1219,13 @@ const en = {
             confirmDelete: "Delete",
             empty: "No export for this project yet.",
             requestedAt: "Requested {{date}}",
+            dialogTitle: "Export the knowledge base",
+            dialogDescription: "Choose the pages to include in the PDF. A sub-page always follows its parent page.",
+            selectAll: "Select all",
+            deselectAll: "Deselect all",
+            selectedCount: "{{selected}} / {{total}} pages",
+            submit: "Start the export",
+            emptyPages: "This project holds no knowledge page yet.",
         },
     },
 

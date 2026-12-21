@@ -5,6 +5,7 @@ use App\Actions\Projects\CreateProject;
 use App\Enums\KnowledgeExportStatus;
 use App\Jobs\RenderKnowledgeExportSection;
 use App\Models\KnowledgeExport;
+use App\Models\KnowledgePage;
 use App\Models\Membership;
 use App\Models\Project;
 use App\Models\User;
@@ -425,6 +426,11 @@ it('records the export request of the scoped project instead of downloading a fi
     captureBrowserDownload($page);
     $page->click('@knowledge-export-pdf');
 
+    // The button opens the cherry-pick dialog: it opens on the whole
+    // project, and the submit records the request.
+    $page->assertSeeIn('@knowledge-export-count', '3 / 3 pages');
+    $page->click('@knowledge-export-submit');
+
     // No file comes back: the confirmation flash replaces the download,
     // the rendering runs in the background.
     $page->assertSeeIn('@flash-banner', 'PDF export requested: it will be available shortly in the exports list.');
@@ -444,23 +450,84 @@ it('records the export request of the scoped project instead of downloading a fi
     $page->assertNoSmoke();
 });
 
-it('shows the refusal of the knowledge PDF export instead of an empty file', function () {
+it('cherry-picks the pages of the knowledge PDF export', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    [$alpha] = seedKnowledgeBaseForExport($owner, $workspace);
+    $this->actingAs($owner);
+
+    $pageId = fn (string $title): string => (string) KnowledgePage::query()
+        ->where('project_id', $alpha->id)
+        ->where('title', $title)
+        ->value('id');
+
+    $racine = $pageId('Racine Alpha');
+    $enfant = $pageId('Enfant Alpha');
+    $glossaire = $pageId('Glossaire Alpha');
+
+    $page = visit('/knowledge?project='.$alpha->id);
+
+    // The dialog opens on the whole project: every page checked.
+    $page->click('@knowledge-export-pdf');
+    $page->assertSeeIn('@knowledge-export-count', '3 / 3 pages');
+
+    // Disconnecting a sub-page leaves its parent checked.
+    $page->click('[data-test="knowledge-export-page-'.$enfant.'"]');
+    $page->assertSeeIn('@knowledge-export-count', '2 / 3 pages');
+
+    // Unchecking the parent drops its whole subtree — a sub-page never
+    // ships without its parent. The click unchecks (the parent was still
+    // checked) and the count drops to the only remaining page.
+    $page->click('[data-test="knowledge-export-page-'.$racine.'"]');
+    $page->assertSeeIn('@knowledge-export-count', '1 / 3 pages');
+
+    // Checking the orphaned child completes its ancestor chain: the
+    // parent rides along — a count of 2 would mean the chain was not
+    // completed.
+    $page->click('[data-test="knowledge-export-page-'.$enfant.'"]');
+    $page->assertSeeIn('@knowledge-export-count', '3 / 3 pages');
+
+    // Unchecking the parent again drops the subtree with it.
+    $page->click('[data-test="knowledge-export-page-'.$racine.'"]');
+    $page->assertSeeIn('@knowledge-export-count', '1 / 3 pages');
+
+    // Selecting the parent ships its whole subtree by default.
+    $page->click('[data-test="knowledge-export-page-'.$racine.'"]');
+    $page->assertSeeIn('@knowledge-export-count', '3 / 3 pages');
+
+    // The cherry-pick itself: the child is disconnected from the parent.
+    $page->click('[data-test="knowledge-export-page-'.$enfant.'"]');
+    $page->assertSeeIn('@knowledge-export-count', '2 / 3 pages');
+
+    $page->click('@knowledge-export-submit');
+
+    // The snapshot freezes the selection in the document order: the
+    // disconnected child is left out, the roots read alphabetically.
+    $export = KnowledgeExport::query()->where('project_id', $alpha->id)->sole();
+
+    expect($export->sections_total)->toBe(2)
+        ->and($export->page_ids)->toBe([$glossaire, $racine]);
+
+    $page->assertNoSmoke();
+});
+
+it('refuses the knowledge PDF export of a project without pages at the selection step', function () {
     [$owner, $workspace] = setupBrowserWorkspace();
     app(WorkspaceContext::class)->set($workspace);
 
     // A project without any knowledge page: the action is offered (the
-    // scope exists), the server refuses it.
+    // scope exists), but the dialog opens on an empty tree — nothing to
+    // select, the request never leaves the client. The server keeps its
+    // own refusal for a crafted request.
     $empty = CreateProject::run($workspace, $owner, ['name' => 'Vide']);
     $this->actingAs($owner);
 
     $page = visit('/knowledge?project='.$empty->id);
 
-    captureBrowserDownload($page);
     $page->click('@knowledge-export-pdf');
+    $page->assertSeeIn('@knowledge-export-dialog', 'This project holds no knowledge page yet.');
+    $page->assertSeeIn('@knowledge-export-count', '0 / 0 pages');
 
-    $page->assertSeeIn('@export-error', 'This project holds no knowledge page yet: there is nothing to export.');
-    expect(capturedDownloadName($page))->toBeNull()
-        ->and(KnowledgeExport::count())->toBe(0);
+    expect(KnowledgeExport::count())->toBe(0);
 
     $page->assertNoSmoke();
 });
@@ -492,9 +559,11 @@ it('follows a knowledge export from the request to the download and the deletion
     $page->assertVisible('@knowledge-exports-panel');
     $page->assertSeeIn('@knowledge-exports-panel', 'No export for this project yet.');
 
-    // The request is recorded; the synchronous queue stores the PDF
+    // The request is recorded through the cherry-pick dialog, which opens
+    // on the whole project; the synchronous queue stores the PDF
     // before the redirect lands — the panel already shows it ready.
     $page->click('@knowledge-export-pdf');
+    $page->click('@knowledge-export-submit');
     $page->assertSeeIn('@flash-banner', 'PDF export requested: it will be available shortly in the exports list.');
     $page->waitForText('Ready');
     $page->assertSeeIn('@knowledge-export-row', 'Ready');

@@ -48,6 +48,9 @@ return [
         'project_guest_read_only' => "A project's knowledge pages are reserved to its team's contributors: the Guest role cannot create or edit them.",
         'conflict_detected' => 'This page was modified by :editor while you were editing.',
         'export_empty' => 'This project holds no knowledge page yet: there is nothing to export.',
+        'export_pages_empty' => 'Select at least one page to include in the PDF.',
+        'export_pages_unknown' => 'At least one selected page is unknown, trashed or outside the project.',
+        'export_pages_parent' => 'A sub-page cannot be exported without its parent page: select the concerned parent pages too.',
     ],
 
     'project_member' => [

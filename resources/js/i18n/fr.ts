@@ -1238,6 +1238,13 @@ const fr: typeof en = {
             confirmDelete: "Supprimer",
             empty: "Aucun export pour ce projet.",
             requestedAt: "Demandé {{date}}",
+            dialogTitle: "Exporter la base de connaissance",
+            dialogDescription: "Choisis les pages à embarquer dans le PDF. Une sous-page suit toujours sa page parente.",
+            selectAll: "Tout sélectionner",
+            deselectAll: "Tout désélectionner",
+            selectedCount: "{{selected}} / {{total}} pages",
+            submit: "Lancer l'export",
+            emptyPages: "Ce projet ne contient encore aucune page.",
         },
     },
 

@@ -4,13 +4,14 @@ import { FilterBar } from '@/components/filter-bar';
 import { FlashBanner } from '@/components/flash-banner';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Download, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PageSharedProps } from '@/types';
 import { IndexDeleteDialog } from './components/index-delete-dialog';
 import { IndexEmptyStates } from './components/index-empty-states';
+import { IndexExportDialog } from './components/index-export-dialog';
 import { IndexExportsPanel } from './components/index-exports-panel';
 import { IndexPageContent } from './components/index-page-content';
 import { IndexSearchResults } from './components/index-search-results';
@@ -29,6 +30,7 @@ export default function KnowledgeIndex() {
 
     const [deleting, setDeleting] = useState(false);
     const [search, setSearch] = useState(query ?? '');
+    const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
     const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -76,25 +78,13 @@ export default function KnowledgeIndex() {
     // while a request is pending or rendering, the panel follows the work.
     const exportInProgress = (exports ?? []).some(isExportActive);
 
-    // The export request is a one-field form: the scope rides the body and
-    // stays in step with the sidebar filter, the Inertia error bag carries
-    // the server's refusal message.
-    const exportForm = useForm<{ project: string }>({ project: exportProject?.id ?? '' });
-
-    useEffect(() => {
-        exportForm.setData('project', exportProject?.id ?? '');
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- useForm returns a stable instance.
-    }, [exportProject?.id]);
-
-    /** Asks for the knowledge base of the scoped project to be exported as
-     *  a PDF document: the request is recorded server-side, the rendering
-     *  runs in the background. A refusal (a project without any page)
-     *  shows the server's localized message through the error bag. */
-    const requestExport = () => {
-        if (!exportProject) return;
-
-        exportForm.post(route('knowledge.export'), { preserveScroll: true });
-    };
+    /**
+     * The export is a cherry-pick, not an all-or-nothing download: the
+     * button opens the selection dialog (the project's page tree with its
+     * checkboxes), the dialog owns the request form. A refusal (the rules
+     * of the hierarchy, a project without any page) shows the server's
+     * localized message inside the dialog.
+     */
 
     // Debounced semantic search: fires 400 ms after the last keystroke, with
     // the active sidebar project filter riding along (`project_id` is the
@@ -203,8 +193,8 @@ export default function KnowledgeIndex() {
                             <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={requestExport}
-                                disabled={exportForm.processing || exportInProgress}
+                                onClick={() => setExportDialogOpen(true)}
+                                disabled={exportInProgress}
                                 data-test="knowledge-export-pdf"
                             >
                                 <Download aria-hidden />
@@ -222,12 +212,6 @@ export default function KnowledgeIndex() {
             <Head title={t('knowledge.title')} />
 
             <FlashBanner />
-
-            {exportForm.errors.project ? (
-                <p role="alert" data-test="export-error" className="mb-4 text-sm text-destructive">
-                    {exportForm.errors.project}
-                </p>
-            ) : null}
 
             <FilterBar
                 search={search}
@@ -305,6 +289,13 @@ export default function KnowledgeIndex() {
                 open={deleting}
                 onClose={() => setDeleting(false)}
                 selected={selected}
+            />
+
+            <IndexExportDialog
+                open={exportDialogOpen}
+                onOpenChange={setExportDialogOpen}
+                projectId={exportProject?.id ?? ''}
+                pages={pages}
             />
         </AppLayout>
     );

@@ -139,20 +139,45 @@ class ExportUiTest extends TestCase
     {
         [$owner, $workspace, $project] = $this->setupWorkspace();
 
-        // Client-rendered page: assert the export hooks on the source.
-        $source = file_get_contents(resource_path('js/Pages/Knowledge/Index/index-page.tsx'));
+        // Client-rendered page: the trigger lives in the page (pagebar),
+        // the cherry-pick dialog and its form in its component — assert
+        // them across both sources.
+        $folder = resource_path('js/Pages/Knowledge/Index');
+        $source = file_get_contents($folder.'/index-page.tsx')
+            .file_get_contents($folder.'/components/index-export-dialog.tsx');
+
         $this->assertStringContainsString('data-test="knowledge-export-pdf"', $source);
+        $this->assertStringContainsString('data-test="knowledge-export-dialog"', $source);
         $this->assertStringContainsString('data-test="export-error"', $source);
         $this->assertStringContainsString("route('knowledge.export')", $source);
 
-        // The button poses the request instead of downloading: the scope
-        // rides the body, the button waits for the answer (processing) and
-        // the refusal (a project without a page) is read from the Inertia
-        // error bag — the confirmation itself rides the standard flash the
-        // banner already shows.
+        // The button poses the dialog instead of posting straight away:
+        // the dialog owns the request form — the scope rides the body,
+        // the cherry-picked pages ride under the backend name.
+        $this->assertStringContainsString('setExportDialogOpen(true)', $source);
         $this->assertStringContainsString(".post(route('knowledge.export')", $source);
-        $this->assertStringContainsString('disabled={exportForm.processing || exportInProgress}', $source);
-        $this->assertStringContainsString('exportForm.errors.project', $source);
+        $this->assertStringContainsString('pages:', $source);
+
+        // The selection tree: one checkbox row per page, the counter, the
+        // select-all / deselect-all shortcuts, and a submit locked while
+        // the request runs or the selection is empty.
+        $this->assertStringContainsString('data-test="knowledge-export-page"', $source);
+        $this->assertStringContainsString('data-test="knowledge-export-count"', $source);
+        $this->assertStringContainsString('data-test="knowledge-export-select-all"', $source);
+        $this->assertStringContainsString('data-test="knowledge-export-deselect-all"', $source);
+        $this->assertStringContainsString('data-test="knowledge-export-submit"', $source);
+        $this->assertStringContainsString('disabled={exportForm.processing || selected.size === 0}', $source);
+
+        // The tree and the toggle rules ride the shared helpers: the whole
+        // subtree follows a page, the ancestor chain completes a pick.
+        $this->assertStringContainsString('buildTree(pages)', $source);
+        $this->assertStringContainsString('descendantIdsOf(pages,', $source);
+
+        // The request button stays locked while an export of the project is
+        // pending or rendering, with the explanation beside it; the refusal
+        // of an empty project surfaces through the Inertia error bag.
+        $this->assertStringContainsString('exportInProgress', $source);
+        $this->assertStringContainsString("t('knowledge.export.inProgress')", $source);
         $this->assertStringContainsString('<FlashBanner />', $source);
         $this->assertStringContainsString("t('knowledge.export.button')", $source);
 
@@ -233,6 +258,13 @@ class ExportUiTest extends TestCase
                 'confirmDelete: "Supprimer"',
                 'empty: "Aucun export pour ce projet."',
                 'requestedAt: "Demandé {{date}}"',
+                'dialogTitle: "Exporter la base de connaissance"',
+                'dialogDescription: "Choisis les pages à embarquer dans le PDF. Une sous-page suit toujours sa page parente."',
+                'selectAll: "Tout sélectionner"',
+                'deselectAll: "Tout désélectionner"',
+                'selectedCount: "{{selected}} / {{total}} pages"',
+                'submit: "Lancer l\'export"',
+                'emptyPages: "Ce projet ne contient encore aucune page."',
             ],
             'en' => [
                 'button: "Export ({{count}})"',
