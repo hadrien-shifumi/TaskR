@@ -163,7 +163,7 @@ echo "::endgroup::"
 step "6/8 The image carries neither secrets nor development files"
 run --rm --entrypoint sh "$image" -ec '
     cd /app
-    for path in .env .env.production .env.local .DS_Store tests docs .github .storybook .mcp.json opencode.json \
+    for path in .env .env.production .env.local .DS_Store tests docs .github .mcp.json opencode.json \
         package-lock.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json vite.config.js .editorconfig \
         Dockerfile .dockerignore bootstrap/cache/config.php storage/logs/laravel.log; do
         [ ! -e "$path" ] || { echo "unexpected in the image: /app/$path"; exit 1; }

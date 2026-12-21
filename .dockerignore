@@ -49,7 +49,6 @@ frankenphp
 # stay in the context for that stage — the runtime stage leaves them out.)
 public/build
 public/hot
-.storybook
 .mcp.json
 pnpm-lock.yaml
 pnpm-workspace.yaml
