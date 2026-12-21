@@ -61,6 +61,8 @@ const en = {
             "Your new workspace starts with the 4 default statuses: Backlog, In Progress, Done, Cancelled.",
         workspaceLabel: "Workspace",
         menu: "Menu",
+        collapseSidebar: "Collapse sidebar",
+        expandSidebar: "Expand sidebar",
         accountMenu: "Account menu",
         logOut: "Log out",
         language: "Language",

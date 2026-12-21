@@ -59,6 +59,8 @@ const fr: typeof en = {
             "Votre nouvel espace démarre avec les 4 statuts par défaut : Backlog, En cours, Terminé, Annulé.",
         workspaceLabel: "Espace",
         menu: "Menu",
+        collapseSidebar: "Réduire la barre latérale",
+        expandSidebar: "Déplier la barre latérale",
         accountMenu: "Menu du compte",
         logOut: "Se déconnecter",
         language: "Langue",

@@ -1,6 +1,7 @@
 import { router, usePage } from "@inertiajs/react";
 import { Languages } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -18,8 +19,9 @@ const LOCALES = [
     { value: "fr", label: "Français" },
 ];
 
-/** Layout control persisting the interface language (users.locale). */
-export function LanguageSwitcher() {
+/** Layout control persisting the interface language (users.locale).
+ *  `collapsed` renders the icon-only variant of the collapsed sidebar. */
+export function LanguageSwitcher({ collapsed = false }: { collapsed?: boolean }) {
     usePage<PageSharedProps>().props;
     const { t } = useTranslation();
 
@@ -36,12 +38,18 @@ export function LanguageSwitcher() {
         <DropdownMenu>
             <DropdownMenuTrigger
                 aria-label={t("layout.language")}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.75 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground max-lg:w-auto max-lg:px-2 max-lg:py-2"
+                title={collapsed ? t("layout.language") : undefined}
+                className={cn(
+                    "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.75 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground max-lg:w-auto max-lg:px-2 max-lg:py-2",
+                    collapsed && "justify-center px-0",
+                )}
             >
                 <Languages className="size-4 shrink-0" aria-hidden />
-                <span className="max-lg:hidden">
-                    {LOCALES.find((l) => l.value === i18n.language)?.label ?? i18n.language}
-                </span>
+                {collapsed ? null : (
+                    <span className="max-lg:hidden">
+                        {LOCALES.find((l) => l.value === i18n.language)?.label ?? i18n.language}
+                    </span>
+                )}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" side="top" className="w-40">
                 <DropdownMenuGroup>
