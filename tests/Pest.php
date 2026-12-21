@@ -1,11 +1,16 @@
 <?php
 
 use App\Actions\Issues\CreateIssue;
+use App\Actions\Issues\SetAssignees;
 use App\Actions\Projects\CreateProject;
 use App\Actions\TimeTracking\CreateTimeEntry;
 use App\Actions\TimeTracking\SetIssueEstimate;
 use App\Actions\Workspaces\CreateWorkspace;
+use App\Enums\ProjectRole;
+use App\Models\Issue;
+use App\Models\Membership;
 use App\Models\Project;
+use App\Models\ProjectMember;
 use App\Models\Status;
 use App\Models\User;
 use App\Models\Workspace;
@@ -157,6 +162,61 @@ function seedProjectWithHealth(Workspace $workspace, User $owner): Project
     CreateTimeEntry::run($inProgress[1], $owner, ['hours' => 4]);
 
     return $project;
+}
+
+/**
+ * Adds a user to the project roster: a workspace member with a project
+ * member line, the shape the team workload reads.
+ */
+function addProjectRosterMember(Workspace $workspace, Project $project, string $name): User
+{
+    $member = User::factory()->create(['name' => $name]);
+
+    Membership::create([
+        'user_id' => $member->id,
+        'workspace_id' => $workspace->id,
+        'role' => 'member',
+    ]);
+
+    ProjectMember::create([
+        'project_id' => $project->id,
+        'user_id' => $member->id,
+        'role' => ProjectRole::Member->value,
+    ]);
+
+    return $member;
+}
+
+/**
+ * Seeds one member's workload hours: an open issue assigned to them
+ * carrying the estimate and the logged time the team workload chart
+ * plots. Both aggregates read open work per assignee, so the issue must
+ * stay in an open category.
+ */
+function seedWorkloadHours(Workspace $workspace, Project $project, User $user, string $title, float $estimatedHours, float $loggedHours): Issue
+{
+    $statuses = Status::withoutWorkspaceScope()
+        ->where('workspace_id', $workspace->id)
+        ->get()
+        ->keyBy(fn (Status $status) => $status->category->value);
+
+    $issue = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => $title,
+        'status_id' => $statuses['in_progress']->id,
+    ]);
+
+    SetAssignees::run($issue, [$user->id]);
+
+    if ($estimatedHours > 0) {
+        SetIssueEstimate::run($issue, $estimatedHours);
+    }
+
+    if ($loggedHours > 0) {
+        CreateTimeEntry::run($issue, $user, ['hours' => $loggedHours]);
+    }
+
+    return $issue;
 }
 
 /**

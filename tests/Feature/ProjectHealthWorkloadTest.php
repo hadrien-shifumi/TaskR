@@ -493,6 +493,31 @@ class ProjectHealthWorkloadTest extends TestCase
         $this->assertSame($smallRun, $biggerRun);
     }
 
+    public function test_workload_card_query_count_is_unchanged(): void
+    {
+        [$owner, , $project, $statuses] = $this->setupWorkspaceWithProject();
+
+        // Prime: statuses cache and context memo no longer vary per run.
+        $this->actingAs($owner)->get(route('projects.health', $project->id))->assertOk();
+
+        DB::enableQueryLog();
+        $this->actingAs($owner)->get(route('projects.health', $project->id))->assertOk();
+        $withoutHours = count(DB::getQueryLog());
+
+        // The workload chart plots the existing teamWorkload payload: seeding
+        // the roster's open work with the estimates and logged hours it
+        // reads adds no query to the health page.
+        $issue = $this->createIssue($project, $statuses, 'in_progress', 'Loaded', $owner);
+        SetIssueEstimate::run($issue, 10.0);
+        CreateTimeEntry::run($issue, $owner, ['hours' => 8]);
+
+        DB::flushQueryLog();
+        $this->actingAs($owner)->get(route('projects.health', $project->id))->assertOk();
+        $withHours = count(DB::getQueryLog());
+
+        $this->assertSame($withoutHours, $withHours);
+    }
+
     public function test_project_health_aggregates_in_two_queries(): void
     {
         [$owner, , $project, $statuses] = $this->setupWorkspaceWithProject();

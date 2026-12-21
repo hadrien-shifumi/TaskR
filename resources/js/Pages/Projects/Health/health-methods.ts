@@ -1,6 +1,15 @@
+import type { PersonWorkload } from './health-types';
+
 /** Hours render with at most one decimal: 8 → "8", 142.5 → "142.5". */
 export function formatHours(hours: number): string {
     return hours.toFixed(1).replace(/\.0$/, '');
+}
+
+/** Team workload rows for the chart: estimated hours descending — the
+ *  heaviest rows lead, members without any hour group at the bottom
+ *  (stable sort: they keep their roster order). */
+export function workloadChartRows(teamWorkload: PersonWorkload[]): PersonWorkload[] {
+    return [...teamWorkload].sort((a, b) => b.estimatedHours - a.estimatedHours);
 }
 
 /** First and last day of the current month, `Y-m-d` — the export window

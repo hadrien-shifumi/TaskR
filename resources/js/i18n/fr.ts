@@ -562,6 +562,10 @@ const fr: typeof en = {
             burnupOpened: "Ouverts cumulés",
             burnupRemaining: "Restant aujourd'hui",
             legend: "Légende",
+            workloadConsumption: "Consommation",
+            workloadEmpty: "Aucune heure estimée ou déclarée pour le moment",
+            workloadEstimated: "Estimé",
+            workloadLogged: "Déclaré",
         },
         export: {
             button: "Exporter le temps",

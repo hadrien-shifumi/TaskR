@@ -560,6 +560,10 @@ const en = {
             burnupOpened: "Opened cumulative",
             burnupRemaining: "Remaining today",
             legend: "Legend",
+            workloadConsumption: "Consumption",
+            workloadEmpty: "No estimated or logged hours yet",
+            workloadEstimated: "Estimated",
+            workloadLogged: "Logged",
         },
         export: {
             button: "Export time",

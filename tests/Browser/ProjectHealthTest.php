@@ -43,15 +43,16 @@ function waitForProjectHealthPredicate(PendingAwaitablePage $page, string $expec
 }
 
 /**
- * Moves the mouse over the burn-up chart at a fraction of its width so the
- * recharts tooltip reads the point under it — chart values live in the SVG
- * geometry otherwise, out of reach of the DOM assertions.
+ * Moves the mouse over a recharts chart at fractions of its width and
+ * height so the chart tooltip reads the point or category band under it —
+ * chart values live in the SVG geometry otherwise, out of reach of the DOM
+ * assertions.
  */
-function hoverBurnupAt(PendingAwaitablePage $page, float $fraction): void
+function hoverChartAt(PendingAwaitablePage $page, string $chartTestId, float $xFraction, float $yFraction): void
 {
     $page->script(<<<JS
         (() => {
-            const wrapper = document.querySelector('[data-test="burnup-chart"] .recharts-wrapper');
+            const wrapper = document.querySelector('[data-test="{$chartTestId}"] .recharts-wrapper');
 
             if (! wrapper) {
                 return false;
@@ -59,8 +60,8 @@ function hoverBurnupAt(PendingAwaitablePage $page, float $fraction): void
 
             const rect = wrapper.getBoundingClientRect();
             wrapper.dispatchEvent(new MouseEvent('mousemove', {
-                clientX: rect.left + rect.width * {$fraction},
-                clientY: rect.top + rect.height / 2,
+                clientX: rect.left + rect.width * {$xFraction},
+                clientY: rect.top + rect.height * {$yFraction},
                 bubbles: true,
             }));
 
@@ -632,7 +633,7 @@ it('counts the closures journalled inside the window in the burn-up baseline', f
 
     // And it starts at the baseline, 3: early in the window, before the
     // journalled closure, the done curve reads 3 — not 0.
-    hoverBurnupAt($page, 0.25);
+    hoverChartAt($page, 'burnup-chart', 0.25, 0.5);
     waitForProjectHealthPredicate(
         $page,
         burnupTooltipReads('Done cumulative', '3'),
@@ -640,7 +641,7 @@ it('counts the closures journalled inside the window in the burn-up baseline', f
     );
 
     // The far end of the window reads the total, 4.
-    hoverBurnupAt($page, 0.99);
+    hoverChartAt($page, 'burnup-chart', 0.99, 0.5);
     waitForProjectHealthPredicate(
         $page,
         burnupTooltipReads('Done cumulative', '4'),
@@ -694,7 +695,7 @@ it('never lets the burn-up baseline go negative', function () {
     $page->assertSeeIn('@burnup-done-total', '2');
 
     // The curve starts at zero, not below it.
-    hoverBurnupAt($page, 0.25);
+    hoverChartAt($page, 'burnup-chart', 0.25, 0.5);
     waitForProjectHealthPredicate(
         $page,
         burnupTooltipReads('Done cumulative', '0'),
@@ -746,5 +747,138 @@ it('keeps the burn-up view on a period switch and reloads it partially', functio
 
     $page->assertAttribute('@trends-view-burnup', 'aria-pressed', 'true')
         ->assertSeeIn('@trends-period', 'Last 90 days')
+        ->assertNoSmoke();
+});
+
+it('lists the workload chart rows by estimated hours, hour-less members last', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    $owner->update(['name' => 'Alice']);
+
+    // Alice carries 10 estimated / 8 logged hours, Bob 4 estimated, Carol
+    // none — the roster the chart reads.
+    seedWorkloadHours($workspace, $project, $owner, 'Alice task', 10.0, 8.0);
+    $bob = addProjectRosterMember($workspace, $project, 'Bob');
+    seedWorkloadHours($workspace, $project, $bob, 'Bob task', 4.0, 0.0);
+    addProjectRosterMember($workspace, $project, 'Carol');
+
+    $this->actingAs($owner);
+    $page = visit('/projects/'.$project->id.'/health');
+
+    // Alice (10 + 8) and Bob (4) carry the bars; Carol, without hours,
+    // draws none.
+    waitForProjectHealthPredicate(
+        $page,
+        'Array.from(document.querySelectorAll(\'[data-test="workload-chart"] .recharts-bar-rectangle\')).filter((bar) => bar.getBBox().width > 0).length === 3',
+        'the workload chart draws the bars of the members with hours',
+    );
+
+    // One row per member, estimated hours descending: Alice leads, then
+    // Bob, Carol last. The axis labels render outside the axis wrapper
+    // (recharts splits its SVG surfaces), so the predicate reads every
+    // non-numeric tick and asserts the visual top-to-bottom order.
+    waitForProjectHealthPredicate(
+        $page,
+        '(() => { const ticks = Array.from(document.querySelectorAll(\'[data-test="workload-chart"] .recharts-cartesian-axis-tick-value\')).filter((tick) => !/^\\d+$/.test(tick.textContent)).map((tick) => ({ text: tick.textContent, top: tick.getBoundingClientRect().top })); const alice = ticks.find((tick) => tick.text === \'Alice\'); const bob = ticks.find((tick) => tick.text === \'Bob\'); const carol = ticks.find((tick) => tick.text === \'Carol\'); return alice !== undefined && bob !== undefined && carol !== undefined && alice.top < bob.top && bob.top < carol.top; })()',
+        'the workload chart lists the members by estimated hours',
+    );
+
+    // The hour labels ride the bar ends; Carol, without hours, carries
+    // none — the chart's only labels are the three hours it plots, so no
+    // zero label can sneak in (a plain "no 0 h" check would match inside
+    // "10 h").
+    waitForProjectHealthPredicate(
+        $page,
+        '(() => { const labels = Array.from(document.querySelectorAll(\'[data-test="workload-chart"] .recharts-label-list text\')).map((node) => node.textContent.trim()); return labels.length === 3 && labels.includes(\'10 h\') && labels.includes(\'8 h\') && labels.includes(\'4 h\'); })()',
+        'the hour-less members carry no zero label',
+    );
+
+    $page->assertSeeIn('@workload-chart', '10 h')
+        ->assertSeeIn('@workload-chart', '8 h')
+        ->assertSeeIn('@workload-chart', '4 h')
+        ->assertNoSmoke();
+});
+
+it('draws one estimated and one logged bar per member with hours', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    $owner->update(['name' => 'Alice']);
+
+    seedWorkloadHours($workspace, $project, $owner, 'Alice task', 10.0, 8.0);
+    addProjectRosterMember($workspace, $project, 'Carol');
+
+    $this->actingAs($owner);
+    $page = visit('/projects/'.$project->id.'/health');
+
+    // Alice is the only member with hours: her estimate and logged bars
+    // are the chart's two visible bars — Carol, without hours, draws none.
+    waitForProjectHealthPredicate(
+        $page,
+        'Array.from(document.querySelectorAll(\'[data-test="workload-chart"] .recharts-bar-rectangle\')).filter((bar) => bar.getBBox().width > 0).length === 2',
+        'the chart draws Alice\'s two bars',
+    );
+
+    $page->assertSeeIn('@workload-chart', '10 h')
+        ->assertSeeIn('@workload-chart', '8 h')
+        ->assertNoSmoke();
+});
+
+it('shows the estimate, the logged hours and the consumption in the workload tooltip', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    $owner->update(['name' => 'Alice']);
+
+    seedWorkloadHours($workspace, $project, $owner, 'Alice task', 10.0, 8.0);
+    addProjectRosterMember($workspace, $project, 'Carol');
+
+    $this->actingAs($owner);
+    $page = visit('/projects/'.$project->id.'/health');
+
+    // The chart mounts first — a mousemove dispatched before the mount is
+    // lost — then Alice's row (the first band): the tooltip reads her
+    // estimate, her logged hours and the consumption they make, 80%.
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelectorAll(\'[data-test="workload-chart"] .recharts-bar-rectangle\').length > 0',
+        'the workload chart is mounted',
+    );
+
+    hoverChartAt($page, 'workload-chart', 0.5, 0.15);
+
+    waitForProjectHealthPredicate(
+        $page,
+        '(() => { const tooltip = document.querySelector(\'[data-test="workload-chart"] .recharts-tooltip-wrapper\'); return tooltip !== null && tooltip.textContent.includes("10 h") && tooltip.textContent.includes("8 h") && tooltip.textContent.includes("80%"); })()',
+        'the tooltip shows the estimate, the logged hours and the consumption',
+    );
+
+    $page->assertNoSmoke();
+});
+
+it('hides the workload chart from a member without the global KPIs', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+
+    // Mona is a roster member with workload hours of her own — but she
+    // does not manage the project: the team workload card, chart included,
+    // stays out of her health page.
+    $mona = addProjectRosterMember($workspace, $project, 'Mona');
+    seedWorkloadHours($workspace, $project, $mona, 'Mona task', 6.0, 2.0);
+
+    $this->actingAs($mona);
+    $page = visit('/projects/'.$project->id.'/health');
+
+    $page->assertMissing('@team-workload')
+        ->assertMissing('@workload-chart')
+        ->assertNoSmoke();
+});
+
+it('shows a localized empty state in the workload chart when no member has hours', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    $project = seedProjectWithHealth($workspace, $owner);
+    $this->actingAs($owner);
+
+    $page = visit('/projects/'.$project->id.'/health');
+
+    // The roster exists — the owner — but no issue carries an assignee:
+    // nobody has estimated or logged hours, the chart has nothing to bar.
+    $page->assertVisible('@team-workload')
+        ->assertVisible('@workload-chart')
+        ->assertSeeIn('@chart-empty', 'No estimated or logged hours yet')
         ->assertNoSmoke();
 });
