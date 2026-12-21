@@ -44,11 +44,13 @@ export function BoardGrid({
     const [overColumn, setOverColumn] = useState<string | null>(null);
     /** Parent card under the pointer: its children light up across columns. */
     const [hoveredParentId, setHoveredParentId] = useState<string | null>(null);
-    const [collapsedLanes, setCollapsedLanes] = useState<string[]>([]);
+    /** Swimlanes start collapsed: the board shows the lane headers and their
+     *  counts, and the reader expands the ones they want to work on. */
+    const [expandedLanes, setExpandedLanes] = useState<string[]>([]);
 
     const lanes = useMemo(() => (groupByParent ? groupIntoLanes(columns) : []), [groupByParent, columns]);
     const toggleLane = (laneId: string) =>
-        setCollapsedLanes((current) =>
+        setExpandedLanes((current) =>
             current.includes(laneId) ? current.filter((id) => id !== laneId) : [...current, laneId],
         );
 
@@ -166,7 +168,7 @@ export function BoardGrid({
                         ))}
                     </div>
                     {lanes.map((lane) => {
-                        const collapsed = collapsedLanes.includes(lane.id);
+                        const collapsed = !expandedLanes.includes(lane.id);
 
                         return (
                             <section key={lane.id} data-test={`board-lane-${lane.id}`} className="grid gap-2">
@@ -174,6 +176,7 @@ export function BoardGrid({
                                     type="button"
                                     onClick={() => toggleLane(lane.id)}
                                     aria-expanded={!collapsed}
+                                    data-test={`board-lane-toggle-${lane.id}`}
                                     className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md px-1 text-[13px] font-semibold hover:text-primary"
                                 >
                                     {collapsed ? (

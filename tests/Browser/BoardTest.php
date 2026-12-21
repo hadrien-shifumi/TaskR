@@ -157,7 +157,21 @@ it('groups the board into swimlanes by parent and shows the hierarchy on cards',
     $page->click('[data-test="board-group-parent"]');
 
     $page->waitForText('No parent');
+
+    // Lanes start collapsed: the header (root title + count) is visible but
+    // the cards stay hidden until the lane is expanded.
+    $page->assertSeeIn("[data-test=\"board-lane-{$epic->id}\"]", 'Checkout epic');
+    $page->assertDontSeeIn("[data-test=\"board-lane-{$epic->id}\"]", 'Payment form');
+    $page->assertDontSeeIn('[data-test="board-lane-__none__"]', 'Lonely task');
+
+    // Expanding a lane reveals its cards, collapsing hides them again.
+    $page->click("[data-test=\"board-lane-toggle-{$epic->id}\"]");
     $page->assertSeeIn("[data-test=\"board-lane-{$epic->id}\"]", 'Payment form');
+    $page->click("[data-test=\"board-lane-toggle-{$epic->id}\"]");
+    $page->assertDontSeeIn("[data-test=\"board-lane-{$epic->id}\"]", 'Payment form');
+
+    // The "No parent" lane expands the same way.
+    $page->click('[data-test="board-lane-toggle-__none__"]');
     $page->assertSeeIn('[data-test="board-lane-__none__"]', 'Lonely task');
 
     $page->assertNoSmoke();
