@@ -554,6 +554,13 @@ const fr: typeof en = {
         issuesByTypeEmpty: "Aucun ticket",
         trendsViews: "Graphiques",
         charts: {
+            burnup: "Burn-up",
+            burnupDone: "Terminés cumulés",
+            burnupDoneTotal: "Terminés au total",
+            burnupEmpty: "Aucune donnée sur cette période",
+            burnupNet: "Net de la période",
+            burnupOpened: "Ouverts cumulés",
+            burnupRemaining: "Restant aujourd'hui",
             legend: "Légende",
         },
         export: {

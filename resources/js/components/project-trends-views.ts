@@ -1,7 +1,8 @@
-import { ChartLine, ChartPie, type LucideIcon } from 'lucide-react';
+import { ChartLine, ChartPie, TrendingUp, type LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { TicketsByTypePane } from './tickets-by-type-pane';
 import { TrendChartPane } from './trend-chart-pane';
+import { BurnupPane } from './burnup-pane';
 import type { ProjectTrendsProps } from './project-trends-types';
 
 /** A chart view of the project trends card: one rail icon, one pane at a time. */
@@ -20,5 +21,6 @@ export interface ChartView {
 /** Every chart view of the card, in rail order. A new graph is one entry here. */
 export const PROJECT_TREND_VIEWS: ReadonlyArray<ChartView> = [
     { key: 'trends', label: 'projectHealth.trends', icon: ChartLine, timeSeries: true, Pane: TrendChartPane },
+    { key: 'burnup', label: 'projectHealth.charts.burnup', icon: TrendingUp, timeSeries: true, Pane: BurnupPane },
     { key: 'type', label: 'projectHealth.issuesByType', icon: ChartPie, timeSeries: false, Pane: TicketsByTypePane },
 ];

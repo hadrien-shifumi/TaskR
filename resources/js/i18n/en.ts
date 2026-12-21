@@ -552,6 +552,13 @@ const en = {
         issuesByTypeEmpty: "No issues",
         trendsViews: "Charts",
         charts: {
+            burnup: "Burn-up",
+            burnupDone: "Done cumulative",
+            burnupDoneTotal: "Done in total",
+            burnupEmpty: "No data for this period",
+            burnupNet: "Period net",
+            burnupOpened: "Opened cumulative",
+            burnupRemaining: "Remaining today",
             legend: "Legend",
         },
         export: {

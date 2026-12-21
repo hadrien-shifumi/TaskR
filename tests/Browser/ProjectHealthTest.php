@@ -1,9 +1,14 @@
 <?php
 
+use App\Actions\Issues\CreateIssue;
+use App\Actions\Issues\MoveIssue;
 use App\Enums\WorkspaceRole;
 use App\Models\Invitation;
+use App\Models\Issue;
+use App\Models\Status;
 use App\Models\User;
 use App\Support\WorkspaceContext;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Pest\Browser\Api\PendingAwaitablePage;
 
@@ -35,6 +40,43 @@ function waitForProjectHealthPredicate(PendingAwaitablePage $page, string $expec
     if ($result !== true) {
         throw new RuntimeException("Project health condition not met: {$subject}");
     }
+}
+
+/**
+ * Moves the mouse over the burn-up chart at a fraction of its width so the
+ * recharts tooltip reads the point under it — chart values live in the SVG
+ * geometry otherwise, out of reach of the DOM assertions.
+ */
+function hoverBurnupAt(PendingAwaitablePage $page, float $fraction): void
+{
+    $page->script(<<<JS
+        (() => {
+            const wrapper = document.querySelector('[data-test="burnup-chart"] .recharts-wrapper');
+
+            if (! wrapper) {
+                return false;
+            }
+
+            const rect = wrapper.getBoundingClientRect();
+            wrapper.dispatchEvent(new MouseEvent('mousemove', {
+                clientX: rect.left + rect.width * {$fraction},
+                clientY: rect.top + rect.height / 2,
+                bubbles: true,
+            }));
+
+            return true;
+        })()
+        JS);
+}
+
+/**
+ * JS predicate: the burn-up tooltip shows one named series reading one
+ * value — the recharts default tooltip renders name and value in separate
+ * spans of each item.
+ */
+function burnupTooltipReads(string $series, string $value): string
+{
+    return "Array.from(document.querySelectorAll('[data-test=\"burnup-chart\"] .recharts-tooltip-item')).some((item) => { const name = item.querySelector('.recharts-tooltip-item-name'); const reading = item.querySelector('.recharts-tooltip-item-value'); return name !== null && reading !== null && name.textContent === '{$series}' && reading.textContent === '{$value}'; })";
 }
 
 it('shows the project health overview badge and the health page indicators', function () {
@@ -502,5 +544,207 @@ it('shows a localized empty state with an icon when a chart has nothing to plot'
     $page->assertAttribute('@trends-view-type', 'aria-label', 'Tickets par type')
         ->assertAttribute('@trends-view-trends', 'aria-label', 'Évolution des tickets')
         ->assertSeeIn('@chart-empty', 'Aucun ticket')
+        ->assertNoSmoke();
+});
+
+it('draws the burn-up as two cumulative curves above its summary', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    $project = seedProjectWithHealth($workspace, $owner);
+    $this->actingAs($owner);
+
+    $page = visit('/projects/'.$project->id.'/health');
+
+    // The burn-up view is a time series of the trends card: its rail icon
+    // mounts the pane, which draws the two cumulative curves — opened
+    // (scope) and done (realised) — and nothing else.
+    $page->click('@trends-view-burnup');
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelectorAll(\'[data-test="burnup-chart"] .recharts-line-curve\').length === 2',
+        'the burn-up draws its two cumulative curves',
+    );
+
+    $page->assertAttribute('@trends-view-burnup', 'aria-pressed', 'true')
+        ->assertVisible('@burnup-summary')
+        ->assertVisible('@burnup-chart')
+        ->assertMissing('[data-test="trends-type-chart"]')
+        ->assertNoSmoke();
+});
+
+it('reads the burn-up summary from the seeded project', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    $project = seedProjectWithHealth($workspace, $owner);
+    $this->actingAs($owner);
+
+    $page = visit('/projects/'.$project->id.'/health');
+    $page->click('@trends-view-burnup');
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelectorAll(\'[data-test="burnup-chart"] .recharts-line-curve\').length === 2',
+        'the burn-up draws its two cumulative curves',
+    );
+
+    // Seeded project: 5 open tickets (3 backlog + 2 in progress), 10
+    // opened in the window, none closed in it — the 4 done tickets
+    // predate the window and enter through the baseline.
+    $page->assertSeeIn('@burnup-remaining', '5')
+        ->assertSeeIn('@burnup-net', '10')
+        ->assertSeeIn('@burnup-done-total', '4')
+        ->assertNoSmoke();
+});
+
+it('counts the closures journalled inside the window in the burn-up baseline', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    $project = seedProjectWithHealth($workspace, $owner);
+    $this->actingAs($owner);
+
+    // D4 left the done category and re-entered it inside the window: one
+    // of the four done tickets carries a journalled closure dated yesterday,
+    // the other three predate the window.
+    $done = Issue::where('project_id', $project->id)->where('title', 'D4')->firstOrFail();
+    $statuses = Status::withoutWorkspaceScope()
+        ->where('workspace_id', $workspace->id)
+        ->get()
+        ->keyBy(fn (Status $status) => $status->category->value);
+
+    MoveIssue::run($done, $statuses['backlog']->id);
+    MoveIssue::run($done, $statuses['done']->id);
+
+    DB::table('audit_events')
+        ->where('issue_id', $done->id)
+        ->where('type', 'issue.status_changed')
+        ->orderByDesc('created_at')
+        ->limit(1)
+        ->update(['created_at' => now()->subDay()->toDateTimeString()]);
+
+    $page = visit('/projects/'.$project->id.'/health');
+    $page->click('@trends-view-burnup');
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelectorAll(\'[data-test="burnup-chart"] .recharts-line-curve\').length === 2',
+        'the burn-up draws its two cumulative curves',
+    );
+
+    // The done curve ends at 4: the three closures that predate the window
+    // plus the one journalled inside it — the summary reads that total.
+    $page->assertSeeIn('@burnup-done-total', '4')
+        ->assertSeeIn('@burnup-remaining', '5');
+
+    // And it starts at the baseline, 3: early in the window, before the
+    // journalled closure, the done curve reads 3 — not 0.
+    hoverBurnupAt($page, 0.25);
+    waitForProjectHealthPredicate(
+        $page,
+        burnupTooltipReads('Done cumulative', '3'),
+        'the done curve reads its baseline of 3 early in the window',
+    );
+
+    // The far end of the window reads the total, 4.
+    hoverBurnupAt($page, 0.99);
+    waitForProjectHealthPredicate(
+        $page,
+        burnupTooltipReads('Done cumulative', '4'),
+        'the done curve ends at the total of 4',
+    );
+
+    $page->assertNoSmoke();
+});
+
+it('never lets the burn-up baseline go negative', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    $this->actingAs($owner);
+
+    $statuses = Status::withoutWorkspaceScope()
+        ->where('workspace_id', $workspace->id)
+        ->get()
+        ->keyBy(fn (Status $status) => $status->category->value);
+
+    // One ticket closed twice inside the window (yesterday) and reopened
+    // for good: two journalled closures, no done ticket left to carry
+    // them — done minus closures would go negative without the floor.
+    $ticket = CreateIssue::run($workspace, [
+        'project_id' => $project->id,
+        'title' => 'Reopened twice',
+        'status_id' => $statuses['backlog']->id,
+    ]);
+
+    foreach ([1, 2] as $closure) {
+        MoveIssue::run($ticket, $statuses['done']->id);
+
+        DB::table('audit_events')
+            ->where('issue_id', $ticket->id)
+            ->where('type', 'issue.status_changed')
+            ->orderByDesc('created_at')
+            ->limit(1)
+            ->update(['created_at' => now()->subDay()->toDateTimeString()]);
+
+        MoveIssue::run($ticket, $statuses['backlog']->id);
+    }
+
+    $page = visit('/projects/'.$project->id.'/health');
+    $page->click('@trends-view-burnup');
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelectorAll(\'[data-test="burnup-chart"] .recharts-line-curve\').length === 2',
+        'the burn-up draws its two cumulative curves',
+    );
+
+    // The total reads the two closures: the baseline floored at zero adds
+    // nothing — unclamped it would subtract them and read 0.
+    $page->assertSeeIn('@burnup-done-total', '2');
+
+    // The curve starts at zero, not below it.
+    hoverBurnupAt($page, 0.25);
+    waitForProjectHealthPredicate(
+        $page,
+        burnupTooltipReads('Done cumulative', '0'),
+        'the done curve starts at zero',
+    );
+
+    // No axis tick goes below zero.
+    $page->assertScript(
+        'Array.from(document.querySelectorAll(\'[data-test="burnup-chart"] .recharts-cartesian-axis-tick-value\')).every((tick) => !/[-−]/.test(tick.textContent))',
+    );
+
+    $page->assertNoSmoke();
+});
+
+it('keeps the burn-up view on a period switch and reloads it partially', function () {
+    [$owner, $workspace] = setupBrowserWorkspace();
+    $project = seedProjectWithHealth($workspace, $owner);
+    $this->actingAs($owner);
+
+    // One ticket older than the 30-day window but inside the 90-day one:
+    // the period switch moves it into the opened sum.
+    $old = Issue::where('project_id', $project->id)->where('title', 'B3')->firstOrFail();
+    DB::table('issues')
+        ->where('id', $old->id)
+        ->update(['created_at' => now()->subDays(60)->toDateTimeString()]);
+
+    $page = visit('/projects/'.$project->id.'/health');
+    $page->click('@trends-view-burnup');
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelectorAll(\'[data-test="burnup-chart"] .recharts-line-curve\').length === 2',
+        'the burn-up draws its two cumulative curves',
+    );
+
+    // Outside the 30-day window: the period net counts 9 openings.
+    $page->assertSeeIn('@burnup-net', '9');
+
+    $page->click('@trends-period')
+        ->click('[role="option"]:has-text("Last 90 days")');
+
+    // The partial reload lands: the series change reaches the view while
+    // the view itself survives — a full reload would fall back to the
+    // default view.
+    waitForProjectHealthPredicate(
+        $page,
+        'document.querySelector(\'[data-test="burnup-net"]\').textContent.includes("10")',
+        'the period net counts the ticket opened 60 days ago',
+    );
+
+    $page->assertAttribute('@trends-view-burnup', 'aria-pressed', 'true')
+        ->assertSeeIn('@trends-period', 'Last 90 days')
         ->assertNoSmoke();
 });
