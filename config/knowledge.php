@@ -55,6 +55,11 @@ return [
     | The oversample factors bound the vec0 KNN, which ignores the project
     | perimeter: search() pulls limit x oversample candidates (capped),
     | re-applies the scoped Eloquent filters, then truncates to the limit.
+    | When a full window leaves fewer survivors than the limit, out-of-scope
+    | pages may have crowded visible ones out: search() then falls back to
+    | the exact PHP cosine over the same perimeter (logged) so no visible
+    | page is lost silently. That fallback scans the perimeter in PHP — the
+    | price of guaranteed recall, paid only on crowded windows.
     |
     */
 
