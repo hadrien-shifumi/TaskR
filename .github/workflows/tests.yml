@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           php -r '
-            $pdo = new Pdo\Sqlite(":memory:");
+            $pdo = PDO::connect("sqlite::memory:");
             $pdo->loadExtension(getenv("VEC0_PATH"));
             $version = $pdo->query("SELECT vec_version()")->fetchColumn();
             if ($version === false || $version === "") {
