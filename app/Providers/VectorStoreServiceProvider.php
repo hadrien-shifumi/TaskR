@@ -45,10 +45,8 @@ class VectorStoreServiceProvider extends ServiceProvider
             try {
                 $pdo->loadExtension($path);
             } catch (\Throwable) {
-                // Deliberately silent: VectorStoreManager::sqliteVecAvailable()
-                // probes with SELECT vec_version(), the auto driver degrades
-                // to the exact PHP cosine, and an explicit sqlite-vec driver
-                // fails at resolution time with a plain message.
+                // The manager probes the extension and schema, logs the auto
+                // fallback reason, and fails explicit sqlite-vec resolution.
             }
         });
     }

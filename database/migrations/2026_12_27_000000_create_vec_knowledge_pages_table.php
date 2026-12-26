@@ -5,23 +5,24 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
-    /**
-     * The sqlite-vec secondary index of knowledge_pages.embedding. No-op
-     * on PostgreSQL (pgvector lives in the embedding column itself) and on
-     * SQLite without the vec0 extension (the PHP cosine driver covers it).
-     */
-    public function up(): void
+    public function shouldRun(): bool
     {
         if (DB::connection()->getDriverName() !== 'sqlite') {
-            return;
+            return false;
         }
 
-        // Guaranteed loaded before migrations run by the
-        // VectorStoreServiceProvider listener; still probe: a build whose
-        // PDO cannot load extensions is expected and supported.
         try {
             DB::selectOne('SELECT vec_version()');
+
+            return true;
         } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    public function up(): void
+    {
+        if (! $this->shouldRun()) {
             return;
         }
 
@@ -44,13 +45,27 @@ return new class extends Migration
         }
 
         $table = (string) config('knowledge.vectors.sqlite_vec.table', 'vec_knowledge_pages');
+        if (! $this->tableExists($table)) {
+            return;
+        }
 
         try {
             DB::selectOne('SELECT vec_version()');
         } catch (\Throwable) {
-            return;
+            throw new \RuntimeException(
+                "The vec0 extension is required to roll back {$table}. ".
+                'Restore SQLITE_VEC_EXTENSION and retry the rollback.'
+            );
         }
 
         DB::statement('DROP TABLE IF EXISTS '.$table);
+    }
+
+    private function tableExists(string $table): bool
+    {
+        return DB::selectOne(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+            [$table],
+        ) !== null;
     }
 };
