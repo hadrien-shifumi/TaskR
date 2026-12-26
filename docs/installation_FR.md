@@ -162,3 +162,24 @@ depuis la page de réglages ou avec
    ```
 
 3. Revectorisez toutes les pages : `php artisan knowledge:reembed`.
+
+**SQLite + sqlite-vec** : la colonne JSON reste la source de vérité et la
+table vec0 est un index secondaire reconstruisable, donc aucun
+redimensionnement SQL n'est nécessaire :
+
+1. `php artisan config:clear`, puis mettez à jour le `.env` (nouveaux
+   `KNOWLEDGE_EMBEDDINGS_MODEL` et `KNOWLEDGE_EMBEDDINGS_DIMENSIONS`).
+2. Swappez l'index et purgez les embeddings calculés à l'ancienne dimension :
+   `php artisan knowledge:rebuild-vector-index --alter-dimensions`
+   (sans le flag, un écart de dimension est refusé bruyamment, jamais appliqué
+   silencieusement).
+3. Revectorisez toutes les pages : `php artisan knowledge:reembed`.
+
+**Reconstruction vs ré-vectorisation.** `knowledge:rebuild-vector-index` copie
+les embeddings JSON stockés dans l'index vec0 — sans appel au fournisseur, sans
+HTTP. La commande crée une table absente, purge les entrées orphelines et
+accepte une option `--workspace` pour limiter le travail à un espace. Utilisez-la
+après la restauration d'une base SQLite ou lorsque l'index a été perdu.
+`knowledge:reembed` recalcule chaque vecteur via le fournisseur d'embeddings
+(jobs en file) : utilisez-la après un changement de modèle, de fournisseur ou
+de dimensions.

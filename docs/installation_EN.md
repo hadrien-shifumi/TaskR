@@ -147,3 +147,22 @@ provider, re-vectorize it from the settings page or with
    ```
 
 3. Re-vectorize every page: `php artisan knowledge:reembed`.
+
+**SQLite + sqlite-vec**: the JSON column stays the source of truth and the
+vec0 table is a rebuildable secondary index, so no SQL resize is needed:
+
+1. `php artisan config:clear`, then update the `.env` (new
+   `KNOWLEDGE_EMBEDDINGS_MODEL` and `KNOWLEDGE_EMBEDDINGS_DIMENSIONS`).
+2. Swap the index and purge the embeddings computed at the old dimension:
+   `php artisan knowledge:rebuild-vector-index --alter-dimensions`
+   (without the flag, a dimension mismatch is refused loudly, never applied
+   silently).
+3. Re-vectorize every page: `php artisan knowledge:reembed`.
+
+**Rebuild vs re-embed.** `knowledge:rebuild-vector-index` copies the stored
+JSON embeddings into the vec0 index — no provider call, no HTTP. It creates
+a missing table, purges orphaned entries, and accepts a `--workspace` option
+to limit the work to one workspace. Use it after restoring a SQLite base or
+when the index was lost. `knowledge:reembed` recomputes every vector through
+the embeddings provider (queued jobs): use it after changing the model, the
+provider or the dimensions.

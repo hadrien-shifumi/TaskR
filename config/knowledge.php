@@ -47,8 +47,10 @@ return [
     |
     | On SQLite, knowledge_pages.embedding stays the source of truth: the
     | vec0 table below is a secondary index maintained by the store, so a
-    | missing extension degrades to the PHP driver without re-embedding,
-    | and `knowledge:reembed` rebuilds the index as-is.
+    | missing extension degrades to the PHP driver without re-embedding.
+    | `knowledge:rebuild-vector-index` rebuilds that index from the JSON
+    | without calling the provider; `knowledge:reembed` recomputes the
+    | vectors themselves through the provider.
     |
     | The oversample factors bound the vec0 KNN, which ignores the project
     | perimeter: search() pulls limit x oversample candidates (capped),
