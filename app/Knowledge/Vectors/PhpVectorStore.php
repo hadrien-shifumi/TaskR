@@ -15,6 +15,8 @@ class PhpVectorStore implements VectorStore
 {
     public function upsert(KnowledgePage $page, array $vector): void
     {
+        VectorValidator::validate($vector);
+
         $page->forceFill([
             'embedding' => $vector,
             'embedded_at' => now(),
@@ -29,8 +31,15 @@ class PhpVectorStore implements VectorStore
         ])->save();
     }
 
+    /**
+     * @param  Builder<KnowledgePage>  $pages
+     * @param  array<int, float>  $vector
+     * @return array<int, array{id: string, score: float}>
+     */
     public function search(Builder $pages, array $vector, int $limit, string $workspaceId): array
     {
+        VectorValidator::validate($vector);
+
         return $pages
             ->whereNotNull('embedding')
             ->get()
@@ -52,11 +61,14 @@ class PhpVectorStore implements VectorStore
      */
     private function cosine(array $a, array $b): float
     {
+        VectorValidator::validate($a);
+        VectorValidator::validate($b, count($a));
+
         $dot = 0.0;
         $normA = 0.0;
         $normB = 0.0;
 
-        $count = min(count($a), count($b));
+        $count = count($a);
         for ($i = 0; $i < $count; $i++) {
             $dot += $a[$i] * $b[$i];
             $normA += $a[$i] * $a[$i];

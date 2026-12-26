@@ -5,7 +5,7 @@ namespace App\Knowledge\Vectors;
 use InvalidArgumentException;
 
 /**
- * float32 blob serialization for the vec0 virtual table ('f*' = little-endian
+ * float32 blob serialization for the vec0 virtual table ('g*' = little-endian
  * float32, the format sqlite-vec expects for float[] columns).
  */
 class FloatVector
@@ -15,11 +15,9 @@ class FloatVector
      */
     public static function pack(array $vector): string
     {
-        if ($vector === []) {
-            throw new InvalidArgumentException('Cannot pack an empty vector.');
-        }
+        VectorValidator::validate($vector);
 
-        return pack('f*', ...array_map('floatval', $vector));
+        return pack('g*', ...array_map('floatval', $vector));
     }
 
     /**
@@ -27,7 +25,11 @@ class FloatVector
      */
     public static function unpack(string $blob): array
     {
-        $result = unpack('f*', $blob);
+        if ($blob === '' || strlen($blob) % 4 !== 0) {
+            throw new InvalidArgumentException('Invalid float32 blob length.');
+        }
+
+        $result = unpack('g*', $blob);
 
         if ($result === false) {
             throw new InvalidArgumentException('Invalid float32 blob.');

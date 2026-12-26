@@ -60,6 +60,12 @@ Notable configuration (`.env`):
   These variables are the **instance-wide default**: each workspace owner can
   override the provider from the workspace settings (→ *Semantic search*),
   keeping the instance's dimension.
+- `KNOWLEDGE_VECTOR_DRIVER` (optional): `auto` uses pgvector on PostgreSQL
+  and, on SQLite, sqlite-vec only when the extension, table, columns and
+  dimension are compatible. sqlite-vec requires **PHP ≥ 8.4** with
+  `Pdo\Sqlite::loadExtension()`. Otherwise, `auto` logs the cause and uses
+  the PHP driver over the JSON embeddings; on PHP 8.3, explicitly choose
+  `KNOWLEDGE_VECTOR_DRIVER=php`.
 - `MAIL_*` (optional but recommended before a public deployment): the
   sending transport (`MAIL_MAILER=smtp` plus `MAIL_HOST`/`MAIL_PORT`/
   `MAIL_USERNAME`/`MAIL_PASSWORD`) and the sender identity

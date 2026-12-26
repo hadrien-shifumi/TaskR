@@ -69,6 +69,12 @@ Configuration notable (`.env`) :
   Ces variables constituent le **défaut global de l'instance** : chaque
   propriétaire d'espace peut surcharger le fournisseur depuis les réglages
   de son espace (→ *Recherche sémantique*), à dimension identique.
+- `KNOWLEDGE_VECTOR_DRIVER` (optionnel) : `auto` utilise pgvector sur
+  PostgreSQL et, sur SQLite, sqlite-vec uniquement si l'extension, la table,
+  ses colonnes et sa dimension sont compatibles. sqlite-vec nécessite
+  **PHP ≥ 8.4** avec `Pdo\Sqlite::loadExtension()`. Sinon, `auto` journalise
+  la cause et utilise le driver PHP sur les embeddings JSON ; en PHP 8.3,
+  choisir explicitement `KNOWLEDGE_VECTOR_DRIVER=php`.
 - `MAIL_*` (optionnel mais recommandé avant une exposition publique) :
   transport d'envoi (`MAIL_MAILER=smtp` plus `MAIL_HOST`/`MAIL_PORT`/
   `MAIL_USERNAME`/`MAIL_PASSWORD`) et identité d'expéditeur

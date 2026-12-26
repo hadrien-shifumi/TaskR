@@ -34,13 +34,19 @@ class VectorStoreServiceProvider extends ServiceProvider
                 return;
             }
 
+            $pdo = $connection->getPdo();
+
+            // PHP 8.4 exposes loadExtension() on Pdo\Sqlite, not on the base
+            // PDO class; some builds (Debian) don't register the subclass.
+            if (! method_exists($pdo, 'loadExtension')) {
+                return;
+            }
+
             try {
-                $connection->getPdo()->loadExtension($path);
+                $pdo->loadExtension($path);
             } catch (\Throwable) {
-                // Deliberately silent: VectorStoreManager::sqliteVecAvailable()
-                // probes with SELECT vec_version(), the auto driver degrades
-                // to the exact PHP cosine, and an explicit sqlite-vec driver
-                // fails at resolution time with a plain message.
+                // The manager probes the extension and schema, logs the auto
+                // fallback reason, and fails explicit sqlite-vec resolution.
             }
         });
     }

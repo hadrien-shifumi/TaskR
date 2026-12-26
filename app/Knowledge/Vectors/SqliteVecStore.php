@@ -18,32 +18,45 @@ class SqliteVecStore implements VectorStore
 {
     public function upsert(KnowledgePage $page, array $vector): void
     {
-        // 1. Source of truth: the JSON column (array cast), same shape the
-        // PHP driver and knowledge:reembed work with.
-        $page->forceFill([
-            'embedding' => $vector,
-            'embedded_at' => now(),
-        ])->save();
+        VectorValidator::validate($vector, (int) config('knowledge.embeddings.dimensions', 1024));
 
-        // 2. Secondary index: the vec0 row, float32 blob.
-        DB::statement(
-            'INSERT OR REPLACE INTO '.$this->table().' (page_id, workspace_id, embedding) VALUES (?, ?, ?)',
-            [$page->id, $page->workspace_id, FloatVector::pack($vector)],
-        );
+        $encoded = json_encode($vector, JSON_THROW_ON_ERROR);
+
+        DB::transaction(function () use ($page, $vector, $encoded): void {
+            $page->forceFill([
+                'embedding' => $vector,
+                'embedded_at' => now(),
+            ])->save();
+
+            DB::statement('DELETE FROM '.$this->table().' WHERE page_id = ?', [$page->id]);
+            DB::statement(
+                'INSERT INTO '.$this->table().' (page_id, workspace_id, embedding) VALUES (?, ?, ?)',
+                [$page->id, $page->workspace_id, $encoded],
+            );
+        });
     }
 
     public function forget(KnowledgePage $page): void
     {
-        DB::statement('DELETE FROM '.$this->table().' WHERE page_id = ?', [$page->id]);
+        DB::transaction(function () use ($page): void {
+            DB::statement('DELETE FROM '.$this->table().' WHERE page_id = ?', [$page->id]);
 
-        $page->forceFill([
-            'embedding' => null,
-            'embedded_at' => null,
-        ])->save();
+            $page->forceFill([
+                'embedding' => null,
+                'embedded_at' => null,
+            ])->save();
+        });
     }
 
+    /**
+     * @param  Builder<KnowledgePage>  $pages
+     * @param  array<int, float>  $vector
+     * @return array<int, array{id: string, score: float}>
+     */
     public function search(Builder $pages, array $vector, int $limit, string $workspaceId): array
     {
+        VectorValidator::validate($vector, (int) config('knowledge.embeddings.dimensions', 1024));
+
         $config = config('knowledge.vectors.sqlite_vec');
         $candidates = min($limit * (int) $config['oversample'], (int) $config['oversample_cap']);
 
@@ -51,16 +64,18 @@ class SqliteVecStore implements VectorStore
         $rows = DB::select(
             'SELECT page_id, distance FROM '.$this->table()
             .' WHERE embedding MATCH ? AND workspace_id = ? AND k = ?',
-            [FloatVector::pack($vector), $workspaceId, $candidates],
+            [json_encode($vector, JSON_THROW_ON_ERROR), $workspaceId, $candidates],
         );
 
         if ($rows === []) {
             return [];
         }
 
-        $scores = collect($rows)->mapWithKeys(
-            fn ($row): array => [$row->page_id => 1.0 - (float) $row->distance],
-        );
+        $scores = collect($rows)->mapWithKeys(function ($row): array {
+            $score = $row->distance === null ? 0.0 : 1.0 - (float) $row->distance;
+
+            return [$row->page_id => is_finite($score) ? $score : 0.0];
+        });
 
         return $pages
             ->whereIn('id', $scores->keys()->all())

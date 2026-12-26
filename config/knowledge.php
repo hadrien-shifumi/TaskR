@@ -36,12 +36,14 @@ return [
     | KNOWLEDGE_VECTOR_DRIVER picks the VectorStore implementation:
     |
     | - auto (default): pgvector on PostgreSQL; on SQLite, sqlite-vec when
-    |   the vec0 extension loads, exact PHP cosine otherwise.
+    |   the extension, table, columns and dimension are usable, exact PHP
+    |   cosine otherwise with the cause written to the log.
     | - pgvector: requires DB_CONNECTION=pgsql.
-    | - sqlite-vec: requires DB_CONNECTION=sqlite and a loadable vec0
-    |   extension (SQLITE_VEC_EXTENSION). Fails at resolution with a plain
-    |   message when the extension is unavailable.
-    | - php: exact cosine in PHP over the JSON column, works everywhere.
+    | - sqlite-vec: requires DB_CONNECTION=sqlite, PHP >= 8.4 with
+    |   Pdo\Sqlite::loadExtension(), and a compatible vec0 table. Fails at
+    |   resolution with an actionable message when configuration is invalid.
+    | - php: exact cosine in PHP over the JSON column, works everywhere,
+    |   including PHP 8.3 when sqlite-vec cannot load.
     |
     | On SQLite, knowledge_pages.embedding stays the source of truth: the
     | vec0 table below is a secondary index maintained by the store, so a
