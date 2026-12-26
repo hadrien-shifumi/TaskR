@@ -9,19 +9,16 @@ use App\Models\KnowledgePage;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
+use Closure;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\Feature\Knowledge\Concerns\InteractsWithVec0;
 use Tests\TestCase;
 
 /**
  * Contract tests for the sqlite-vec VectorStore implementation.
- *
- * T1 of the Knowledge SQLite epic: these tests are written before the T2
- * fixes. Several are expected RED against the PR #4 scaffold — the binary
- * binding (PDO::PARAM_STR rejects the float32 blob) and the second upsert
- * (UNIQUE constraint failed on sqlite-vec v0.1.9 stable) are demonstrated
- * here so T2 can fix them against a failing test, not a hypothesis.
  *
  * Every test provisions a real vec0 extension; none of them skip silently.
  */
@@ -51,6 +48,48 @@ class VectorStoreContractTest extends TestCase
         app(WorkspaceContext::class)->set($workspace);
 
         return [$owner, $workspace];
+    }
+
+    private function failAfterQuery(string $sqlFragment): void
+    {
+        $armed = true;
+
+        DB::listen(function (QueryExecuted $query) use (&$armed, $sqlFragment): void {
+            if (! $armed || ! str_contains(strtolower($query->sql), strtolower($sqlFragment))) {
+                return;
+            }
+
+            $armed = false;
+
+            throw new RuntimeException("Injected failure after {$sqlFragment}");
+        });
+    }
+
+    private function assertInjectedFailure(Closure $callback, string $sqlFragment): void
+    {
+        try {
+            $callback();
+            $this->fail("Expected the injected failure after {$sqlFragment}.");
+        } catch (RuntimeException $exception) {
+            $this->assertSame("Injected failure after {$sqlFragment}", $exception->getMessage());
+        }
+    }
+
+    /** @param  array<int, float>  $expected */
+    private function assertStoredVector(KnowledgePage $page, Workspace $workspace, array $expected): void
+    {
+        $this->assertEquals($expected, $page->refresh()->embedding);
+
+        $results = $this->store->search(
+            KnowledgePage::query()->where('workspace_id', $workspace->id),
+            $expected,
+            10,
+            $workspace->id,
+        );
+
+        $this->assertCount(1, $results);
+        $this->assertSame($page->id, $results[0]['id']);
+        $this->assertEqualsWithDelta(1.0, $results[0]['score'], 0.0001);
     }
 
     protected function setUp(): void
@@ -140,9 +179,6 @@ class VectorStoreContractTest extends TestCase
 
         $this->store->upsert($page, self::VECTOR_A);
 
-        // T2 target: on sqlite-vec v0.1.9 stable the second INSERT OR REPLACE
-        // fails with UNIQUE constraint failed. This test is RED until T2
-        // switches to a transactional DELETE + INSERT.
         $this->store->upsert($page, self::VECTOR_B);
 
         $this->assertEquals(self::VECTOR_B, $page->refresh()->embedding);
@@ -283,9 +319,6 @@ class VectorStoreContractTest extends TestCase
             'title' => 'Rollback',
         ]);
 
-        // Drop the vec0 table so the secondary-index write fails after the
-        // JSON column has been saved. T2 target: the two writes must be
-        // transactional — the JSON save must roll back too. RED until then.
         $this->dropVec0Table();
 
         try {
@@ -297,12 +330,90 @@ class VectorStoreContractTest extends TestCase
 
         $page->refresh();
 
-        // T2 target: without a transaction the JSON column keeps the vector
-        // while the vec0 index does not — the two stores diverge.
         $this->assertNull(
             $page->embedding,
             'JSON and vec0 diverged: the JSON save must roll back when the vec0 write fails.',
         );
+    }
+
+    public function test_upsert_rolls_back_json_and_index_when_failure_follows_the_json_write(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+        $page = KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'last_editor_id' => $owner->id,
+        ]);
+        $this->store->upsert($page, self::VECTOR_A);
+
+        $fragment = 'update "knowledge_pages"';
+        $this->failAfterQuery($fragment);
+        $this->assertInjectedFailure(
+            fn () => $this->store->upsert($page, self::VECTOR_B),
+            $fragment,
+        );
+
+        $this->assertStoredVector($page, $workspace, self::VECTOR_A);
+    }
+
+    public function test_upsert_rolls_back_when_failure_follows_the_index_write_and_retry_succeeds(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+        $page = KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'last_editor_id' => $owner->id,
+        ]);
+        $this->store->upsert($page, self::VECTOR_A);
+
+        $fragment = 'into vec_knowledge_pages';
+        $this->failAfterQuery($fragment);
+        $this->assertInjectedFailure(
+            fn () => $this->store->upsert($page, self::VECTOR_B),
+            $fragment,
+        );
+
+        $this->assertStoredVector($page, $workspace, self::VECTOR_A);
+
+        $this->store->upsert($page, self::VECTOR_B);
+
+        $this->assertStoredVector($page, $workspace, self::VECTOR_B);
+    }
+
+    public function test_forget_rolls_back_json_and_index_when_failure_follows_the_index_delete(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+        $page = KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'last_editor_id' => $owner->id,
+        ]);
+        $this->store->upsert($page, self::VECTOR_A);
+
+        $fragment = 'delete from vec_knowledge_pages';
+        $this->failAfterQuery($fragment);
+        $this->assertInjectedFailure(
+            fn () => $this->store->forget($page),
+            $fragment,
+        );
+
+        $this->assertStoredVector($page, $workspace, self::VECTOR_A);
+    }
+
+    public function test_forget_rolls_back_json_and_index_when_failure_follows_the_json_write(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+        $page = KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'last_editor_id' => $owner->id,
+        ]);
+        $this->store->upsert($page, self::VECTOR_A);
+
+        $fragment = 'update "knowledge_pages"';
+        $this->failAfterQuery($fragment);
+        $this->assertInjectedFailure(
+            fn () => $this->store->forget($page),
+            $fragment,
+        );
+
+        $this->assertStoredVector($page, $workspace, self::VECTOR_A);
     }
 
     public function test_float_vector_round_trip_preserves_values(): void
@@ -329,13 +440,6 @@ class VectorStoreContractTest extends TestCase
         $table = (string) config('knowledge.vectors.sqlite_vec.table', 'vec_knowledge_pages');
         $blob = FloatVector::pack(self::VECTOR_A);
 
-        // T2 target — the binary binding bug: Laravel's DB::statement() binds
-        // the float32 blob as PDO::PARAM_STR (text). sqlite-vec rejects a text
-        // binding for a float[] column with "JSON invalid" or a malformed
-        // vector error, on INSERT as on KNN search. This probe isolates the
-        // binding from the store: a raw PDO::PARAM_LOB insert must succeed
-        // where the store's current text binding fails. RED until T2 fixes
-        // the store to bind the blob as PDO::PARAM_LOB.
         $pdo = DB::connection()->getPdo();
 
         $statement = $pdo->prepare(

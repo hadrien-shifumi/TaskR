@@ -42,6 +42,18 @@ class FloatVectorTest extends TestCase
         FloatVector::unpack('not-a-float32-blob');
     }
 
+    public function test_unpack_rejects_an_empty_blob(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        FloatVector::unpack('');
+    }
+
+    public function test_pack_uses_little_endian_float32(): void
+    {
+        $this->assertSame('0000803f', bin2hex(FloatVector::pack([1.0])));
+    }
+
     public function test_pack_accepts_integer_valued_coordinates(): void
     {
         $unpacked = FloatVector::unpack(FloatVector::pack([1, 2, 3]));

@@ -6,6 +6,7 @@ use App\Actions\Workspaces\CreateWorkspace;
 use App\Knowledge\Vectors\FloatVector;
 use App\Knowledge\Vectors\PhpVectorStore;
 use App\Knowledge\Vectors\SqliteVecStore;
+use App\Knowledge\Vectors\VectorStore;
 use App\Models\KnowledgePage;
 use App\Models\User;
 use App\Models\Workspace;
@@ -16,16 +17,7 @@ use Tests\Feature\Knowledge\Concerns\InteractsWithVec0;
 use Tests\TestCase;
 
 /**
- * Edge-case fixtures for invalid vectors on the sqlite-vec driver.
- *
- * T1 of the Knowledge SQLite epic, preparation for T2: these tests pin the
- * expected behaviour for null vectors, NaN/Inf coordinates and dimension
- * mismatches so T2 can decide and implement the handling against a failing
- * (or characterisation) test rather than an ad-hoc choice.
- *
- * The PHP-driver reference behaviour for the same edge cases is pinned in
- * PhpVectorStoreContractTest (null vectors score 0.0, mismatched dimensions
- * compare over the shortest vector) — no extension needed there.
+ * Edge-case coverage for invalid vectors on the sqlite-vec and PHP drivers.
  *
  * Upstream references:
  * - https://github.com/asg017/sqlite-vec/issues/391 (null vectors)
@@ -46,6 +38,17 @@ class VectorStoreEdgeCasesTest extends TestCase
         app(WorkspaceContext::class)->set($workspace);
 
         return [$owner, $workspace];
+    }
+
+    /** @param  array<int, float>  $vector */
+    private function assertInvalidUpsert(VectorStore $store, KnowledgePage $page, array $vector): void
+    {
+        try {
+            $store->upsert($page, $vector);
+            $this->fail('Expected the invalid vector to be rejected.');
+        } catch (InvalidArgumentException) {
+            $this->assertNull($page->refresh()->embedding);
+        }
     }
 
     protected function setUp(): void
@@ -75,8 +78,6 @@ class VectorStoreEdgeCasesTest extends TestCase
 
     public function test_pack_rejects_a_vector_with_nan(): void
     {
-        // T2 decision to implement: NaN coordinates must be rejected at the
-        // boundary, not silently packed into the blob. RED until T2.
         $this->expectException(InvalidArgumentException::class);
 
         FloatVector::pack([1.0, NAN, 3.0]);
@@ -84,7 +85,6 @@ class VectorStoreEdgeCasesTest extends TestCase
 
     public function test_pack_rejects_a_vector_with_infinity(): void
     {
-        // T2 decision to implement: same guard for ±INF. RED until T2.
         $this->expectException(InvalidArgumentException::class);
 
         FloatVector::pack([1.0, INF, 3.0]);
@@ -95,6 +95,53 @@ class VectorStoreEdgeCasesTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         FloatVector::pack([1.0, -INF, 3.0]);
+    }
+
+    public function test_stores_reject_empty_vectors_before_writing(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+        $page = KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'last_editor_id' => $owner->id,
+        ]);
+
+        foreach ([new PhpVectorStore, new SqliteVecStore] as $store) {
+            $this->assertInvalidUpsert($store, $page, []);
+        }
+    }
+
+    public function test_stores_reject_non_finite_vectors_before_writing(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+        $page = KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'last_editor_id' => $owner->id,
+        ]);
+
+        foreach ([NAN, INF, -INF] as $coordinate) {
+            foreach ([new PhpVectorStore, new SqliteVecStore] as $store) {
+                $this->assertInvalidUpsert($store, $page, [1.0, $coordinate, 3.0]);
+            }
+        }
+    }
+
+    public function test_stores_reject_empty_search_vectors(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+
+        foreach ([new PhpVectorStore, new SqliteVecStore] as $store) {
+            try {
+                $store->search(
+                    KnowledgePage::query()->where('workspace_id', $workspace->id),
+                    [],
+                    10,
+                    $workspace->id,
+                );
+                $this->fail('Expected the empty search vector to be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString('empty', strtolower($exception->getMessage()));
+            }
+        }
     }
 
     // ── null vectors ──────────────────────────────────────────────────────
@@ -117,10 +164,6 @@ class VectorStoreEdgeCasesTest extends TestCase
         $sqliteStore = new SqliteVecStore;
         $phpStore = new PhpVectorStore;
 
-        // T2 decision to implement: sqlite-vec returns NULL/NaN distances for
-        // null vectors (upstream issue #391) where the PHP driver returns 0.0.
-        // The epic requires both drivers to agree. RED until T2 — currently
-        // the sqlite-vec upsert itself fails on the binary binding bug.
         $sqliteStore->upsert($nullPage, [0.0, 0.0, 0.0]);
         $sqliteStore->upsert($normalPage, [1.0, 0.0, 0.0]);
         $phpStore->upsert($nullPage, [0.0, 0.0, 0.0]);
@@ -140,6 +183,39 @@ class VectorStoreEdgeCasesTest extends TestCase
         );
     }
 
+    public function test_sqlite_vec_and_php_stores_agree_on_a_null_query_vector(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+        $nullPage = KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'last_editor_id' => $owner->id,
+        ]);
+        $normalPage = KnowledgePage::factory()->create([
+            'workspace_id' => $workspace->id,
+            'last_editor_id' => $owner->id,
+        ]);
+
+        $sqliteStore = new SqliteVecStore;
+        $phpStore = new PhpVectorStore;
+
+        foreach ([$sqliteStore, $phpStore] as $store) {
+            $store->upsert($nullPage, [0.0, 0.0, 0.0]);
+            $store->upsert($normalPage, [1.0, 0.0, 0.0]);
+        }
+
+        $query = [0.0, 0.0, 0.0];
+        $builder = fn () => KnowledgePage::query()->where('workspace_id', $workspace->id);
+        $sqliteResults = collect($sqliteStore->search($builder(), $query, 10, $workspace->id))->keyBy('id');
+        $phpResults = collect($phpStore->search($builder(), $query, 10, $workspace->id))->keyBy('id');
+
+        $this->assertCount(2, $sqliteResults);
+        $this->assertCount(2, $phpResults);
+        foreach ([$nullPage->id, $normalPage->id] as $pageId) {
+            $this->assertSame(0.0, $phpResults->get($pageId)['score']);
+            $this->assertSame(0.0, $sqliteResults->get($pageId)['score']);
+        }
+    }
+
     // ── dimension mismatch ────────────────────────────────────────────────
 
     public function test_upsert_rejects_a_vector_whose_dimension_differs_from_the_table(): void
@@ -154,12 +230,45 @@ class VectorStoreEdgeCasesTest extends TestCase
 
         $store = new SqliteVecStore;
 
-        // The vec0 table is provisioned at DIM=3; a 2-dimensional vector must
-        // be rejected explicitly, not truncated or padded silently.
-        // RED until T2: the scaffold lets the SQL error escape unwrapped.
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/dimension/i');
 
         $store->upsert($page, [1.0, 0.0]);
+    }
+
+    public function test_sqlite_search_rejects_a_vector_whose_dimension_differs_from_the_table(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+        $store = new SqliteVecStore;
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/dimension/i');
+
+        $store->search(
+            KnowledgePage::query()->where('workspace_id', $workspace->id),
+            [1.0, 0.0],
+            10,
+            $workspace->id,
+        );
+    }
+
+    public function test_php_search_rejects_a_dimension_mismatch_instead_of_truncating(): void
+    {
+        [$owner, $workspace] = $this->setupWorkspace();
+        KnowledgePage::factory()->vectorized([1.0, 0.0])->create([
+            'workspace_id' => $workspace->id,
+            'last_editor_id' => $owner->id,
+        ]);
+        $store = new PhpVectorStore;
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/dimension/i');
+
+        $store->search(
+            KnowledgePage::query()->where('workspace_id', $workspace->id),
+            [1.0, 0.0, 0.0],
+            10,
+            $workspace->id,
+        );
     }
 }
