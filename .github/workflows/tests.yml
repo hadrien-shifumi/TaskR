@@ -1,0 +1,99 @@
+# Runs the Unit + Feature suites on every pull request.
+#
+# The Knowledge SQLite epic (D1) requires a real vec0 extension in the test
+# environment: the sqlite-vec contract tests fail loudly when the binary is
+# missing — this workflow downloads the pinned release and verifies it before
+# the suite starts, so a provisioning regression can never green silently.
+
+name: Tests
+
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'bootstrap/**'
+      - 'config/**'
+      - 'database/**'
+      - 'routes/**'
+      - 'tests/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpunit.xml'
+      - '.github/workflows/tests.yml'
+
+permissions:
+  contents: read
+
+env:
+  SQLITE_VEC_VERSION: "v0.1.9"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_sqlite, sqlite3, mbstring, xml, curl, zip, gd, intl, bcmath
+          coverage: none
+          ini-values: sqlite3.defensive=0
+
+      - name: Download the pinned sqlite-vec extension
+        id: vec0
+        run: |
+          set -euo pipefail
+          mkdir -p bin
+          curl -fsSL \
+            "https://github.com/asg017/sqlite-vec/releases/download/${SQLITE_VEC_VERSION}/vec0.so" \
+            -o bin/vec0.so
+          test -s bin/vec0.so
+          echo "path=$PWD/bin/vec0.so" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the extension loads and answers vec_version()
+        run: |
+          set -euo pipefail
+          php -r '
+            $pdo = new Pdo\Sqlite(":memory:");
+            $pdo->loadExtension(getenv("VEC0_PATH"));
+            $version = $pdo->query("SELECT vec_version()")->fetchColumn();
+            if ($version === false || $version === "") {
+                fwrite(STDERR, "vec0 loaded but vec_version() returned nothing\n");
+                exit(1);
+            }
+            echo "sqlite-vec {$version} ready\n";
+          '
+        env:
+          VEC0_PATH: ${{ steps.vec0.outputs.path }}
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Run the Unit + Feature suites
+        run: composer test
+        env:
+          SQLITE_VEC_EXTENSION: ${{ steps.vec0.outputs.path }}
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_sqlite, sqlite3, mbstring, xml, curl, zip, gd, intl, bcmath
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: PHPStan
+        run: composer lint

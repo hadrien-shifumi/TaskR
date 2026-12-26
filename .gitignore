@@ -51,3 +51,6 @@ frankenphp-worker.php
 # Deployment
 /.kamal/secrets
 /ansible/inventory/hosts.ini
+
+# sqlite-vec extension binary (provisioned by CI / Docker build, never committed)
+/bin/vec0.so
