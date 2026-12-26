@@ -2,8 +2,9 @@
 #
 # The Knowledge SQLite epic (D1) requires a real vec0 extension in the test
 # environment: the sqlite-vec contract tests fail loudly when the binary is
-# missing — this workflow downloads the pinned release and verifies it before
-# the suite starts, so a provisioning regression can never green silently.
+# missing — this workflow downloads the pinned release, verifies its SHA256
+# checksum (D2), confirms it loads and answers vec_version(), then runs the
+# suite. A provisioning regression can never green silently.
 
 name: Tests
 
@@ -25,7 +26,11 @@ permissions:
   contents: read
 
 env:
-  SQLITE_VEC_VERSION: "v0.1.9"
+  SQLITE_VEC_VERSION: "0.1.9"
+  # SHA256 of sqlite-vec-${SQLITE_VEC_VERSION}-loadable-linux-x86_64.tar.gz,
+  # from the release's checksums.txt. D2: the binary is version-pinned and
+  # checksum-verified.
+  SQLITE_VEC_SHA256: "b959baa1d8dc88861b1edb337b8587178cdcb12d60b4998f9d10b6a82052d5d7"
 
 jobs:
   test:
@@ -43,14 +48,17 @@ jobs:
           coverage: none
           ini-values: sqlite3.defensive=0
 
-      - name: Download the pinned sqlite-vec extension
+      - name: Download and verify the pinned sqlite-vec extension
         id: vec0
         run: |
           set -euo pipefail
           mkdir -p bin
+          ARCHIVE="sqlite-vec-${SQLITE_VEC_VERSION}-loadable-linux-x86_64.tar.gz"
           curl -fsSL \
-            "https://github.com/asg017/sqlite-vec/releases/download/${SQLITE_VEC_VERSION}/vec0.so" \
-            -o bin/vec0.so
+            "https://github.com/asg017/sqlite-vec/releases/download/v${SQLITE_VEC_VERSION}/${ARCHIVE}" \
+            -o "bin/${ARCHIVE}"
+          echo "${SQLITE_VEC_SHA256}  bin/${ARCHIVE}" | sha256sum -c -
+          tar -xzf "bin/${ARCHIVE}" -C bin
           test -s bin/vec0.so
           echo "path=$PWD/bin/vec0.so" >> "$GITHUB_OUTPUT"
 

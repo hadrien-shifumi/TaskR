@@ -29,6 +29,11 @@ class PhpVectorStore implements VectorStore
         ])->save();
     }
 
+    /**
+     * @param  Builder<KnowledgePage>  $pages
+     * @param  array<int, float>  $vector
+     * @return array<int, array{id: string, score: float}>
+     */
     public function search(Builder $pages, array $vector, int $limit, string $workspaceId): array
     {
         return $pages

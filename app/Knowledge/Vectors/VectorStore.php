@@ -41,6 +41,7 @@ interface VectorStore
      * $workspaceId lets the vec0 partition key bound the KNN before the
      * Eloquent scope trims what the partition cannot express.
      *
+     * @param  Builder<KnowledgePage>  $pages
      * @param  array<int, float>  $vector
      * @return array<int, array{id: string, score: float}>
      */

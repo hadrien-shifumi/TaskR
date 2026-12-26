@@ -29,6 +29,11 @@ class PgvectorStore implements VectorStore
         ])->save();
     }
 
+    /**
+     * @param  Builder<KnowledgePage>  $pages
+     * @param  array<int, float>  $vector
+     * @return array<int, array{id: string, score: float}>
+     */
     public function search(Builder $pages, array $vector, int $limit, string $workspaceId): array
     {
         $encoded = json_encode($vector) ?: '[]';
@@ -39,7 +44,7 @@ class PgvectorStore implements VectorStore
             ->orderByRaw('embedding <=> ?::vector', [$encoded])
             ->limit($limit)
             ->get()
-            ->map(fn ($row): array => [
+            ->map(fn (KnowledgePage $row): array => [
                 'id' => $row->id,
                 'score' => (float) $row->similarity,
             ])
