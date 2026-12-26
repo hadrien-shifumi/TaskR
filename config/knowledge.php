@@ -6,7 +6,6 @@ return [
     |--------------------------------------------------------------------------
     | Knowledge base embeddings (instance-wide default)
     |--------------------------------------------------------------------------
-    |
     | Any OpenAI-compatible embeddings endpoint works: point base_url at the
     | provider root (e.g. https://api.openai.com/v1), pick a model and set
     | the API key. The vector dimension must match what the chosen model
@@ -32,9 +31,44 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Vector search backend
+    |--------------------------------------------------------------------------
+    | KNOWLEDGE_VECTOR_DRIVER picks the VectorStore implementation:
+    |
+    | - auto (default): pgvector on PostgreSQL; on SQLite, sqlite-vec when
+    |   the vec0 extension loads, exact PHP cosine otherwise.
+    | - pgvector: requires DB_CONNECTION=pgsql.
+    | - sqlite-vec: requires DB_CONNECTION=sqlite and a loadable vec0
+    |   extension (SQLITE_VEC_EXTENSION). Fails at resolution with a plain
+    |   message when the extension is unavailable.
+    | - php: exact cosine in PHP over the JSON column, works everywhere.
+    |
+    | On SQLite, knowledge_pages.embedding stays the source of truth: the
+    | vec0 table below is a secondary index maintained by the store, so a
+    | missing extension degrades to the PHP driver without re-embedding,
+    | and `knowledge:reembed` rebuilds the index as-is.
+    |
+    | The oversample factors bound the vec0 KNN, which ignores the project
+    | perimeter: search() pulls limit x oversample candidates (capped),
+    | re-applies the scoped Eloquent filters, then truncates to the limit.
+    |
+    */
+
+    'vectors' => [
+        'driver' => env('KNOWLEDGE_VECTOR_DRIVER', 'auto'),
+
+        'sqlite_vec' => [
+            'extension' => env('SQLITE_VEC_EXTENSION', '/app/bin/vec0.so'),
+            'table' => 'vec_knowledge_pages',
+            'oversample' => 25,
+            'oversample_cap' => 500,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Knowledge base PDF exports (scheduled purge)
     |--------------------------------------------------------------------------
-    |
     | The daily `knowledge:prune-exports` command sweeps what the finished
     | exports leave behind: a merged PDF stays downloadable for
     | `retention_days`, a failed request keeps its trace for
