@@ -6,6 +6,7 @@ use App\Knowledge\Vectors\PhpVectorStore;
 use App\Knowledge\Vectors\SqliteVecStore;
 use App\Knowledge\Vectors\VectorStoreManager;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Tests\Feature\Knowledge\Concerns\InteractsWithVec0;
 use Tests\TestCase;
@@ -13,22 +14,21 @@ use Tests\TestCase;
 /**
  * Resolution matrix for VectorStoreManager.
  *
- * T1 of the Knowledge SQLite epic. Covers every cell of the driver x
- * capability matrix on the SQLite test connection: auto with and without
- * vec0, auto with the table absent or at an incompatible dimension, explicit
- * drivers (valid and invalid), and unknown configuration.
+ * Covers the driver x capability matrix on the SQLite test connection:
+ * auto with and without vec0, missing tables or columns, incompatible
+ * dimensions, explicit drivers (valid and invalid), and unknown configuration.
  *
  * D3 of the epic: "auto" must only pick sqlite-vec when the extension, the
- * table and the dimension are usable — not merely when the extension loads.
- * The table-absent and dimension-mismatch cells below are RED against the
- * PR #4 scaffold, which probes vec_version() alone.
+ * table, its columns and the dimension are usable — not merely when the
+ * extension loads.
  *
  * The PostgreSQL cells (auto → pgvector, explicit pgvector on pgsql) are
  * covered by composer test:pgsql, which runs the suite against a real
  * PostgreSQL server.
  *
  * No RefreshDatabase here: the manager only probes the connection (driver
- * name, vec_version(), sqlite_master) and never touches application tables.
+ * name, vec_version(), sqlite_master, pragma_table_info) and never touches
+ * application tables.
  * The vec0 virtual table is created and dropped per test by the trait.
  *
  * The VectorStoreServiceProvider loads vec0 on every fresh SQLite connection
@@ -98,9 +98,8 @@ class VectorStoreManagerTest extends TestCase
         $this->dropVec0Table();
 
         config()->set('knowledge.vectors.driver', 'auto');
+        $log = Log::spy();
 
-        // D3 target: auto must check the table exists, not only vec_version().
-        // RED against the PR #4 scaffold, which resolves sqlite-vec here.
         $store = $this->manager->store();
 
         $this->assertInstanceOf(
@@ -108,25 +107,52 @@ class VectorStoreManagerTest extends TestCase
             $store,
             'auto selected sqlite-vec although the vec0 table is absent — D3 requires a PHP fallback.',
         );
+        $log->shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context): bool => str_contains(strtolower($message), 'falling back')
+                && str_contains(strtolower($context['reason'] ?? ''), 'table'),
+        );
     }
 
     public function test_auto_on_sqlite_with_incompatible_dimension_falls_back_to_php(): void
     {
-        // The table is created at dimension 3 but the instance expects 1024:
-        // an instance that changed KNOWLEDGE_EMBEDDINGS_DIMENSIONS without
-        // rebuilding the index.
         config()->set('knowledge.embeddings.dimensions', 1024);
         $this->provisionVec0(3);
         config()->set('knowledge.vectors.driver', 'auto');
+        $log = Log::spy();
 
-        // D3 target: auto must compare the table dimension with the configured
-        // one. RED against the PR #4 scaffold, which never inspects dimensions.
         $store = $this->manager->store();
 
         $this->assertInstanceOf(
             PhpVectorStore::class,
             $store,
             'auto selected sqlite-vec although the vec0 dimension (3) differs from the configured one (1024).',
+        );
+        $log->shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context): bool => str_contains(strtolower($message), 'falling back')
+                && str_contains(strtolower($context['reason'] ?? ''), 'dimension'),
+        );
+    }
+
+    public function test_auto_on_sqlite_with_a_missing_required_column_falls_back_to_php(): void
+    {
+        config()->set('knowledge.embeddings.dimensions', 3);
+        $this->provisionVec0(3);
+        $this->dropVec0Table();
+        DB::statement(
+            'CREATE VIRTUAL TABLE vec_knowledge_pages USING vec0(
+                page_id text primary key,
+                embedding float[3] distance_metric=cosine
+            )'
+        );
+        config()->set('knowledge.vectors.driver', 'auto');
+        $log = Log::spy();
+
+        $store = $this->manager->store();
+
+        $this->assertInstanceOf(PhpVectorStore::class, $store);
+        $log->shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context): bool => str_contains(strtolower($message), 'falling back')
+                && str_contains(strtolower($context['reason'] ?? ''), 'workspace_id'),
         );
     }
 
@@ -159,6 +185,37 @@ class VectorStoreManagerTest extends TestCase
         $this->manager->store();
     }
 
+    public function test_explicit_sqlite_vec_driver_explains_how_to_correct_a_missing_table(): void
+    {
+        config()->set('knowledge.embeddings.dimensions', 3);
+        $this->provisionVec0(3);
+        $this->dropVec0Table();
+        config()->set('knowledge.vectors.driver', 'sqlite-vec');
+
+        try {
+            $this->manager->store();
+            $this->fail('Expected the missing vec0 table to be rejected.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('php artisan migrate', $exception->getMessage());
+            $this->assertStringContainsString('KNOWLEDGE_VECTOR_DRIVER=php', $exception->getMessage());
+        }
+    }
+
+    public function test_explicit_sqlite_vec_driver_explains_how_to_correct_a_dimension_mismatch(): void
+    {
+        config()->set('knowledge.embeddings.dimensions', 1024);
+        $this->provisionVec0(3);
+        config()->set('knowledge.vectors.driver', 'sqlite-vec');
+
+        try {
+            $this->manager->store();
+            $this->fail('Expected the incompatible vec0 dimension to be rejected.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('KNOWLEDGE_EMBEDDINGS_DIMENSIONS', $exception->getMessage());
+            $this->assertStringContainsString('KNOWLEDGE_VECTOR_DRIVER=php', $exception->getMessage());
+        }
+    }
+
     public function test_explicit_pgvector_driver_fails_loudly_on_sqlite(): void
     {
         config()->set('knowledge.vectors.driver', 'pgvector');
@@ -188,8 +245,9 @@ class VectorStoreManagerTest extends TestCase
         $this->assertFalse($this->manager->sqliteVecAvailable());
     }
 
-    public function test_sqlite_vec_available_is_true_once_extension_is_loaded(): void
+    public function test_sqlite_vec_available_is_true_once_fully_provisioned(): void
     {
+        config()->set('knowledge.embeddings.dimensions', 3);
         $this->provisionVec0(3);
 
         $this->assertTrue($this->manager->sqliteVecAvailable());
