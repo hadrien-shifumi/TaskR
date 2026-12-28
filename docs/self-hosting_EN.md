@@ -241,6 +241,6 @@ GitHub for a newer release and applies it in place, then offers to run
 
 ## 3. From the sources
 
-PHP ≥ 8.3, Node 22, PostgreSQL + pgvector: follow
+PHP ≥ 8.4, Node 22, PostgreSQL + pgvector: follow
 [`installation_EN.md`](installation_EN.md) — `composer setup`, then serve with
 `composer dev` or the local image (`docker compose up --build`).

@@ -5,6 +5,8 @@ namespace Database\Factories;
 use App\Models\KnowledgePage;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\KnowledgePageVectorStore;
+use App\Support\SqliteVectorMode;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<KnowledgePage> */
@@ -29,10 +31,16 @@ class KnowledgePageFactory extends Factory
      */
     public function vectorized(?array $embedding = null): static
     {
+        $vector = $embedding ?? [1.0];
+
         return $this->state([
-            'embedding' => $embedding ?? [1.0],
+            'embedding' => SqliteVectorMode::enabled() ? null : $vector,
             'embedded_at' => now(),
-        ]);
+        ])->afterCreating(function (KnowledgePage $page) use ($vector): void {
+            if (SqliteVectorMode::enabled()) {
+                app(KnowledgePageVectorStore::class)->store($page, $vector);
+            }
+        });
     }
 
     /**

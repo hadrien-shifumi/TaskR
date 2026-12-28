@@ -36,7 +36,7 @@ See [`docs/installation_EN.md`](docs/installation_EN.md) (or [`_FR`](docs/instal
 
 | Layer | Technologies |
 |---|---|
-| Backend | PHP 8.5, Laravel 13, Octane (FrankenPHP), PostgreSQL + pgvector, Sanctum, [laravel-actions](https://github.com/lorisleiva/laravel-actions) |
+| Backend | PHP 8.5, Laravel 13, Octane (FrankenPHP), PostgreSQL + pgvector, optional [SQLite Vector](https://github.com/hadrien-shifumi/sqlite-vector-php), Sanctum, [laravel-actions](https://github.com/lorisleiva/laravel-actions) |
 | Frontend | Inertia v3, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, TipTap |
 | Testing | Pest — Unit, Feature and Browser (Playwright E2E) suites |
 
