@@ -1,6 +1,6 @@
 # Installation (local development)
 
-Prerequisites: PHP ≥ 8.3 (8.5 recommended), Node 22+, Composer, Docker (for PostgreSQL).
+Prerequisites: PHP ≥ 8.4 (8.5 recommended), Node 22+, Composer, Docker (for PostgreSQL).
 
 ## Option a — `composer create-project` (latest published release)
 
@@ -112,6 +112,26 @@ configured one: on mismatch, vectorization and search fail with an explicit
 message (adjust `KNOWLEDGE_EMBEDDINGS_DIMENSIONS`) rather than an obscure
 pgvector error. Without configuration, semantic search disables itself
 cleanly — writing and browsing remain fully usable.
+
+### Optional native SQLite vector search
+
+SQLite keeps its legacy JSON storage and PHP cosine fallback when no native
+binary is configured. To use [hadrien-shifumi/sqlite-vector](https://github.com/hadrien-shifumi/sqlite-vector-php)
+instead, install the upstream binary for your platform and set its absolute
+path before migrating:
+
+```bash
+export SQLITE_VECTOR_BINARY=/absolute/path/to/vector.so
+php artisan config:clear
+php artisan migrate
+php artisan knowledge:reembed
+```
+
+The migration declares the SQLite embedding column as `BLOB`; vector writes
+use float32 little-endian blobs and searches run through `vector_full_scan`
+with cosine distance. On an existing SQLite database, legacy JSON rows are
+ignored by native search until the re-embedding jobs have converted them.
+PostgreSQL continues to use pgvector and ignores `SQLITE_VECTOR_BINARY`.
 
 **Per-workspace providers.** The `.env` variables above configure the
 instance-wide default. Each workspace owner can set the workspace's own

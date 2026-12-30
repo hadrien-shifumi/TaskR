@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasAncestorChain;
+use App\Support\SqliteVectorMode;
 use Database\Factories\KnowledgePageFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+use SqliteVector\Laravel\AsVector;
 
 /**
  * Knowledge page (wiki node) belonging to a project.
@@ -26,6 +29,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 /**
  * @property-read float|int|string|null  $similarity  "as similarity" cosine score select alias (SearchKnowledge)
+ * @property array<int, float>|null $embedding
+ * @property Carbon|null $embedded_at
  */
 class KnowledgePage extends BaseModel
 {
@@ -43,13 +48,17 @@ class KnowledgePage extends BaseModel
         'deleted_reason',
     ];
 
-    protected $casts = [
-        'embedded_at' => 'datetime',
-        // pgvector's text format ([1,0.5,...]) is valid JSON: one cast covers
-        // both the pgsql vector column and the sqlite JSON text column.
-        'embedding' => 'array',
-        'deleted_at' => 'datetime',
-    ];
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'embedded_at' => 'datetime',
+            'embedding' => SqliteVectorMode::enabled() ? AsVector::class : 'array',
+            'deleted_at' => 'datetime',
+        ];
+    }
 
     /**
      * @return BelongsTo<Project, $this>

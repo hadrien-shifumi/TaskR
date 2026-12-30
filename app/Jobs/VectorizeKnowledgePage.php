@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\KnowledgePage;
 use App\Support\Embeddings;
+use App\Support\KnowledgePageVectorStore;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -37,9 +38,6 @@ class VectorizeKnowledgePage implements ShouldQueue
 
         $vector = Embeddings::forWorkspaceId($page->workspace_id)->embed($page->title."\n\n".$page->body);
 
-        $page->forceFill([
-            'embedding' => $vector,
-            'embedded_at' => now(),
-        ])->save();
+        app(KnowledgePageVectorStore::class)->store($page, $vector);
     }
 }

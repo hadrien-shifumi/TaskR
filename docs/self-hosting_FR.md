@@ -254,6 +254,6 @@ lancer `composer install`, de reconstruire le frontend et de migrer.
 
 ## 3. Depuis les sources
 
-PHP ≥ 8.3, Node 22, PostgreSQL + pgvector : suivez
+PHP ≥ 8.4, Node 22, PostgreSQL + pgvector : suivez
 [`installation_FR.md`](installation_FR.md) — `composer setup`, puis servez
 avec `composer dev` ou l'image locale (`docker compose up --build`).

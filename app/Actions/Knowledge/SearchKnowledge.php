@@ -10,6 +10,8 @@ use App\Responders\Knowledge\KnowledgePageResponder;
 use App\Support\EmbeddingDimensionMismatch;
 use App\Support\Embeddings;
 use App\Support\EmbeddingsNotConfigured;
+use App\Support\SqliteVectorMode;
+use App\Support\SqliteVectorSearch;
 use App\Support\WorkspaceContext;
 use ErrorException;
 use Illuminate\Database\Eloquent\Builder;
@@ -65,10 +67,11 @@ class SearchKnowledge
 
     /**
      * Embed the query, then rank the workspace's vectorized pages by cosine
-     * similarity. The ranking seam is driver-dependent (pgvector operator in
-     * production, exact cosine in PHP on sqlite for dev/tests) but the
-     * contract is identical: ranked results with id, title, excerpt, score
-     * and the ancestor path (parentChain) for breadcrumb display.
+     * similarity. The ranking seam is driver-dependent (pgvector in
+     * production, native sqlite-vector when configured, or the legacy PHP
+     * cosine fallback) but the contract is identical: ranked results with
+     * id, title, excerpt, score and the ancestor path (parentChain) for
+     * breadcrumb display.
      *
      * The historical contract is preserved: the ranked result list, throwing
      * `EmbeddingsNotConfigured` when the workspace has no usable provider.
@@ -129,8 +132,7 @@ class SearchKnowledge
             return $this->lexicalResults($query, $projectId, $scope, $seesTransverse, $limit, self::REASON_UNREACHABLE);
         }
 
-        $hasVectorizedPages = $this->scopedPages($projectId, $scope, $seesTransverse)
-            ->whereNotNull('embedding')
+        $hasVectorizedPages = $this->vectorizedPages($projectId, $scope, $seesTransverse)
             ->exists();
 
         if (! $hasVectorizedPages) {
@@ -219,8 +221,8 @@ class SearchKnowledge
     }
 
     /**
-     * The semantic ranking: pgvector cosine distance in production, exact
-     * cosine in PHP on sqlite for dev/tests.
+     * The semantic ranking: pgvector in production, native sqlite-vector
+     * when configured, or the legacy PHP cosine fallback.
      *
      * @param  array<int, float>  $vector
      * @param  list<string>|null  $scope
@@ -251,8 +253,11 @@ class SearchKnowledge
                 ->all();
         }
 
-        return $this->scopedPages($projectId, $scope, $seesTransverse)
-            ->whereNotNull('embedding')
+        if (SqliteVectorMode::enabled()) {
+            return $this->sqliteSemanticResults($vector, $projectId, $scope, $seesTransverse, $limit);
+        }
+
+        return $this->vectorizedPages($projectId, $scope, $seesTransverse)
             ->get()
             ->map(fn (KnowledgePage $page): array => [
                 'page' => $page,
@@ -270,6 +275,64 @@ class SearchKnowledge
                 'parentChain' => $ranked['page']->ancestorChain(),
             ])
             ->all();
+    }
+
+    /**
+     * @param  array<int, float>  $vector
+     * @param  list<string>|null  $scope
+     * @return array<int, array<string, mixed>>
+     */
+    private function sqliteSemanticResults(array $vector, ?string $projectId, ?array $scope, bool $seesTransverse, int $limit): array
+    {
+        $candidateIds = $this->vectorizedPages($projectId, $scope, $seesTransverse)
+            ->pluck('id')
+            ->all();
+        $ranked = app(SqliteVectorSearch::class)->rank($vector, $candidateIds, $limit);
+
+        if ($ranked === []) {
+            return [];
+        }
+
+        $pages = $this->scopedPages($projectId, $scope, $seesTransverse)
+            ->whereIn('id', array_column($ranked, 'id'))
+            ->get()
+            ->keyBy('id');
+        $results = [];
+
+        foreach ($ranked as $row) {
+            $page = $pages->get($row['id']);
+
+            if (! $page instanceof KnowledgePage) {
+                continue;
+            }
+
+            $results[] = [
+                'id' => $page->id,
+                'title' => $page->title,
+                'excerpt' => $this->excerpt($page->body),
+                'score' => round(1 - $row['distance'], 4),
+                'projectId' => $page->project_id,
+                'parentChain' => $page->ancestorChain(),
+            ];
+        }
+
+        return $results;
+    }
+
+    /**
+     * @param  list<string>|null  $scope
+     * @return Builder<KnowledgePage>
+     */
+    private function vectorizedPages(?string $projectId, ?array $scope, bool $seesTransverse): Builder
+    {
+        $query = $this->scopedPages($projectId, $scope, $seesTransverse)
+            ->whereNotNull('embedding');
+
+        if (SqliteVectorMode::enabled()) {
+            $query->whereRaw("typeof(embedding) = 'blob'");
+        }
+
+        return $query;
     }
 
     /**

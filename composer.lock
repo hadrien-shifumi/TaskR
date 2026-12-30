@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "459f33e55a44acb3926b29913d5a0b30",
+    "content-hash": "2227dbb82a69002195b0c96768d3e2e6",
     "packages": [
         {
             "name": "brick/math",
@@ -1232,6 +1232,75 @@
             ],
             "time": "2026-08-24T17:13:02+00:00",
             "published-time": "2026-08-24T17:13:22+00:00"
+        },
+        {
+            "name": "hadrien-shifumi/sqlite-vector",
+            "version": "v0.1.0-beta1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/hadrien-shifumi/sqlite-vector-php.git",
+                "reference": "505b3da4c810edd0fe8dafcbeb2487fd87778371"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/hadrien-shifumi/sqlite-vector-php/zipball/505b3da4c810edd0fe8dafcbeb2487fd87778371",
+                "reference": "505b3da4c810edd0fe8dafcbeb2487fd87778371",
+                "shasum": ""
+            },
+            "require": {
+                "ext-pdo": "*",
+                "ext-pdo_sqlite": "*",
+                "php": "^8.4"
+            },
+            "require-dev": {
+                "doctrine/dbal": "^4.0",
+                "orchestra/testbench": "^10.0",
+                "pestphp/pest": "^3.0"
+            },
+            "suggest": {
+                "doctrine/dbal": "^4.0",
+                "illuminate/database": "^12.0",
+                "illuminate/support": "^12.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "SqliteVector\\Laravel\\SQLiteVectorServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "SqliteVector\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "Apache-2.0"
+            ],
+            "authors": [
+                {
+                    "name": "Hadrien",
+                    "email": "hadrien@shifumi-dev.fr"
+                }
+            ],
+            "description": "PHP binding for sqlite-vector: production-grade vector search inside SQLite",
+            "homepage": "https://github.com/hadrien-shifumi/sqlite-vector-php",
+            "keywords": [
+                "edge-ai",
+                "embeddings",
+                "semantic-search",
+                "sqlite",
+                "sqlite-vector",
+                "vector"
+            ],
+            "support": {
+                "issues": "https://github.com/hadrien-shifumi/sqlite-vector-php/issues",
+                "source": "https://github.com/hadrien-shifumi/sqlite-vector-php"
+            },
+            "time": "2026-12-26T19:07:32+00:00",
+            "published-time": "2026-12-28T10:48:35+00:00"
         },
         {
             "name": "inertiajs/inertia-laravel",
@@ -14008,11 +14077,13 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "hadrien-shifumi/sqlite-vector": 10
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.3"
+        "php": "^8.4"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"

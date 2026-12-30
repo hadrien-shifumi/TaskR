@@ -1,6 +1,6 @@
 # Installation (développement local)
 
-Prérequis : PHP ≥ 8.3 (8.5 recommandé), Node 22+, Composer, Docker (pour PostgreSQL).
+Prérequis : PHP ≥ 8.4 (8.5 recommandé), Node 22+, Composer, Docker (pour PostgreSQL).
 
 ## Option a — `composer create-project` (dernière release publiée)
 
@@ -125,6 +125,28 @@ avec un message explicite (ajuster `KNOWLEDGE_EMBEDDINGS_DIMENSIONS`) plutôt
 qu'une erreur pgvector obscure. Sans configuration, la recherche sémantique
 se désactive proprement — l'écriture et la navigation restent pleinement
 utilisables.
+
+### Recherche SQLite vector native optionnelle
+
+Sans binaire natif configuré, SQLite conserve le stockage JSON historique et
+le calcul de cosinus en PHP. Pour utiliser
+[hadrien-shifumi/sqlite-vector](https://github.com/hadrien-shifumi/sqlite-vector-php),
+installez le binaire upstream pour votre plateforme et renseignez son chemin
+absolu avant la migration :
+
+```bash
+export SQLITE_VECTOR_BINARY=/chemin/absolu/vers/vector.so
+php artisan config:clear
+php artisan migrate
+php artisan knowledge:reembed
+```
+
+La migration déclare la colonne SQLite `embedding` en `BLOB` ; les écritures
+utilisent des flottants float32 little-endian et les recherches passent par
+`vector_full_scan` avec une distance cosinus. Sur une base SQLite existante,
+les anciens vecteurs JSON sont ignorés par la recherche native jusqu'à leur
+conversion par les jobs de ré-vectorisation. PostgreSQL continue d'utiliser
+pgvector et ignore `SQLITE_VECTOR_BINARY`.
 
 **Fournisseurs par espace de travail.** Les variables `.env` ci-dessus
 configurent le défaut global de l'instance. Chaque propriétaire d'espace

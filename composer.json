@@ -6,8 +6,9 @@
     "keywords": ["laravel", "issue-tracker", "project-management", "mcp", "self-hosted", "inertia", "react"],
     "license": "MIT",
     "require": {
-        "php": "^8.3",
+        "php": "^8.4",
         "dompdf/dompdf": "^3.1.6",
+        "hadrien-shifumi/sqlite-vector": "^0.1.0-beta1@beta",
         "inertiajs/inertia-laravel": "^3.5",
         "laravel/framework": "^13.17",
         "laravel/mcp": "^1.0",
