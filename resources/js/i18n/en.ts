@@ -588,6 +588,8 @@ const en = {
             columnStatus: "Status",
             expectedHint: "Expected pace from the start to the target",
             realHint: "Done issues / unarchived issues",
+            ganttToday: "Today",
+            progressTitle: "Progress by milestone",
             latePanel: "Missed milestones",
             status: {
                 upcoming: "Upcoming",

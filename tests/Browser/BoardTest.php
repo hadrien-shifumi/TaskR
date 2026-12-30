@@ -177,6 +177,35 @@ it('groups the board into swimlanes by parent and shows the hierarchy on cards',
     $page->assertNoSmoke();
 });
 
+it('remembers the expanded swimlanes across a full page reload', function () {
+    [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
+    app(WorkspaceContext::class)->set($workspace);
+    $backlog = $workspace->statuses()->where('name', 'Backlog')->firstOrFail();
+    $epic = CreateIssue::run($workspace, ['project_id' => $project->id, 'title' => 'Checkout epic', 'status_id' => $backlog->id]);
+    $child = CreateIssue::run($workspace, ['project_id' => $project->id, 'title' => 'Payment form', 'status_id' => $backlog->id]);
+    SetIssueParent::run($child, $epic->id);
+    CreateIssue::run($workspace, ['project_id' => $project->id, 'title' => 'Lonely task', 'status_id' => $backlog->id]);
+    $this->actingAs($owner);
+
+    $page = visit("/projects/{$project->id}/board");
+
+    $page->click('[data-test="board-group-by"]');
+    $page->click('[data-test="board-group-parent"]');
+    $page->waitForText('No parent');
+
+    // Expand the epic lane: the choice is written to localStorage.
+    $page->click("[data-test=\"board-lane-toggle-{$epic->id}\"]");
+    $page->assertSeeIn("[data-test=\"board-lane-{$epic->id}\"]", 'Payment form');
+
+    // A full reload remounts the board; the URL keeps the "by parent"
+    // grouping and the expanded lane is restored from localStorage.
+    $page->refresh();
+    $page->waitForText('No parent');
+    $page->assertSeeIn("[data-test=\"board-lane-{$epic->id}\"]", 'Payment form');
+
+    $page->assertNoSmoke();
+});
+
 it('shows the picked assignee name in the board assignee filter', function () {
     [$owner, $workspace, $project] = setupBrowserWorkspace(withProject: true);
     app(WorkspaceContext::class)->set($workspace);

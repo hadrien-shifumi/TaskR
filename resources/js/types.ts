@@ -196,16 +196,22 @@ export interface IssueRow {
  * stored): the expected pace (linear start → target, clamped) and
  * the real pace (done issues over unarchived attached issues,
  * cancelled ones in the denominator only), plus the cancelled count,
- * a status badge and the late-panel flag.
+ * a status badge and the late-panel flag. The in-progress and backlog
+ * counts feed the stacked progress bar; the effective start (the
+ * milestone's own start date, else the project creation date) anchors
+ * the mini-Gantt bar.
  */
 export interface MilestoneHealthRow {
     id: string;
     title: string;
     startDate: string | null;
+    effectiveStartDate: string | null;
     targetDate: string | null;
     completedAt: string | null;
     totalIssues: number;
     doneIssues: number;
+    inProgressIssues: number;
+    backlogIssues: number;
     cancelledIssues: number;
     realPercentage: number | null;
     expectedPercentage: number | null;

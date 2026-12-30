@@ -8,7 +8,35 @@ import { boardGridStyle, groupIntoLanes, NO_PARENT_LANE } from '../board-methods
 import type { BoardColumn, BoardIssue } from '../board-types';
 import { BoardCard } from './board-card';
 
+/** localStorage key of a project's expanded swimlanes. The board remounts on
+ *  every Inertia page, so the reader's expand/collapse choices live here
+ *  rather than in component state alone. */
+const boardLanesStorageKey = (projectId: string) => `board-lanes-expanded-${projectId}`;
+
+/** Reads the persisted expanded swimlane ids of a project; a corrupt or
+ *  unavailable store simply yields the collapsed default. */
+function readExpandedLanes(projectId: string): string[] {
+    try {
+        const raw = localStorage.getItem(boardLanesStorageKey(projectId));
+        const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+
+        return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeExpandedLanes(projectId: string, laneIds: string[]): void {
+    try {
+        localStorage.setItem(boardLanesStorageKey(projectId), JSON.stringify(laneIds));
+    } catch {
+        // Storage unavailable: the toggle still works for this session.
+    }
+}
+
 type BoardGridProps = {
+    /** Project id — scopes the swimlane expand/collapse state in localStorage. */
+    projectId: string;
     columns: BoardColumn[];
     /** Swimlanes group the columns by top-level parent. */
     groupByParent: boolean;
@@ -30,6 +58,7 @@ type BoardGridProps = {
  * move requests (cascade checks and dialogs live there).
  */
 export function BoardGrid({
+    projectId,
     columns,
     groupByParent,
     canContribute,
@@ -44,15 +73,18 @@ export function BoardGrid({
     const [overColumn, setOverColumn] = useState<string | null>(null);
     /** Parent card under the pointer: its children light up across columns. */
     const [hoveredParentId, setHoveredParentId] = useState<string | null>(null);
-    /** Swimlanes start collapsed: the board shows the lane headers and their
-     *  counts, and the reader expands the ones they want to work on. */
-    const [expandedLanes, setExpandedLanes] = useState<string[]>([]);
+    /** Swimlanes start collapsed; the reader's expansions persist per project
+     *  in localStorage, so a reload restores the last view. */
+    const [expandedLanes, setExpandedLanes] = useState<string[]>(() => readExpandedLanes(projectId));
 
     const lanes = useMemo(() => (groupByParent ? groupIntoLanes(columns) : []), [groupByParent, columns]);
-    const toggleLane = (laneId: string) =>
-        setExpandedLanes((current) =>
-            current.includes(laneId) ? current.filter((id) => id !== laneId) : [...current, laneId],
-        );
+    const toggleLane = (laneId: string) => {
+        const next = expandedLanes.includes(laneId)
+            ? expandedLanes.filter((id) => id !== laneId)
+            : [...expandedLanes, laneId];
+        setExpandedLanes(next);
+        writeExpandedLanes(projectId, next);
+    };
 
     // Stable handlers keep the memoized cards from re-rendering on every
     // drag-state change of the grid.

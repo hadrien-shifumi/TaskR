@@ -264,6 +264,63 @@ class MilestoneHealthTest extends TestCase
         $this->assertSame(33.3, $row['realPercentage']);
     }
 
+    // ── Stacked progress counts ──────────────────────────────────────
+
+    public function test_milestone_rows_carry_in_progress_and_backlog_counts(): void
+    {
+        $this->travelTo('2026-11-27 12:00:00');
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+
+        $milestone = $this->createMilestone($project, ['title' => 'Counted', 'target_date' => '2026-12-27']);
+
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'done', 'Done 1');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'done', 'Done 2');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'in_progress', 'In progress 1');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'backlog', 'Backlog 1');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'backlog', 'Backlog 2');
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'cancelled', 'Cancelled 1');
+
+        // A milestone without tickets: the new counters default to 0.
+        $this->createMilestone($project, ['title' => 'Empty', 'target_date' => '2026-12-27']);
+
+        $health = GetMilestoneHealth::run($project);
+
+        $rows = collect($health->milestones)->keyBy('title');
+
+        $this->assertSame(6, $rows['Counted']['totalIssues']);
+        $this->assertSame(2, $rows['Counted']['doneIssues']);
+        $this->assertSame(1, $rows['Counted']['inProgressIssues']);
+        $this->assertSame(2, $rows['Counted']['backlogIssues']);
+        $this->assertSame(1, $rows['Counted']['cancelledIssues']);
+
+        $this->assertSame(0, $rows['Empty']['inProgressIssues']);
+        $this->assertSame(0, $rows['Empty']['backlogIssues']);
+    }
+
+    public function test_milestone_health_query_count_is_unchanged(): void
+    {
+        $this->travelTo('2026-11-27 12:00:00');
+        [$owner, $workspace, $project, $statuses] = $this->setupProjectWithStatuses();
+
+        $milestone = $this->createMilestone($project, ['target_date' => '2026-12-27']);
+        $this->createIssueInMilestone($project, $milestone, $statuses, 'done');
+
+        \DB::enableQueryLog();
+
+        GetMilestoneHealth::run($project);
+
+        $queries = \DB::getQueryLog();
+
+        \DB::disableQueryLog();
+
+        // The whole projection stays one grouped query: the milestones
+        // fetch carries every count as an aliased subquery — the two new
+        // counters ride the same statement, never an extra round trip.
+        $this->assertCount(1, $queries);
+        $this->assertStringContainsString('in_progress_issues_count', $queries[0]['query']);
+        $this->assertStringContainsString('backlog_issues_count', $queries[0]['query']);
+    }
+
     // ── Badge rules ──────────────────────────────────────────────────
 
     public function test_badge_is_null_and_not_in_late_panel_when_milestone_has_no_tickets(): void

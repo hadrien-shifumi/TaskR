@@ -53,6 +53,8 @@ class GetMilestoneHealth
     {
         $totalIssues = (int) $milestone->issues_count;
         $doneIssues = (int) $milestone->done_issues_count;
+        $inProgressIssues = (int) $milestone->in_progress_issues_count;
+        $backlogIssues = (int) $milestone->backlog_issues_count;
         $cancelledIssues = (int) $milestone->cancelled_issues_count;
 
         $realPercentage = $totalIssues > 0
@@ -105,10 +107,16 @@ class GetMilestoneHealth
             'id' => $milestone->id,
             'title' => $milestone->title,
             'startDate' => $milestone->start_date?->toDateString(),
+            // The effective start the expected pace reads: the milestone's
+            // own start date, else the project creation date — the Gantt
+            // bar begins here, the page never sees the project creation.
+            'effectiveStartDate' => $startDate?->toDateString(),
             'targetDate' => $milestone->target_date?->toDateString(),
             'completedAt' => $milestone->completed_at?->toISOString(),
             'totalIssues' => $totalIssues,
             'doneIssues' => $doneIssues,
+            'inProgressIssues' => $inProgressIssues,
+            'backlogIssues' => $backlogIssues,
             'cancelledIssues' => $cancelledIssues,
             'realPercentage' => $realPercentage,
             'expectedPercentage' => $expectedPercentage,

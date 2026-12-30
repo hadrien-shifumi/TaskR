@@ -242,6 +242,7 @@ export default function Board() {
             ) : null}
 
             <BoardGrid
+                projectId={project.id}
                 columns={columns}
                 groupByParent={groupByParent}
                 canContribute={Boolean(canContribute)}

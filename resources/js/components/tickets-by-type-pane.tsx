@@ -11,7 +11,7 @@ import type { IssuesByCategory } from './project-trends-types';
  * is a snapshot of the active load only (archived ones are already absent
  * from the payload).
  */
-const PIE_SERIES = [
+export const PIE_SERIES = [
     { key: 'backlog', label: 'statusCategory.backlog', color: 'var(--muted-foreground)' },
     { key: 'in_progress', label: 'statusCategory.in_progress', color: 'var(--info)' },
     { key: 'done', label: 'statusCategory.done', color: 'var(--success)' },

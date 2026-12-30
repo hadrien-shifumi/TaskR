@@ -590,6 +590,8 @@ const fr: typeof en = {
             columnStatus: "Statut",
             expectedHint: "Rythme attendu depuis le début jusqu'à la cible",
             realHint: "Tickets terminés / tickets non archivés",
+            ganttToday: "Aujourd'hui",
+            progressTitle: "Progression par jalon",
             latePanel: "Échéances manquées",
             status: {
                 upcoming: "À venir",

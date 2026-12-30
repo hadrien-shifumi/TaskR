@@ -27,7 +27,7 @@ export function milestoneState(milestone: Pick<MilestoneCard, 'startDate' | 'com
 }
 
 /** Local `Y-m-d` — comparing with the server's date strings, not timestamps. */
-function todayString(): string {
+export function todayString(): string {
     return new Date().toISOString().slice(0, 10);
 }
 
