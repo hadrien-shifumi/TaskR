@@ -35,13 +35,32 @@ return [
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),
-            'database' => env('DB_DATABASE', database_path('database.sqlite')),
+            // The data lives with the application state, on the persistent
+            // storage volume: never under database/ (lost at every image
+            // update), never inside a file disk (public or private).
+            'database' => env('DB_DATABASE', storage_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+
+            /*
+             * Several processes write the same file at once: Octane workers,
+             * the queue worker, the scheduler, the database cache and
+             * sessions. WAL lets readers and a writer coexist. The busy
+             * timeout makes a blocked writer wait instead of failing.
+             * IMMEDIATE takes the write lock when the transaction starts:
+             * the one setting that removes the instant "database is locked"
+             * of a read-then-write transaction (the queue pop), which no
+             * timeout ever attenuates. synchronous=NORMAL keeps the file
+             * consistent across an application crash in WAL mode.
+             *
+             * Each value reaches SQLite verbatim: an invalid one fails when
+             * the connection opens, never silently. null disables the
+             * directive and keeps the engine default.
+             */
+            'busy_timeout' => env('DB_BUSY_TIMEOUT', 5000),
+            'journal_mode' => env('DB_JOURNAL_MODE', 'WAL'),
+            'synchronous' => env('DB_SYNCHRONOUS', 'NORMAL'),
+            'transaction_mode' => env('DB_TRANSACTION_MODE', 'IMMEDIATE'),
         ],
 
         'mysql' => [

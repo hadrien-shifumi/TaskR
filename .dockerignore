@@ -22,9 +22,11 @@ storage/framework/sessions/*
 storage/framework/views/*
 storage/framework/locks/*
 storage/framework/testing/*
+storage/framework/supervisor
 storage/inertia-devtools
 storage/app/private/*
 database/database.sqlite
+storage/database.sqlite*
 .env
 .env.*
 !.env.example

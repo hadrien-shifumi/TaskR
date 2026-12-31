@@ -28,6 +28,7 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/database.sqlite*
 /vendor
 /tests/Browser/Screenshots
 /tests/Browser/Traces
@@ -51,3 +52,4 @@ frankenphp-worker.php
 # Deployment
 /.kamal/secrets
 /ansible/inventory/hosts.ini
+/storage/framework/supervisor

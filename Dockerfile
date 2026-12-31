@@ -62,10 +62,35 @@ RUN install-php-extensions \
     intl \
     pdo_pgsql \
     pgsql \
+    pdo_sqlite \
     zip \
     bcmath \
     gd \
     opcache
+
+# The native sqlite-vector extension backs knowledge-base semantic search.
+# Pinned release, never a floating tag, and the download's checksum is
+# verified — a mismatch aborts the build. The base is Debian (glibc), so the
+# plain glibc variants load (proven by loading the extension on both
+# architectures, 1.2.0 returned by vector_version()); the musl ones do not
+# apply. Each variant lands at the same fixed path, which ENV below hands to
+# the application; SQLITE_VECTOR_BINARY stays overridable from the .env.
+ARG SQLITE_VECTOR_VERSION=1.2.0
+ARG SQLITE_VECTOR_AMD64_SHA256=c83c25788d86422f31939da9438d98ad4cdc14b44ed98cfa27de09e2cc1d34c5
+ARG SQLITE_VECTOR_ARM64_SHA256=bebb5af55f7431ba8c83c12e851bebca82a25e3b5083cda75f8a7f1ae9287a02
+ARG TARGETARCH
+
+RUN case "${TARGETARCH}" in \
+        amd64) VARIANT=linux-x86_64; SHA256="${SQLITE_VECTOR_AMD64_SHA256}" ;; \
+        arm64) VARIANT=linux-arm64; SHA256="${SQLITE_VECTOR_ARM64_SHA256}" ;; \
+        *) echo "Unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/vector.tar.gz \
+        "https://github.com/sqliteai/sqlite-vector/releases/download/${SQLITE_VECTOR_VERSION}/vector-${VARIANT}-${SQLITE_VECTOR_VERSION}.tar.gz" \
+    && echo "${SHA256}  /tmp/vector.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/vector.tar.gz -C /tmp \
+    && mv /tmp/vector.so /usr/local/lib/vector.so \
+    && rm -f /tmp/vector.tar.gz
 
 COPY --from=vendor /app/vendor/ /app/vendor/
 COPY --from=assets /app/public/build/ /app/public/build/
@@ -91,6 +116,9 @@ RUN mkdir -p /app/bootstrap/cache \
 # points it at /data, which no deployment mounts — the storage volume is the
 # one that survives container updates.
 ENV XDG_DATA_HOME=/app/storage
+# Activates the bundled vector extension by default (the application reads
+# this exact variable); a deployment can override it from its .env.
+ENV SQLITE_VECTOR_BINARY=/usr/local/lib/vector.so
 
 EXPOSE 8080
 

@@ -90,18 +90,210 @@ class DockerImageTest extends TestCase
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
     }
 
+    /**
+     * A php command whose module list omits the given extension, to prove
+     * the SQLite preflight reacts to what the runtime really provides.
+     *
+     * @param  list<string>  $modules
+     * @return string The directory to prepend to PATH.
+     */
+    private function fakePhpListingModules(array $modules): string
+    {
+        $directory = sys_get_temp_dir().'/taskr-fake-php-'.bin2hex(random_bytes(4));
+        mkdir($directory, 0777, true);
+
+        $script = '#!/bin/sh'."\n";
+        foreach ($modules as $module) {
+            $script .= 'echo '.escapeshellarg($module)."\n";
+        }
+        file_put_contents($directory.'/php', $script);
+        chmod($directory.'/php', 0755);
+
+        return $directory;
+    }
+
+    /**
+     * A writable throwaway directory playing the parent of the SQLite file.
+     */
+    private function createDatabaseDirectory(): string
+    {
+        $directory = sys_get_temp_dir().'/taskr-sqlite-db-'.bin2hex(random_bytes(4));
+        mkdir($directory, 0777, true);
+
+        return $directory;
+    }
+
+    public function test_the_preflight_accepts_a_valid_sqlite_configuration(): void
+    {
+        $directory = $this->createDatabaseDirectory();
+
+        try {
+            foreach ([
+                ['DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $directory.'/database.sqlite'],
+                // The bundled database is the default connection: absent
+                // variable and empty variable behave the same.
+                ['DB_DATABASE' => $directory.'/database.sqlite'],
+                ['DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $directory.'/database.sqlite', 'SQLITE_VECTOR_BINARY' => ''],
+                // A readable binary is the shipped default: no noise.
+                ['DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $directory.'/database.sqlite', 'SQLITE_VECTOR_BINARY' => base_path('docker/preflight.sh')],
+            ] as $environment) {
+                $process = $this->preflight($environment);
+                $output = $process->getOutput().$process->getErrorOutput();
+
+                $this->assertSame(0, $process->getExitCode(), json_encode($environment).': '.$output);
+                $this->assertSame('', $output);
+            }
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_the_preflight_refuses_sqlite_when_the_database_directory_is_missing(): void
+    {
+        $database = sys_get_temp_dir().'/taskr-missing-dir-'.bin2hex(random_bytes(4)).'/database.sqlite';
+
+        $process = $this->preflight(['DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $database]);
+
+        $this->assertSame(1, $process->getExitCode());
+        $this->assertStringContainsString('TaskR cannot start', $process->getErrorOutput());
+        $this->assertStringContainsString(dirname($database), $process->getErrorOutput());
+    }
+
+    public function test_the_preflight_refuses_sqlite_when_the_database_directory_is_not_writable(): void
+    {
+        $directory = $this->createDatabaseDirectory();
+        chmod($directory, 0555);
+
+        try {
+            $process = $this->preflight(['DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $directory.'/database.sqlite']);
+
+            $this->assertSame(1, $process->getExitCode());
+            $this->assertStringContainsString('TaskR cannot start', $process->getErrorOutput());
+            $this->assertStringContainsString($directory, $process->getErrorOutput());
+        } finally {
+            chmod($directory, 0755);
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_the_preflight_refuses_sqlite_without_the_pdo_sqlite_extension(): void
+    {
+        $directory = $this->createDatabaseDirectory();
+        $fakePhp = $this->fakePhpListingModules(['pdo', 'sqlite3', 'pdo_pgsql']);
+
+        try {
+            $environment = [
+                'DB_CONNECTION' => 'sqlite',
+                'DB_DATABASE' => $directory.'/database.sqlite',
+                'PATH' => $fakePhp.':'.getenv('PATH'),
+            ];
+            $process = $this->preflight($environment);
+
+            $this->assertSame(1, $process->getExitCode());
+            $this->assertStringContainsString('TaskR cannot start', $process->getErrorOutput());
+            $this->assertStringContainsString('pdo_sqlite', $process->getErrorOutput());
+        } finally {
+            File::deleteDirectory($fakePhp);
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_the_preflight_warns_but_starts_when_the_vector_binary_is_unreadable(): void
+    {
+        $directory = $this->createDatabaseDirectory();
+        $binary = $directory.'/missing-vector.so';
+
+        try {
+            $process = $this->preflight([
+                'DB_CONNECTION' => 'sqlite',
+                'DB_DATABASE' => $directory.'/database.sqlite',
+                'SQLITE_VECTOR_BINARY' => $binary,
+            ]);
+
+            // Degraded, not dead: semantic search falls back to PHP.
+            $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+            $this->assertSame('', $process->getOutput());
+            $this->assertStringContainsString('warning', strtolower($process->getErrorOutput()));
+            $this->assertStringContainsString($binary, $process->getErrorOutput());
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_the_preflight_skips_the_sqlite_checks_on_postgresql(): void
+    {
+        $process = $this->preflight([
+            'DB_CONNECTION' => 'pgsql',
+            'DB_DATABASE' => sys_get_temp_dir().'/taskr-missing-pgsql-dir-'.bin2hex(random_bytes(4)).'/database.sqlite',
+            'SQLITE_VECTOR_BINARY' => sys_get_temp_dir().'/taskr-missing-vector.so',
+        ]);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertSame('', $process->getOutput().$process->getErrorOutput());
+    }
+
+    public function test_the_dockerfile_ships_the_pinned_vector_binary_for_both_architectures(): void
+    {
+        $dockerfile = (string) file_get_contents(base_path('Dockerfile'));
+
+        // Pinned release, never a floating tag: the version and both
+        // checksums are build arguments, overridable but defaulted.
+        $this->assertStringContainsString('ARG SQLITE_VECTOR_VERSION=1.2.0', $dockerfile);
+        $this->assertStringContainsString('releases/download/${SQLITE_VECTOR_VERSION}/', $dockerfile);
+        $this->assertDoesNotMatchRegularExpression('/releases\/latest/', $dockerfile);
+
+        // One checksum per architecture, verified at build time — a
+        // mismatched download aborts the build (sha256sum -c). The variant
+        // comes from the architecture selection above, so no musl or other
+        // variant can slip into the download URL.
+        $this->assertStringContainsString('ARG TARGETARCH', $dockerfile);
+        $this->assertStringContainsString('VARIANT=linux-x86_64', $dockerfile);
+        $this->assertStringContainsString('VARIANT=linux-arm64', $dockerfile);
+        $this->assertMatchesRegularExpression(
+            '/releases\/download\/\$\{SQLITE_VECTOR_VERSION\}\/vector-\$\{VARIANT\}-\$\{SQLITE_VECTOR_VERSION\}\.tar\.gz/',
+            $dockerfile
+        );
+        $this->assertStringContainsString('sha256sum -c -', $dockerfile);
+        $this->assertMatchesRegularExpression('/ARG SQLITE_VECTOR_\w+_SHA256=[0-9a-f]{64}/', $dockerfile);
+
+        // The extension loads from a fixed path, identical on both
+        // architectures, activated by default for the application.
+        $this->assertStringContainsString('ENV SQLITE_VECTOR_BINARY=/usr/local/lib/vector.so', $dockerfile);
+
+        // The SQLite engine is guaranteed even if the base image drops it:
+        // declared in the install-php-extensions run, before the layers
+        // that copy the application in.
+        $extensions = strpos($dockerfile, 'install-php-extensions');
+        $this->assertNotFalse($extensions);
+        $this->assertNotFalse(strpos($dockerfile, 'pdo_sqlite', $extensions));
+        $this->assertLessThan(
+            (int) strpos($dockerfile, 'COPY --from=vendor'),
+            (int) $extensions
+        );
+    }
+
     public function test_the_entrypoint_runs_the_preflight_before_touching_storage_or_the_database(): void
     {
         $entrypoint = file_get_contents(base_path('docker/entrypoint.sh'));
 
-        // First thing after landing in the app: nothing chowns, waits or
-        // migrates before an unusable configuration is reported.
+        // First thing after landing in the app: nothing chowns, plans, waits
+        // or migrates before an unusable configuration is reported.
         $preflight = strpos($entrypoint, '/usr/local/bin/preflight.sh');
         $this->assertNotFalse($preflight);
 
-        foreach (['chown', 'Waiting for database', 'migrate'] as $later) {
-            $this->assertNotFalse(strpos($entrypoint, $later));
+        foreach (['chown', 'taskr:boot-plan', 'Waiting for database', 'migrate', 'taskr:supervise'] as $later) {
+            $this->assertNotFalse(strpos($entrypoint, $later), "The entrypoint no longer mentions: {$later}");
             $this->assertLessThan(strpos($entrypoint, $later), $preflight, "The preflight must run before: {$later}");
+        }
+
+        // The application decides, the script executes: the boot plan comes
+        // before every command it decides of (comments aside).
+        $plan = strpos($entrypoint, 'artisan taskr:boot-plan --');
+        $this->assertNotFalse($plan);
+
+        foreach (['taskr:prepare-database "$PREPARE_DATABASE"', 'db:monitor --databases=', 'artisan migrate --force', 'artisan config:cache', 'artisan taskr:supervise --'] as $later) {
+            $this->assertNotFalse(strpos($entrypoint, $later), "The entrypoint no longer runs: {$later}");
+            $this->assertLessThan(strpos($entrypoint, $later), $plan, "The boot plan must come before: {$later}");
         }
 
         // And the image ships the script the entrypoint calls.
