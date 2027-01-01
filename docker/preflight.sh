@@ -67,11 +67,16 @@ case "${DB_CONNECTION:-sqlite}" in
             "SQLite must create its database file (and its -wal and -shm siblings) there." \
             "Fix the volume's permissions, for instance:   chown -R www-data:www-data storage"
 
-        # A configured but unreadable vector binary is degraded, not dead:
-        # semantic search falls back to PHP. Never block the start over it.
-        vector_binary="${SQLITE_VECTOR_BINARY:-}"
-        if [ -n "$vector_binary" ] && [ ! -r "$vector_binary" ]; then
-            echo "TaskR warning: the vector search binary is unreadable, semantic search falls back to PHP: $vector_binary" >&2
+        # The vector engine comes with the image as the sqlite_vector_auto
+        # PHP module, registered on every SQLite connection. Absent — or
+        # listed, but a connection does not answer — semantic search is
+        # degraded, not dead: it falls back to PHP. Never block the start
+        # over it. The probe's own errors are dropped: a healthy
+        # configuration stays silent.
+        if ! php -m | grep -qw sqlite_vector_auto; then
+            echo "TaskR warning: the sqlite_vector_auto PHP module is not loaded, semantic search falls back to PHP." >&2
+        elif ! php -r 'exit((new Pdo\Sqlite("sqlite::memory:"))->query("SELECT vector_version()")->fetchColumn() === false ? 1 : 0);' > /dev/null 2>&1; then
+            echo "TaskR warning: a SQLite connection does not answer vector_version(), semantic search falls back to PHP." >&2
         fi
         ;;
 esac

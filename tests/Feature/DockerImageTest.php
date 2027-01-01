@@ -16,6 +16,18 @@ use Tests\TestCase;
  */
 class DockerImageTest extends TestCase
 {
+    /** @var list<string> The directories of the fake php commands, removed after each test. */
+    private array $fakePhpDirectories = [];
+
+    protected function tearDown(): void
+    {
+        foreach ($this->fakePhpDirectories as $directory) {
+            File::deleteDirectory($directory);
+        }
+
+        parent::tearDown();
+    }
+
     /**
      * Run the image's preflight with exactly the given environment.
      *
@@ -35,8 +47,10 @@ class DockerImageTest extends TestCase
 
     public function test_the_preflight_accepts_a_configuration_without_mercure(): void
     {
+        // The bundled SQLite database is the default connection, so the
+        // vector module check runs too: against the image's runtime.
         foreach ([[], ['BROADCAST_CONNECTION' => 'log'], ['BROADCAST_CONNECTION' => 'null']] as $environment) {
-            $process = $this->preflight($environment);
+            $process = $this->preflight(['PATH' => $this->imageRuntimePath()] + $environment);
             $output = $process->getOutput().$process->getErrorOutput();
 
             $this->assertSame(0, $process->getExitCode(), json_encode($environment).': '.$output);
@@ -91,25 +105,39 @@ class DockerImageTest extends TestCase
     }
 
     /**
-     * A php command whose module list omits the given extension, to prove
-     * the SQLite preflight reacts to what the runtime really provides.
+     * A php command whose module list is the given one, and which answers
+     * (or not) the SQLite connection asking for vector_version() — the two
+     * things the SQLite preflight asks of the runtime. Returns the directory
+     * to prepend to PATH.
      *
      * @param  list<string>  $modules
-     * @return string The directory to prepend to PATH.
      */
-    private function fakePhpListingModules(array $modules): string
+    private function fakePhp(array $modules, bool $answersVectorVersion = true): string
     {
         $directory = sys_get_temp_dir().'/taskr-fake-php-'.bin2hex(random_bytes(4));
         mkdir($directory, 0777, true);
+        $this->fakePhpDirectories[] = $directory;
 
-        $script = '#!/bin/sh'."\n";
+        $script = "#!/bin/sh\ncase \"\${1:-}\" in\n    -m)\n";
         foreach ($modules as $module) {
-            $script .= 'echo '.escapeshellarg($module)."\n";
+            $script .= '        echo '.escapeshellarg($module)."\n";
         }
+        $script .= "        ;;\n";
+        $script .= '    -r) exit '.($answersVectorVersion ? 0 : 255)." ;;\n";
+        $script .= "    *) exit 2 ;;\nesac\n";
         file_put_contents($directory.'/php', $script);
         chmod($directory.'/php', 0755);
 
         return $directory;
+    }
+
+    /**
+     * PATH with the image's runtime in front: pdo_sqlite, and the
+     * sqlite_vector_auto module answering vector_version().
+     */
+    private function imageRuntimePath(): string
+    {
+        return $this->fakePhp(['pdo', 'sqlite3', 'pdo_sqlite', 'sqlite_vector_auto']).':'.getenv('PATH');
     }
 
     /**
@@ -133,11 +161,15 @@ class DockerImageTest extends TestCase
                 // The bundled database is the default connection: absent
                 // variable and empty variable behave the same.
                 ['DB_DATABASE' => $directory.'/database.sqlite'],
-                ['DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $directory.'/database.sqlite', 'SQLITE_VECTOR_BINARY' => ''],
-                // A readable binary is the shipped default: no noise.
-                ['DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $directory.'/database.sqlite', 'SQLITE_VECTOR_BINARY' => base_path('docker/preflight.sh')],
+                // The module loaded: the shipped default, no noise.
+                ['DB_DATABASE' => $directory.'/database.sqlite', 'SQLITE_VECTOR_PRELOADED' => '1'],
+                // The downloaded-binary mode is no longer the preflight's
+                // business: set, empty or unreadable, SQLITE_VECTOR_BINARY
+                // draws no noise.
+                ['DB_DATABASE' => $directory.'/database.sqlite', 'SQLITE_VECTOR_BINARY' => $directory.'/missing-vector.so'],
+                ['DB_DATABASE' => $directory.'/database.sqlite', 'SQLITE_VECTOR_BINARY' => ''],
             ] as $environment) {
-                $process = $this->preflight($environment);
+                $process = $this->preflight(['PATH' => $this->imageRuntimePath()] + $environment);
                 $output = $process->getOutput().$process->getErrorOutput();
 
                 $this->assertSame(0, $process->getExitCode(), json_encode($environment).': '.$output);
@@ -179,13 +211,12 @@ class DockerImageTest extends TestCase
     public function test_the_preflight_refuses_sqlite_without_the_pdo_sqlite_extension(): void
     {
         $directory = $this->createDatabaseDirectory();
-        $fakePhp = $this->fakePhpListingModules(['pdo', 'sqlite3', 'pdo_pgsql']);
 
         try {
             $environment = [
                 'DB_CONNECTION' => 'sqlite',
                 'DB_DATABASE' => $directory.'/database.sqlite',
-                'PATH' => $fakePhp.':'.getenv('PATH'),
+                'PATH' => $this->fakePhp(['pdo', 'sqlite3', 'pdo_pgsql', 'sqlite_vector_auto']).':'.getenv('PATH'),
             ];
             $process = $this->preflight($environment);
 
@@ -193,72 +224,145 @@ class DockerImageTest extends TestCase
             $this->assertStringContainsString('TaskR cannot start', $process->getErrorOutput());
             $this->assertStringContainsString('pdo_sqlite', $process->getErrorOutput());
         } finally {
-            File::deleteDirectory($fakePhp);
             File::deleteDirectory($directory);
         }
     }
 
-    public function test_the_preflight_warns_but_starts_when_the_vector_binary_is_unreadable(): void
+    public function test_the_preflight_warns_but_starts_when_the_vector_module_is_missing(): void
     {
         $directory = $this->createDatabaseDirectory();
-        $binary = $directory.'/missing-vector.so';
 
         try {
             $process = $this->preflight([
                 'DB_CONNECTION' => 'sqlite',
                 'DB_DATABASE' => $directory.'/database.sqlite',
-                'SQLITE_VECTOR_BINARY' => $binary,
+                'PATH' => $this->fakePhp(['pdo', 'sqlite3', 'pdo_sqlite']).':'.getenv('PATH'),
             ]);
 
             // Degraded, not dead: semantic search falls back to PHP.
             $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
             $this->assertSame('', $process->getOutput());
-            $this->assertStringContainsString('warning', strtolower($process->getErrorOutput()));
-            $this->assertStringContainsString($binary, $process->getErrorOutput());
+            $this->assertStringContainsString('TaskR warning', $process->getErrorOutput());
+            $this->assertStringContainsString('sqlite_vector_auto', $process->getErrorOutput());
+            $this->assertStringContainsString('falls back to PHP', $process->getErrorOutput());
         } finally {
             File::deleteDirectory($directory);
         }
     }
 
+    public function test_the_preflight_warns_but_starts_when_a_sqlite_connection_does_not_answer_vector_version(): void
+    {
+        // Listed by php -m, but the engine does not answer on a real
+        // connection: the second half of the check catches it.
+        $directory = $this->createDatabaseDirectory();
+
+        try {
+            $process = $this->preflight([
+                'DB_CONNECTION' => 'sqlite',
+                'DB_DATABASE' => $directory.'/database.sqlite',
+                'PATH' => $this->fakePhp(['pdo', 'sqlite3', 'pdo_sqlite', 'sqlite_vector_auto'], answersVectorVersion: false).':'.getenv('PATH'),
+            ]);
+
+            $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+            $this->assertSame('', $process->getOutput());
+            $this->assertStringContainsString('TaskR warning', $process->getErrorOutput());
+            $this->assertStringContainsString('vector_version()', $process->getErrorOutput());
+            $this->assertStringContainsString('falls back to PHP', $process->getErrorOutput());
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_the_vector_probe_the_preflight_runs_reaches_a_real_sqlite_connection(): void
+    {
+        // The fake php above answers the probe without reading its code:
+        // this runs the code for real, with the developer's own PHP. Without
+        // the module, the connection has no such function; with it, the
+        // probe succeeds. Anything else — a syntax error, a misspelt class —
+        // is a bug in the probe.
+        $this->assertSame(
+            1,
+            preg_match("/php -r '([^']+)'/", (string) file_get_contents(base_path('docker/preflight.sh')), $matches),
+            'The preflight no longer probes a SQLite connection with php -r.'
+        );
+
+        $process = new Process([(new ExecutableFinder)->find('php', 'php'), '-r', $matches[1]]);
+        $process->run();
+
+        if ($process->getExitCode() !== 0) {
+            $output = $process->getOutput().$process->getErrorOutput();
+
+            $this->assertStringContainsString('no such function: vector_version', $output);
+        }
+    }
+
     public function test_the_preflight_skips_the_sqlite_checks_on_postgresql(): void
     {
+        // pgvector ranks on PostgreSQL: no SQLite extension, directory or
+        // vector module is looked at, whatever the variables say.
         $process = $this->preflight([
             'DB_CONNECTION' => 'pgsql',
             'DB_DATABASE' => sys_get_temp_dir().'/taskr-missing-pgsql-dir-'.bin2hex(random_bytes(4)).'/database.sqlite',
+            'SQLITE_VECTOR_PRELOADED' => '1',
             'SQLITE_VECTOR_BINARY' => sys_get_temp_dir().'/taskr-missing-vector.so',
+            'PATH' => $this->fakePhp([]).':'.getenv('PATH'),
         ]);
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $this->assertSame('', $process->getOutput().$process->getErrorOutput());
     }
 
-    public function test_the_dockerfile_ships_the_pinned_vector_binary_for_both_architectures(): void
+    public function test_the_dockerfile_compiles_the_sqlite_vector_auto_module_into_the_image(): void
     {
         $dockerfile = (string) file_get_contents(base_path('Dockerfile'));
 
-        // Pinned release, never a floating tag: the version and both
-        // checksums are build arguments, overridable but defaulted.
-        $this->assertStringContainsString('ARG SQLITE_VECTOR_VERSION=1.2.0', $dockerfile);
-        $this->assertStringContainsString('releases/download/${SQLITE_VECTOR_VERSION}/', $dockerfile);
-        $this->assertDoesNotMatchRegularExpression('/releases\/latest/', $dockerfile);
+        // The module's own sources are build inputs: they are in the
+        // repository, and nothing keeps docker/ out of the build context.
+        $this->assertFileExists(base_path('docker/sqlite-vector-auto/sqlite_vector_auto.c'));
+        $this->assertStringContainsString('COPY docker/sqlite-vector-auto/ /opt/sqlite-vector-auto/', $dockerfile);
+        $this->assertDoesNotMatchRegularExpression('/^docker(\/|\s|$)/m', (string) file_get_contents(base_path('.dockerignore')));
 
-        // One checksum per architecture, verified at build time — a
-        // mismatched download aborts the build (sha256sum -c). The variant
-        // comes from the architecture selection above, so no musl or other
-        // variant can slip into the download URL.
-        $this->assertStringContainsString('ARG TARGETARCH', $dockerfile);
-        $this->assertStringContainsString('VARIANT=linux-x86_64', $dockerfile);
-        $this->assertStringContainsString('VARIANT=linux-arm64', $dockerfile);
-        $this->assertMatchesRegularExpression(
-            '/releases\/download\/\$\{SQLITE_VECTOR_VERSION\}\/vector-\$\{VARIANT\}-\$\{SQLITE_VECTOR_VERSION\}\.tar\.gz/',
+        // The engine's sources: pinned release, never a floating tag, and the
+        // archive's checksum is verified — a mismatched or regenerated
+        // archive aborts the build (sha256sum -c) instead of shipping
+        // unreviewed code. Both are build arguments, overridable but
+        // defaulted.
+        $this->assertStringContainsString('ARG SQLITE_VECTOR_VERSION=1.2.0', $dockerfile);
+        $this->assertStringContainsString('archive/refs/tags/${SQLITE_VECTOR_VERSION}.tar.gz', $dockerfile);
+        $this->assertStringContainsString(
+            'ARG SQLITE_VECTOR_SRC_SHA256=f752b8571b6e8261d5d2ef40ec2e27bdfcb22b7d03220985e510728e712aedb4',
             $dockerfile
         );
-        $this->assertStringContainsString('sha256sum -c -', $dockerfile);
-        $this->assertMatchesRegularExpression('/ARG SQLITE_VECTOR_\w+_SHA256=[0-9a-f]{64}/', $dockerfile);
+        $this->assertMatchesRegularExpression(
+            '/echo "\$\{SQLITE_VECTOR_SRC_SHA256\}  \/tmp\/[^\s|]+\.tar\.gz" \| sha256sum -c -/',
+            $dockerfile
+        );
+        $this->assertDoesNotMatchRegularExpression('/releases\/(latest|download)/', $dockerfile);
 
-        // The extension loads from a fixed path, identical on both
-        // architectures, activated by default for the application.
-        $this->assertStringContainsString('ENV SQLITE_VECTOR_BINARY=/usr/local/lib/vector.so', $dockerfile);
+        // Compiled in a stage of its own: the engine as a static archive by
+        // upstream's own rules, then the PHP module against it.
+        foreach (['build-libsqlite-vector.sh', 'phpize', '--with-sqlite-vector-src=', 'make -j', 'strip --strip-unneeded modules/sqlite_vector_auto.so'] as $step) {
+            $this->assertStringContainsString($step, $dockerfile);
+        }
+
+        // The runtime stage receives the module alone, into the PHP build's
+        // own extension directory, and enables it: the ini entry loads the
+        // module in every PHP process — FrankenPHP's workers, the queue
+        // worker, the scheduler, artisan.
+        $this->assertMatchesRegularExpression('/COPY --from=\S+ \S+\/modules\/sqlite_vector_auto\.so /', $dockerfile);
+        $this->assertStringContainsString('"$(php-config --extension-dir)/"', $dockerfile);
+        $this->assertStringContainsString('docker-php-ext-enable sqlite_vector_auto', $dockerfile);
+
+        // The application's "preloaded engine" mode is on by default: the
+        // image sets the exact variable its configuration reads, and a
+        // deployment can override it from its .env.
+        $this->assertStringContainsString('ENV SQLITE_VECTOR_PRELOADED=1', $dockerfile);
+
+        // No downloaded binary is left in the image: the release's vector.so
+        // is what FrankenPHP's workers refuse to load, and nothing in the
+        // application looks for it by default any more.
+        $this->assertStringNotContainsString('vector.so', $dockerfile);
+        $this->assertStringNotContainsString('SQLITE_VECTOR_BINARY', $dockerfile);
 
         // The SQLite engine is guaranteed even if the base image drops it:
         // declared in the install-php-extensions run, before the layers
@@ -270,6 +374,26 @@ class DockerImageTest extends TestCase
             (int) strpos($dockerfile, 'COPY --from=vendor'),
             (int) $extensions
         );
+    }
+
+    public function test_the_module_is_compiled_on_the_target_platform_while_the_pure_stages_stay_on_the_builder_s(): void
+    {
+        $dockerfile = (string) file_get_contents(base_path('Dockerfile'));
+
+        // The module is a native binary, built against the runtime's own
+        // PHP: its stage runs on the target platform. The vendor tree and
+        // the frontend assets carry no architecture and stay on the
+        // builder's — `npm ci` under QEMU hung the arm64 release twice
+        // (v0.5.0's runs).
+        $this->assertStringContainsString('FROM dunglas/frankenphp:1.13-php8.5 AS sqlite_vector_auto', $dockerfile);
+        $this->assertDoesNotMatchRegularExpression('/FROM --platform=\$BUILDPLATFORM \S+ AS sqlite_vector_auto/', $dockerfile);
+        $this->assertStringContainsString('FROM --platform=$BUILDPLATFORM composer:2 AS vendor', $dockerfile);
+        $this->assertStringContainsString('FROM --platform=$BUILDPLATFORM node:22-alpine AS assets', $dockerfile);
+
+        // The runtime and the compiling stage share the base image: the
+        // module must match the PHP build it is loaded into (ZTS, API
+        // number, architecture).
+        $this->assertStringContainsString('FROM dunglas/frankenphp:1.13-php8.5 AS app', $dockerfile);
     }
 
     public function test_the_entrypoint_runs_the_preflight_before_touching_storage_or_the_database(): void

@@ -30,13 +30,19 @@ final class SqliteVectorSearch
         }
 
         $pdo = $this->pdo ?? DB::connection()->getPdo();
-        $extensionPath = config('sqlite-vector.extension_path');
 
-        if (! is_string($extensionPath) || $extensionPath === '') {
-            throw new RuntimeException('SQLite vector search requires SQLITE_VECTOR_BINARY.');
+        // The image's preloaded mode: the module already registered the
+        // engine on this connection, and the load below is what FrankenPHP's
+        // worker threads refuse.
+        if (! SqliteVectorMode::preloaded()) {
+            $extensionPath = SqliteVectorMode::extensionPath();
+
+            if ($extensionPath === null) {
+                throw new RuntimeException('SQLite vector search requires the preloaded engine (SQLITE_VECTOR_PRELOADED) or a binary (SQLITE_VECTOR_BINARY).');
+            }
+
+            Extension::load($pdo, $extensionPath);
         }
-
-        Extension::load($pdo, $extensionPath);
 
         (new Client($pdo))->init('knowledge_pages', 'embedding', [
             'type' => 'FLOAT32',

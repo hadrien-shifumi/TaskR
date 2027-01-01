@@ -65,6 +65,38 @@ class SqliteVectorSearchTest extends TestCase
         $this->assertSame(PDO::PARAM_INT, $bindings[4]['type']);
     }
 
+    public function test_rank_skips_the_extension_load_when_the_engine_is_preloaded(): void
+    {
+        // The image's mode: the module already registered the engine on the
+        // connection, and the per-connection load is what FrankenPHP's
+        // workers refuse — with or without a binary configured.
+        foreach ([null, __FILE__] as $extensionPath) {
+            config()->set('sqlite-vector.preloaded', true);
+            config()->set('sqlite-vector.extension_path', $extensionPath);
+
+            $pdo = $this->createMock(PdoSqlite::class);
+            $statement = $this->createMock(PDOStatement::class);
+
+            $pdo->expects($this->never())->method('loadExtension');
+            $pdo->expects($this->once())
+                ->method('exec')
+                ->with($this->stringContains('vector_init'))
+                ->willReturn(0);
+            $pdo->expects($this->once())
+                ->method('prepare')
+                ->with($this->stringContains('vector_full_scan'))
+                ->willReturn($statement);
+            $statement->expects($this->any())->method('bindValue')->willReturn(true);
+            $statement->expects($this->once())->method('execute')->willReturn(true);
+            $statement->expects($this->once())
+                ->method('fetchAll')
+                ->with(PDO::FETCH_ASSOC)
+                ->willReturn([['id' => 'page-a', 'distance' => 0.25]]);
+
+            $this->assertSame([['id' => 'page-a', 'distance' => 0.25]], (new SqliteVectorSearch($pdo))->rank([1.0, 0.0], ['page-a'], 5));
+        }
+    }
+
     public function test_rank_does_not_touch_the_database_without_candidate_pages(): void
     {
         $pdo = $this->createMock(PDO::class);
