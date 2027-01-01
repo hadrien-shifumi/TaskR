@@ -1,0 +1,24 @@
+# Spike T0 — serves /opt/spike/worker.php from real FrankenPHP worker threads.
+#
+# The worker script lives outside any document root, so php_server must be
+# told to send every request to it (match). Without match, a worker is only
+# used for requests that resolve to its file: the others fall through to
+# classic PHP ("No input file specified.") or to Caddy's 404, while the
+# worker threads run idle — the startup log shows them, the probe never
+# answers.
+{
+	admin off
+	skip_install_trust
+}
+
+:8080 {
+	route {
+		php_server {
+			worker {
+				file /opt/spike/worker.php
+				num 4
+				match /*
+			}
+		}
+	}
+}
