@@ -467,14 +467,15 @@ class DockerImageTest extends TestCase
         }
     }
 
-    public function test_the_example_env_starts_the_bundled_database(): void
+    public function test_the_example_env_starts_the_single_sqlite_container(): void
     {
-        // The quick start copies .env.example as is: without the profile, the
-        // bundled postgres is never started and the app waits for a database
-        // that never comes up.
+        // The quick start copies .env.example as is: the SQLite default needs
+        // no compose profile — one container runs every role — and an active
+        // database profile would start a postgres the app does not use.
         $example = file_get_contents(base_path('.env.example'));
 
-        $this->assertMatchesRegularExpression('/^COMPOSE_PROFILES=bundled-db\b/m', $example);
+        $this->assertMatchesRegularExpression('/^DB_CONNECTION=sqlite\b/m', $example);
+        $this->assertDoesNotMatchRegularExpression('/^COMPOSE_PROFILES=/m', $example);
     }
 
     public function test_the_sources_carry_the_license_they_declare(): void

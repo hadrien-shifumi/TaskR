@@ -3,11 +3,14 @@
 namespace App\Console\Commands;
 
 use App\Enums\EmbeddingPreset;
+use App\Support\BootPlan;
 use App\Support\DatabaseProber;
 use App\Support\EmbeddingDimensionMismatch;
 use App\Support\Embeddings;
 use App\Support\EnvFile;
 use App\Support\MailProber;
+use App\Support\SqliteProber;
+use App\Support\SqliteVectorMode;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -22,6 +25,7 @@ class InstallTaskr extends Command
 {
     /** @var array<string, string> */
     private const DATABASE_MODES = [
+        'sqlite' => 'SQLite — embedded file, no database server',
         'bundled' => 'Docker — bundled PostgreSQL (compose profile bundled-db)',
         'local' => 'Local development — app on the host, bundled PostgreSQL (127.0.0.1:5433)',
         'external' => 'External / managed PostgreSQL',
@@ -33,8 +37,11 @@ class InstallTaskr extends Command
         'log' => 'Not yet — write e-mails to the log only',
     ];
 
-    public function __construct(private readonly DatabaseProber $prober, private readonly MailProber $mailProber)
-    {
+    public function __construct(
+        private readonly DatabaseProber $prober,
+        private readonly MailProber $mailProber,
+        private readonly SqliteProber $sqliteProber,
+    ) {
         parent::__construct();
     }
 
@@ -60,12 +67,20 @@ class InstallTaskr extends Command
         $this->components->info('Welcome to TaskR! This wizard writes the database, embeddings and application settings to your .env file.');
 
         // --- Database -----------------------------------------------------
+        $detected = $this->detectDatabaseMode($env);
         $mode = $interactive
-            ? $this->choice('Where will the database run?', self::DATABASE_MODES, $this->detectDatabaseMode($env))
-            : $this->detectDatabaseMode($env);
+            ? $this->choice('Where will the database run?', self::DATABASE_MODES, $detected)
+            : $detected;
 
         /** @var array{host: string, port: string, database: string, username: string, password: string} $database */
         $database = match ($mode) {
+            'sqlite' => [
+                'host' => '',
+                'port' => '',
+                'database' => $this->sqliteDatabasePath($env),
+                'username' => '',
+                'password' => '',
+            ],
             'external' => [
                 'host' => (string) ($this->ask('Database host', $env->peek('DB_HOST') ?? '127.0.0.1')),
                 'port' => (string) ($this->ask('Database port', $env->peek('DB_PORT') ?? '5432')),
@@ -93,6 +108,36 @@ class InstallTaskr extends Command
             $database['password'] = $database['password'] !== ''
                 ? $database['password']
                 : (string) ($env->peek('DB_PASSWORD') ?? 'root');
+        }
+
+        /** @var array{driver: bool, ok: bool, message: string}|null $sqliteProbe */
+        $sqliteProbe = null;
+
+        if ($mode === 'sqlite') {
+            // Local and instant, unlike the network probes below: it runs
+            // in every SQLite mode, interactive or not.
+            $sqliteProbe = $this->sqliteProber->probe($this->absoluteDatabasePath($database['database']));
+
+            if (! $sqliteProbe['driver']) {
+                $this->components->error($sqliteProbe['message']);
+
+                return self::FAILURE;
+            }
+
+            if (! $sqliteProbe['ok']) {
+                $this->components->warn($sqliteProbe['message']);
+            } else {
+                $this->components->info($sqliteProbe['message']);
+            }
+
+            // The native engine comes with the Docker image (preloaded
+            // module) or from a configured binary; without either the
+            // search degrades to PHP — say so before the recap.
+            $vectorBinary = $env->peek('SQLITE_VECTOR_BINARY');
+
+            if (! SqliteVectorMode::preloaded() && ($vectorBinary === null || $vectorBinary === '')) {
+                $this->components->warn('No native vector engine is configured — semantic search will use the PHP fallback. Set SQLITE_VECTOR_BINARY to a sqlite-vector binary, or deploy the Docker image which embeds the engine.');
+            }
         }
 
         $probe = null;
@@ -213,6 +258,11 @@ class InstallTaskr extends Command
 
         if ($mode === 'bundled') {
             $this->components->info('Migrations will run automatically at container boot.');
+        } elseif ($mode === 'sqlite') {
+            if ($sqliteProbe !== null && $sqliteProbe['ok'] && $interactive && $this->confirm('Run the database migrations now?', true)) {
+                $this->call('migrate', ['--force' => true]);
+                $migrated = true;
+            }
         } elseif ($probe !== null && $probe['ok'] && $probe['pgvector']) {
             if ($this->confirm('Run the database migrations now?', true)) {
                 $this->call('migrate', ['--force' => true]);
@@ -236,37 +286,77 @@ class InstallTaskr extends Command
      */
     private function applyDatabaseMode(EnvFile $env, string $mode, array $database): void
     {
-        if ($mode === 'external') {
-            $env->commentOut('COMPOSE_PROFILES');
+        if ($mode === 'sqlite') {
+            $env->set('DB_CONNECTION', 'sqlite');
+            $env->set('DB_DATABASE', $database['database']);
+            $env->commentOut('DB_HOST');
+            $env->commentOut('DB_PORT');
+            $env->commentOut('DB_USERNAME');
+            $env->commentOut('DB_PASSWORD');
+            // An active DB_URL would override the SQLite connection itself.
+            $env->commentOut('DB_URL');
+            $this->dropDatabaseProfiles($env);
+        } elseif ($mode === 'external') {
+            $env->set('DB_CONNECTION', 'pgsql');
+            $this->setDatabaseProfile($env, 'external-db');
             $env->set('DB_HOST', $database['host']);
             $env->set('DB_PORT', $database['port']);
             $env->set('DB_DATABASE', $database['database']);
             $env->set('DB_USERNAME', $database['username']);
             $env->set('DB_PASSWORD', $database['password']);
         } elseif ($mode === 'local') {
-            $env->set('COMPOSE_PROFILES', $this->bundledProfiles($env));
+            $env->set('DB_CONNECTION', 'pgsql');
+            $this->setDatabaseProfile($env, 'bundled-db');
             $env->set('DB_HOST', '127.0.0.1');
             $env->set('DB_PORT', '5433');
             $env->set('DB_DATABASE', $database['database']);
             $env->set('DB_USERNAME', $database['username']);
             $env->set('DB_PASSWORD', $database['password']);
         } else {
-            $env->set('COMPOSE_PROFILES', $this->bundledProfiles($env));
+            $env->set('DB_CONNECTION', 'pgsql');
+            $this->setDatabaseProfile($env, 'bundled-db');
             $env->commentOut('DB_HOST');
             $env->commentOut('DB_PORT');
         }
     }
 
     /**
-     * bundled-db merged with any already-configured profile (e.g. diun), so
-     * enabling the bundled database never drops other compose services.
+     * The compose profile of a database mode: the database profiles
+     * (bundled-db, external-db) are replaced by the mode's own — the
+     * delivered Compose gates the worker behind them — and any other
+     * profile (e.g. diun) is kept.
      */
-    private function bundledProfiles(EnvFile $env): string
+    private function setDatabaseProfile(EnvFile $env, string $profile): void
     {
         $profiles = array_filter(array_map('trim', explode(',', (string) $env->peek('COMPOSE_PROFILES'))));
-        $profiles[] = 'bundled-db';
+        $kept = array_values(array_diff($profiles, ['bundled-db', 'external-db']));
+        $kept[] = $profile;
 
-        return implode(',', array_values(array_unique($profiles)));
+        $env->set('COMPOSE_PROFILES', implode(',', array_values(array_unique($kept))));
+    }
+
+    /**
+     * The single container needs no compose profile: drop the database ones
+     * (bundled-db, external-db) and keep any other (e.g. diun), commenting
+     * the line out when nothing survives. An already-commented line is
+     * inert and left alone.
+     */
+    private function dropDatabaseProfiles(EnvFile $env): void
+    {
+        $active = $env->get('COMPOSE_PROFILES');
+
+        if ($active === null) {
+            return;
+        }
+
+        $profiles = array_filter(array_map('trim', explode(',', $active)));
+        $kept = array_values(array_diff($profiles, ['bundled-db', 'external-db']));
+
+        if ($kept === []) {
+            $env->commentOut('COMPOSE_PROFILES');
+        } else {
+            $env->set('COMPOSE_PROFILES', implode(',', $kept));
+        }
     }
 
     /**
@@ -400,6 +490,7 @@ class InstallTaskr extends Command
     private function renderRecap(string $mode, array $database, ?EmbeddingPreset $preset, ?array $embeddings, string $mailMode, ?array $mail, bool $production, string $keyStatus): void
     {
         $databaseTarget = match ($mode) {
+            'sqlite' => "SQLite — {$database['database']} (embedded file, no server)",
             'bundled' => 'Docker — bundled PostgreSQL (compose profile bundled-db)',
             'local' => "Local — 127.0.0.1:5433/{$database['database']}",
             default => "{$database['host']}:{$database['port']}/{$database['database']}",
@@ -413,16 +504,22 @@ class InstallTaskr extends Command
             ? "SMTP — {$mail['host']}:{$mail['port']} (from {$mail['from_address']})"
             : 'Log only (no e-mail is actually delivered)';
 
-        $this->table(['Setting', 'Value'], [
-            ['Database', $databaseTarget],
-            ['DB username', $database['username']],
-            ['DB password', $database['password'] === '' ? '(empty)' : str_repeat('●', 8)],
-            ['Embeddings', $embeddingsTarget],
-            ['Embeddings API key', $embeddings === null || $embeddings['api_key'] === '' ? '(not set)' : str_repeat('●', 8)],
-            ['Mail', $mailTarget],
-            ['App environment', $production ? 'production (debug off)' : 'unchanged'],
-            ['APP_KEY', $keyStatus],
-        ]);
+        /** @var list<array{string, string}> $rows */
+        $rows = [['Database', $databaseTarget]];
+
+        // SQLite has no credentials to recap — and no PostgreSQL vocabulary.
+        if ($mode !== 'sqlite') {
+            $rows[] = ['DB username', $database['username']];
+            $rows[] = ['DB password', $database['password'] === '' ? '(empty)' : str_repeat('●', 8)];
+        }
+
+        $rows[] = ['Embeddings', $embeddingsTarget];
+        $rows[] = ['Embeddings API key', $embeddings === null || $embeddings['api_key'] === '' ? '(not set)' : str_repeat('●', 8)];
+        $rows[] = ['Mail', $mailTarget];
+        $rows[] = ['App environment', $production ? 'production (debug off)' : 'unchanged'];
+        $rows[] = ['APP_KEY', $keyStatus];
+
+        $this->table(['Setting', 'Value'], $rows);
     }
 
     private function renderNextSteps(string $mode, bool $migrationsDeferred): void
@@ -463,6 +560,14 @@ class InstallTaskr extends Command
 
     private function detectDatabaseMode(EnvFile $env): string
     {
+        $connection = $env->get('DB_CONNECTION');
+
+        // D1: the runtime default is SQLite — an absent connection means
+        // SQLite, and an explicit sqlite connection already is the mode.
+        if ($connection === null || $connection === '' || $connection === 'sqlite') {
+            return 'sqlite';
+        }
+
         $host = $env->get('DB_HOST');
 
         if ($host === null || $host === '') {
@@ -474,6 +579,37 @@ class InstallTaskr extends Command
         }
 
         return 'external';
+    }
+
+    /**
+     * The SQLite file path: an existing SQLite configuration keeps its own
+     * path; anything else — a fresh template, a PostgreSQL database name
+     * like "taskr" — gets the single-container default.
+     */
+    private function sqliteDatabasePath(EnvFile $env): string
+    {
+        if ($env->get('DB_CONNECTION') === 'sqlite') {
+            $path = $env->get('DB_DATABASE');
+
+            if ($path !== null && $path !== '') {
+                return $path;
+            }
+        }
+
+        return BootPlan::DEFAULT_DATABASE;
+    }
+
+    /**
+     * Absolute form of the database path for the probe, resolved the way
+     * the boot plan resolves it: relative paths live under the base path.
+     */
+    private function absoluteDatabasePath(string $database): string
+    {
+        if (str_starts_with($database, '/') || str_starts_with($database, ':')) {
+            return $database;
+        }
+
+        return rtrim($this->laravel->basePath(), '/').'/'.$database;
     }
 
     private function runNpm(string $npm): void
