@@ -1,0 +1,125 @@
+# Gates every pull request on the three checks that must never regress
+# silently: the static analysis (composer lint), the Unit and Feature suites
+# on the default SQLite connection (composer test), and the same suites on
+# PostgreSQL with the pgvector extension (composer test:pgsql, against the
+# pgvector/pgvector:pg18 service below — the same image docker-compose.yml
+# bundles for its bundled mode).
+#
+# No path filter on purpose: a gate that a changed file can dodge is a gate
+# that silently skips. Every job runs on every pull request, unconditionally
+# — no continue-on-error, no step-level `if:`. A suite that cannot run fails
+# the job instead of skipping tests: the postgres service carries a health
+# check (an unhealthy service fails the job before any step starts), and
+# PostgresTestDatabase aborts non-zero when the server is unreachable or the
+# pgvector extension is missing, rather than running the suite on another
+# connection.
+#
+# The image itself is validated by docker.yml (build + smoke test); this
+# workflow validates the code that goes into it. PHP and the extension set
+# mirror the runtime image (Dockerfile: php 8.5, FrankenPHP base).
+
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PHP_VERSION: '8.5'
+
+jobs:
+  lint:
+    name: Lint (PHPStan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          # The runtime image's own extension set (Dockerfile), so the gate
+          # runs against what production runs.
+          extensions: bcmath, gd, intl, pcntl, pdo_pgsql, pgsql, pdo_sqlite, zip
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: composer lint
+        run: composer lint
+
+  test-sqlite:
+    name: Test (SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: bcmath, gd, intl, pcntl, pdo_pgsql, pgsql, pdo_sqlite, zip
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      # phpunit.xml carries the whole testing environment (APP_KEY, SQLite
+      # :memory:, array session/cache): no .env is needed, and none exists
+      # in the checkout.
+      - name: composer test
+        run: composer test
+
+  test-pgsql:
+    name: Test (PostgreSQL + pgvector)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        # The same image the bundled mode of docker-compose.yml runs.
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: root
+        ports:
+          - 5432:5432
+        # An unhealthy service fails the job before the steps start: the
+        # suite never runs against a database that is not there.
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: bcmath, gd, intl, pcntl, pdo_pgsql, pgsql, pdo_sqlite, zip
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: composer test:pgsql
+        run: composer test:pgsql
+        env:
+          # PostgresTestDatabase reads the exported variables first and runs
+          # the suites on a throwaway taskr_test_* database it creates on
+          # this service and drops afterwards — never on a configured
+          # database. The pgvector extension is installed per database by
+          # the runner itself.
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_USERNAME: postgres
+          DB_PASSWORD: root
