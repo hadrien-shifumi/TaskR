@@ -71,6 +71,20 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      # Feature tests render Inertia pages through the Vite manifest, and a
+      # fresh checkout carries no public/build (gitignored): without this
+      # build every page-rendering test 500s with ViteManifestNotFoundException.
+      # Locally the suite stays green only because the developer's machine
+      # carries a build — the gate must not depend on that.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22 # the Dockerfile's assets stage (node:22-alpine)
+          cache: npm
+
+      - name: Build frontend assets
+        run: npm ci && npm run build
+
       # phpunit.xml carries the whole testing environment (APP_KEY, SQLite
       # :memory:, array session/cache): no .env is needed, and none exists
       # in the checkout.
@@ -110,6 +124,17 @@ jobs:
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+
+      # Same Vite manifest requirement as the SQLite job: the pgsql runner
+      # executes the same Feature suite, page-rendering tests included.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22 # the Dockerfile's assets stage (node:22-alpine)
+          cache: npm
+
+      - name: Build frontend assets
+        run: npm ci && npm run build
 
       - name: composer test:pgsql
         run: composer test:pgsql
