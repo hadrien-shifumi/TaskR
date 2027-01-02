@@ -1,3 +1,34 @@
+# TaskR ships as one container by default: the supervisor inside the image
+# runs the web server, the queue worker and the scheduler together on the
+# bundled SQLite database — no database variable to set, no worker to scale,
+# nothing to know about the vector engine (compiled into the image, on by
+# default; the .env stays the only overload channel).
+#
+# The three deployment modes, chosen by COMPOSE_PROFILES in .env:
+#
+#   1. SQLite, single container (default): leave COMPOSE_PROFILES,
+#      DB_CONNECTION and every DB_* variable unset. Only `app` starts; the
+#      database lives in the ./storage volume. A minimal .env holds APP_KEY
+#      (plus MERCURE_JWT_SECRET when BROADCAST_CONNECTION=mercure) — nothing
+#      else is required.
+#   2. PostgreSQL, bundled: COMPOSE_PROFILES=bundled-db with
+#      DB_CONNECTION=pgsql. Today's pile, unchanged: `postgres` (bound to
+#      the host's loopback only) and the dedicated `worker`.
+#   3. PostgreSQL, external: COMPOSE_PROFILES=external-db with
+#      DB_CONNECTION=pgsql and the database coordinates (DB_HOST/DB_PORT/…
+#      or DB_URL). `app` and the dedicated `worker`, no bundled postgres.
+#
+# Why profiles rather than interpolating them (`profiles: ["${VAR:-}"]`)
+# or scaling the worker (`scale: ${DB_CONNECTION:+1}`): measured on
+# Compose v5.8.1, an empty interpolated profile keeps the service always
+# active, interpolation alone never activates a profile, and `scale` fails
+# to interpolate a missing variable ("strconv.Atoi: parsing \"\""). A
+# profile value is the only reliable switch, so the external mode asks for
+# one documented value — one choice, not a configuration.
+#
+# The optional `diun` release notifier rides the same switch:
+# COMPOSE_PROFILES=diun (or bundled-db,diun).
+
 services:
   app:
     # Published multi-arch image (GHCR), built by CI on every v* tag. Pin a
@@ -14,7 +45,12 @@ services:
     env_file: .env
     environment:
       # Bundled database: internal service name by default. .env wins for an
-      # external/managed database — see the three modes in .env.example.
+      # external/managed database — see the three modes in the header. The
+      # default cannot depend on the connection (compose cannot condition an
+      # interpolation on it), and .env files that rely on it — .env.example,
+      # which keeps DB_HOST commented out for the bundled mode — must keep
+      # working unchanged: SQLite reads no host, so the value is inert in
+      # the single-container default.
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       # Public URL comes from .env (interpolated by compose), localhost default.
@@ -26,18 +62,34 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-        # Optional: with COMPOSE_PROFILES unset (external database), the
-        # bundled postgres service is absent and the app starts without it.
+        # Optional: the bundled postgres only exists behind the bundled-db
+        # profile — the SQLite default and the external database start
+        # without it.
         required: false
     healthcheck:
-      test: ["CMD-SHELL", "php artisan octane:status || exit 1"]
+      # SQLite runs every role in this one container: the health asks the
+      # supervisor (web, queue, scheduler, and the web server's own answer).
+      # PostgreSQL runs no supervisor here: it asks Octane, as the split
+      # deployment always did. A plain `||` would hide a degraded
+      # supervisor, so the mode is tested explicitly — `$$` keeps the
+      # variable for the container's own shell, out of compose's
+      # interpolation.
+      test: ["CMD-SHELL", 'if [ "$${DB_CONNECTION:-sqlite}" = "sqlite" ]; then php artisan taskr:health; else php artisan octane:status; fi']
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
     restart: unless-stopped
+    # The supervisor gives each role TASKR_STOP_TIMEOUT seconds (default 8)
+    # to stop: the container's grace period must be strictly longer, or
+    # Docker kills it before the supervisor decides.
+    stop_grace_period: 20s
 
   worker:
+    # The dedicated worker only exists when the database is PostgreSQL —
+    # bundled (bundled-db) or external (external-db): SQLite supervises its
+    # own queue worker inside the single app container.
+    profiles: ["bundled-db", "external-db"]
     image: ghcr.io/hadrien-shifumi/taskr:${TASKR_VERSION:-latest}
     pull_policy: always
     build:
@@ -81,8 +133,8 @@ services:
 
   postgres:
     # Bundled database, active via COMPOSE_PROFILES=bundled-db (.env.example
-    # ships it enabled). Comment that line out to use an external database —
-    # see "Base de données externe" in the README.
+    # ships it enabled). Use COMPOSE_PROFILES=external-db to run against an
+    # external database without it — see the three modes in the header.
     profiles: ["bundled-db"]
     image: pgvector/pgvector:pg18
     container_name: taskr-postgres
