@@ -20,6 +20,10 @@ Every behavior change (feature, bug fix) follows the red/green loop detailed in 
 
 Never claim a behavior is done without an observed green run.
 
+## Guardrails
+- **Tests derive from the spec before implementation, never after the fact.** Write every test from the spec's acceptance criteria (or the bug report) before any implementation code exists — never from reading the code, and never after the implementation to confirm what it already does. A test written to confirm existing code proves nothing, even green. If no spec exists yet, write it first: a numbered list of acceptance criteria is enough.
+- **TDD does not exempt from diff review on risky changes.** A green run never replaces reviewing the diff. On risky changes (migrations, auth and permissions, data deletion, concurrency, infrastructure and config), review the full diff before claiming done, on top of the green run.
+
 ## During the loop: unit and feature tests only
 Each iteration runs only the Unit and Feature suites, on the narrowest set covering the change (`php artisan test --compact <path>`, or `composer test` for the full Unit+Feature suites). The Browser (E2E) suite is never part of the loop: it is too slow and would make each iteration take too long.
 
