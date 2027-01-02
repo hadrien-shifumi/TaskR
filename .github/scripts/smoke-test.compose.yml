@@ -17,3 +17,19 @@ services:
     container_name: !reset
     ports: !override
       - "127.0.0.1::5432"
+  # Fake OpenAI-compatible embeddings endpoint (fake-embeddings.php, copied
+  # into the stack directory by smoke-test-image.sh): lets the SQLite pass
+  # vectorize a knowledge page without any external provider. Runs in both
+  # passes; the PostgreSQL pass simply never calls it. The sh -c form
+  # swallows the image's CMD, which would otherwise be appended to php -S.
+  fake-embeddings:
+    image: ${TASKR_SMOKE_IMAGE:?set by smoke-test-image.sh}
+    pull_policy: never
+    entrypoint: ["/bin/sh", "-c", "exec php -S 0.0.0.0:8000 /router.php"]
+    # The image bakes a Caddy-metrics healthcheck (curl :2019) that a plain
+    # php -S sidecar can never pass: disable it so compose --wait treats the
+    # running container as ready.
+    healthcheck:
+      disable: true
+    volumes:
+      - ./fake-embeddings.php:/router.php:ro

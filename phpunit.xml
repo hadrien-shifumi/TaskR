@@ -21,7 +21,7 @@
         </include>
     </source>
     <php>
-        <!-- Applies to the orchestrator AND every ParaTest worker (workers are
+        <!-- Applies to every test process AND every ParaTest worker (workers are
              spawned without inheriting -d memory_limit flags). -->
         <ini name="memory_limit" value="2G"/>
         <env name="APP_ENV" value="testing"/>
